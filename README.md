@@ -1,13 +1,16 @@
-# Alloy
+# Alloy · Kiln and Quicksilver
 
-A 3D platformer that runs in the browser. You steer a small liquid-metal figure that melts into
-different shapes to get past obstacles: a puddle, a spring, a rolling ball and an inflated balloon.
+[**Play Alloy in your browser**](https://atgonza18.github.io/alloy-platformer/) · [Try all forms as a guest](https://atgonza18.github.io/alloy-platformer/?level=1&unlock=1)
 
-**Play it:** https://claude.ai/artifact/M5rhafzGb9S6rz45Pm6kQm
+This version builds on [Alloy at `edcc66c`](https://github.com/atgonza18/alloy-platformer/tree/edcc66c).
+The platforming, liquid-metal forms, saves, three sectors and Quicksilver Hall remain in the browser.
+Kiln is a small, shape-changing metal creature. Turn him with a drag, click or arrow key on the Quicksilver title screen. His amber eye, copper socket and molten shoulder line follow the [C++ animation curves](art/kiln-motion/source/motion.h). See the [title screen and gameplay captures](art/kiln-motion/in-game/README.md).
 
-Built with [Three.js](https://threejs.org/) and bundled with [esbuild](https://esbuild.github.io/).
-No game engine, no art or audio files: the models, textures, music and sound effects are all
-generated in code.
+Look for the brass observatory arch, bell towers and paired furnace stacks along the way.
+
+**Open [dist/Alloy.html](dist/Alloy.html)** in a WebGL 2 browser to play offline. The single file contains the entire game. No engine, art package, account or network connection is required.
+
+The [interactive comparison](comparison/index.html) works from disk with the accompanying `comparison/shots` folder. See the [test report](comparison/REPORT.md) for measurements and limitations. The [original Claude artifact](https://claude.ai/artifact/M5rhafzGb9S6rz45Pm6kQm) predates this local version.
 
 ## What is in the game
 
@@ -25,54 +28,80 @@ generated in code.
 
 | | Keyboard | Touch |
 |---|---|---|
-| Move / look | `W A S D`, drag the mouse | left stick, drag the screen |
-| Jump | `Space` | JUMP |
-| Forge inflation (balloon) | hold `Space` in mid-air | tap JUMP again in mid-air |
-| Liquid slide (puddle) | hold `Shift` (or `1`) | MELT |
-| Spring | `2` | SPRING |
-| Ball | `3` | BALL |
-| Spin strike | `F` | ATTACK |
-| Magnet (Sector 2) / White Heat (Sector 3) | `Q` | MAGNET / HEAT |
-| Show the tip for the nearest `?` marker | `H` | `?` button |
+| Move / look | `W A S D` to move, arrow keys or mouse drag to look | left stick, drag the scene |
+| Center camera behind Kiln | `C` | drag the scene |
+| Jump | `Space`, hold to jump higher | Jump |
+| Float or glide after unlocking the Forge | Jump, release, press and hold `Space` again in the air | Tap Jump again in the air, then Let go to land |
+| Melt | hold `Shift` or toggle with `1` | hold Melt |
+| Spring | `Z` or `2` | Spring |
+| Ball | `X` or `3` | Ball |
+| Slam / boost while inflated | `Shift` / `E` | Slam / Boost |
+| Spin strike | `F` or `J` | Attack |
+| Magnet in Sector 2 / White Heat in Sector 3 | `Q` or `K` | Magnet / Heat |
+| Tip for the nearest `?` marker | `H` | ? button |
 | Pause | `Esc` or `P` | pause button |
+| Return to checkpoint | double-tap `R` | Pause → Back to checkpoint |
+
+Choose **Options** on the title screen or **Controls & options** while paused. **Arrows move** swaps the hands. **Classic** keeps movement on both sets of keys and leaves camera control to the mouse. The browser saves the layout. Press the same shape key again to stand. New players unlock forms along the route.
 
 ## Build and run
 
+With Node.js and npm installed, run these commands in the project root.
+
 ```sh
-npm install
-npm run build        # bundles src/main.js into dist/game.js and copies index.html to dist/
-npx serve dist       # or any static file server, e.g. python3 -m http.server -d dist
+npm ci
+npm run build
+npm start
 ```
 
-`dist/` in this repository holds the last build, so the game can also be served straight from
-there without building.
+The existing build also works with just `npm start`. The server listens only on this computer and serves the [upgraded game](http://127.0.0.1:4187/), [comparison](http://127.0.0.1:4187/comparison/) and [original as a guest](http://127.0.0.1:4187/original/?level=1). The original route reads its two distribution files from the pinned Git commit. Set `PORT` to change the port. Stop the server with Ctrl+C.
+
+The game uses [Three.js](https://threejs.org/) with [esbuild](https://esbuild.github.io/). Kiln’s mesh and motion curves are baked into the source. The level meshes and sounds are generated in code. The [Quicksilver logo and button](src/interface/) are compressed WebP assets. `npm run build` writes both the normal web build (`dist/index.html` and `dist/game.js`) and the standalone file. Run it again after editing the source.
+
+### Graphics and controls
+
+New players start with Auto graphics and **Smooth · 60 FPS**. In Options, the frame rate button switches between that target and **Battery saver · 30 FPS**. The game keeps an explicit previous choice. Standing still for several seconds lowers the target to 30 until movement starts. The title settles after a short greeting. Pausing or hiding the game lets rendering and audio sleep.
+
+Physics runs at 120 fixed steps per second. The character and camera follow an interpolated pose between steps. Sideways input strafes. Steering assistance eases in on forward turns after a manual look. The default graphics preset holds detail steady throughout a run. Grass tapers with distance, reflected highlights and shadows track the camera, and the final pass smooths edges. Fast uses fewer pixels and grass tufts. Sharp adds four-sample anti-aliasing at a higher GPU cost.
+
+Once the Forge is unlocked, a second jump press in the last 90 ms above a predicted solid landing queues the next jump in normal form. A deliberate press higher in the air or over a gap can still inflate. A ring shows where Kiln will land.
+
+Kiln uses one articulated mesh with a separate draw range for each settled form. His regular mesh scale is 0.72 and his Spring scale is 0.86. The ball and balloon keep their gameplay sizes. The browser reads the baked asset directly. Only changes to the C++ sculpture or reference poses require `bash art/kiln-motion/source/bake.sh` before rebuilding.
 
 ## Project layout
 
 | File | What it holds |
 |---|---|
-| `index.html` | Page markup and all styles: title, HUD, touch controls, pause and profile screens |
+| `index.html`, `src/theme.css`, `src/interface/` | Page, title, HUD, touch controls, pause and profile screens |
+| `src/landmarks.js` | Sector architecture, approach paths and flowers |
 | `src/main.js` | Game loop, input, player physics, camera, HUD, cutscenes, hall and profile screens |
+| `src/motion.mjs`, `src/keyboard.mjs` | Frame timing, interpolated pose, camera and keyboard control |
 | `src/world.js` | The world builder shared by every level, plus Sector 1's layout, sky, water and grass |
 | `src/level2.js`, `src/combat.js`, `src/critters.js` | Sector 2: layout, enemies and the magnet, enemy models |
 | `src/level3.js`, `src/crucible.js` | Sector 3: layout, and the White Heat, burners, presses, moulds and slag-gobs |
 | `src/hub.js` | The Quicksilver Hall |
 | `src/previews.js` | Generated: the pictures of each sector shown in the hall's mirrors |
 | `src/profiles.js` | Profiles and saves |
-| `src/character.js` | The hero: model, shapes and animation |
+| `src/character.js`, `src/kiln.js`, `src/sculpt.js`, `src/metal.js` | Kiln’s rig, equipment, expression, transforms and reflective finishes |
+| `src/kiln-data.js` | Generated by `art/kiln-motion/source/bake.sh` |
+| `src/cells.mjs`, `src/finish.js` | Indexed scenery, glow and edge smoothing |
+| `src/frame-meter.js` | Optional local frame timing |
 | `src/audio.js` | Music and sound effects, synthesised with Web Audio |
 | `src/fx.js` | Particles |
-| `build.mjs` | The esbuild script |
+| `build.mjs`, `serve.mjs` | Build and loopback preview |
+| `tools/`, `comparison/` | Optional browser tests, matched gameplay captures and measurements |
 
 ## Saves
 
-Progress is kept in the browser's local storage. When the game runs as a Claude artifact and the
-player is signed in with edit rights, profiles are also kept in that artifact's own per-user
-storage, so they follow the player to another device. Outside an artifact that part is simply
-absent and the game falls back to the browser.
+Profiles use the original local storage format. Continue with the same browser and address. Separate ports, browser profiles, local files and the original hosted artifact can have separate storage. File-based storage depends on the browser. For reliable saves use the local server. Choose **Play without saving** for a guest run.
 
 ## Address parameters for testing
 
 - `?level=0` to `?level=3` – start in the hall (0) or a sector, as a guest with no profile
 - `&unlock=1` – every shape and power-up from the start
 - `&pr=1` – render at a fixed pixel ratio
+
+
+### Local checks
+
+`npm test` runs the CPU-only timing, interpolation, keyboard, geometry, animation, package and slider checks. The [short movement check](http://127.0.0.1:4187/?level=1&check=1) runs the opening route for about a second with a throwaway guest and pauses. It reports frame intervals and CPU submission time. Where supported, it samples the GPU timer without a synchronous readback. These figures measure the browser's draw loop. Display presentation and battery consumption need separate measurements. Add `?stats=1` to the normal game address for the same small meter during play.

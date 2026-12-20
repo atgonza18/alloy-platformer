@@ -1,0 +1,650 @@
+{
+  "base": "edcc66c",
+  "width": 960,
+  "height": 540,
+  "samples": [
+    {
+      "mode": "desktop",
+      "build": "original",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 1,
+      "quality": "auto",
+      "state": "play",
+      "coarse": false,
+      "pos": [
+        0,
+        0,
+        8
+      ],
+      "camera": [
+        0,
+        2.0852078739454747,
+        10.7
+      ],
+      "calls": 534,
+      "peak": 713,
+      "triangles": 1148944,
+      "ms": [
+        64.03,
+        57.35,
+        62.83,
+        61.55,
+        58.12
+      ],
+      "median": 61.55
+    },
+    {
+      "mode": "desktop",
+      "build": "original",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 2,
+      "quality": "auto",
+      "state": "play",
+      "coarse": false,
+      "pos": [
+        0,
+        0.07,
+        4.4
+      ],
+      "camera": [
+        0,
+        2.3513889234456586,
+        7.7342
+      ],
+      "calls": 912,
+      "peak": 1282,
+      "triangles": 1183398,
+      "ms": [
+        48.5,
+        47.28,
+        47.57,
+        47.98,
+        45.05
+      ],
+      "median": 47.57
+    },
+    {
+      "mode": "desktop",
+      "build": "original",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 3,
+      "quality": "auto",
+      "state": "play",
+      "coarse": false,
+      "pos": [
+        0,
+        0,
+        4.4
+      ],
+      "camera": [
+        0,
+        3.2595307095636326,
+        10.89626648057177
+      ],
+      "calls": 771,
+      "peak": 1022,
+      "triangles": 394168,
+      "ms": [
+        18.01,
+        17.66,
+        17.95,
+        18.23,
+        18.81
+      ],
+      "median": 18.01
+    },
+    {
+      "mode": "desktop",
+      "build": "upgrade",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 1,
+      "quality": "auto",
+      "state": "play",
+      "coarse": false,
+      "pos": [
+        0,
+        0,
+        8
+      ],
+      "camera": [
+        0,
+        2.085207873945265,
+        10.7
+      ],
+      "calls": 210,
+      "peak": 210,
+      "triangles": 393397,
+      "ms": [
+        74.26,
+        70.19,
+        75.5,
+        82.31,
+        79.25
+      ],
+      "median": 75.5
+    },
+    {
+      "mode": "desktop",
+      "build": "upgrade",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 2,
+      "quality": "auto",
+      "state": "play",
+      "coarse": false,
+      "pos": [
+        0,
+        0.07,
+        4.4
+      ],
+      "camera": [
+        0,
+        2.3513889234456586,
+        7.7342
+      ],
+      "calls": 302,
+      "peak": 302,
+      "triangles": 444235,
+      "ms": [
+        57.33,
+        58.75,
+        57.45,
+        59.09,
+        57.48
+      ],
+      "median": 57.48
+    },
+    {
+      "mode": "desktop",
+      "build": "upgrade",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 3,
+      "quality": "auto",
+      "state": "play",
+      "coarse": false,
+      "pos": [
+        0,
+        0,
+        4.4
+      ],
+      "camera": [
+        0,
+        3.259531043794405,
+        10.896267561048994
+      ],
+      "calls": 221,
+      "peak": 221,
+      "triangles": 98224,
+      "ms": [
+        19.25,
+        19.97,
+        19.05,
+        17.84,
+        18.8
+      ],
+      "median": 19.05
+    },
+    {
+      "mode": "touch",
+      "build": "upgrade",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 1,
+      "quality": "auto",
+      "state": "play",
+      "coarse": true,
+      "pos": [
+        0,
+        0,
+        8
+      ],
+      "camera": [
+        0,
+        2.0852078739454107,
+        10.7
+      ],
+      "calls": 211,
+      "peak": 211,
+      "triangles": 356335,
+      "ms": [
+        22.64,
+        17.29,
+        18.19,
+        18,
+        17.86
+      ],
+      "median": 18
+    },
+    {
+      "mode": "touch",
+      "build": "upgrade",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 2,
+      "quality": "auto",
+      "state": "play",
+      "coarse": true,
+      "pos": [
+        0,
+        0.07,
+        4.4
+      ],
+      "camera": [
+        0,
+        2.3513870649992077,
+        7.734193992146833
+      ],
+      "calls": 303,
+      "peak": 303,
+      "triangles": 362541,
+      "ms": [
+        15.41,
+        13.77,
+        13.71,
+        14.78,
+        14.42
+      ],
+      "median": 14.42
+    },
+    {
+      "mode": "touch",
+      "build": "upgrade",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 3,
+      "quality": "auto",
+      "state": "play",
+      "coarse": true,
+      "pos": [
+        0,
+        0,
+        4.4
+      ],
+      "camera": [
+        0,
+        3.2595280819115398,
+        10.896257986086898
+      ],
+      "calls": 221,
+      "peak": 221,
+      "triangles": 98224,
+      "ms": [
+        6.74,
+        8.14,
+        7.41,
+        8.47,
+        8.38
+      ],
+      "median": 8.14
+    },
+    {
+      "mode": "touch",
+      "build": "original",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 1,
+      "quality": "auto",
+      "state": "play",
+      "coarse": true,
+      "pos": [
+        0,
+        0,
+        8
+      ],
+      "camera": [
+        0,
+        2.085207873945348,
+        10.7
+      ],
+      "calls": 462,
+      "peak": 687,
+      "triangles": 847781,
+      "ms": [
+        21.1,
+        15.43,
+        15.71,
+        15.75,
+        14.9
+      ],
+      "median": 15.71
+    },
+    {
+      "mode": "touch",
+      "build": "original",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 2,
+      "quality": "auto",
+      "state": "play",
+      "coarse": true,
+      "pos": [
+        0,
+        0.07,
+        4.4
+      ],
+      "camera": [
+        0,
+        2.3513870462394673,
+        7.734193931502714
+      ],
+      "calls": 793,
+      "peak": 1256,
+      "triangles": 863371,
+      "ms": [
+        18.82,
+        20.43,
+        20.6,
+        18.52,
+        20.18
+      ],
+      "median": 20.18
+    },
+    {
+      "mode": "touch",
+      "build": "original",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "sector": 3,
+      "quality": "auto",
+      "state": "play",
+      "coarse": true,
+      "pos": [
+        0,
+        0,
+        4.4
+      ],
+      "camera": [
+        0,
+        3.259528514106032,
+        10.896259383254197
+      ],
+      "calls": 658,
+      "peak": 987,
+      "triangles": 336494,
+      "ms": [
+        14.56,
+        15.5,
+        14.82,
+        12.21,
+        11.52
+      ],
+      "median": 14.56
+    },
+    {
+      "mode": "touch",
+      "build": "kiln",
+      "sector": 1,
+      "state": "play",
+      "coarse": true,
+      "quality": "auto",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "pos": [
+        0,
+        0,
+        8
+      ],
+      "camera": [
+        0,
+        2.085207873945348,
+        10.7
+      ],
+      "scenery": {
+        "bytes": 6934408,
+        "vertices": 149369,
+        "triangles": 184412
+      },
+      "frame": [
+        960,
+        540
+      ],
+      "draws": [
+        {
+          "calls": 202,
+          "triangles": 393850,
+          "submitMs": 3.1
+        },
+        {
+          "calls": 202,
+          "triangles": 393850,
+          "submitMs": 2.3
+        },
+        {
+          "calls": 202,
+          "triangles": 393850,
+          "submitMs": 1.7
+        }
+      ],
+      "calls": 202,
+      "triangles": 393850
+    },
+    {
+      "mode": "touch",
+      "build": "kiln",
+      "sector": 2,
+      "state": "play",
+      "coarse": true,
+      "quality": "auto",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "pos": [
+        0,
+        0.07,
+        4.4
+      ],
+      "camera": [
+        0,
+        2.3513870462394673,
+        7.734193931502714
+      ],
+      "scenery": {
+        "bytes": 14106868,
+        "vertices": 312349,
+        "triangles": 348594
+      },
+      "frame": [
+        960,
+        540
+      ],
+      "draws": [
+        {
+          "calls": 291,
+          "triangles": 399936,
+          "submitMs": 3.4
+        },
+        {
+          "calls": 291,
+          "triangles": 399936,
+          "submitMs": 2.8
+        },
+        {
+          "calls": 291,
+          "triangles": 399936,
+          "submitMs": 3.3
+        }
+      ],
+      "calls": 291,
+      "triangles": 399936
+    },
+    {
+      "mode": "touch",
+      "build": "kiln",
+      "sector": 3,
+      "state": "play",
+      "coarse": true,
+      "quality": "auto",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "pos": [
+        0,
+        0,
+        4.4
+      ],
+      "camera": [
+        0,
+        3.259528514106032,
+        10.896259383254197
+      ],
+      "scenery": {
+        "bytes": 8946284,
+        "vertices": 197342,
+        "triangles": 112742
+      },
+      "frame": [
+        960,
+        540
+      ],
+      "draws": [
+        {
+          "calls": 177,
+          "triangles": 148381,
+          "submitMs": 2.2
+        },
+        {
+          "calls": 177,
+          "triangles": 148381,
+          "submitMs": 2.4
+        },
+        {
+          "calls": 177,
+          "triangles": 148381,
+          "submitMs": 2.3
+        }
+      ],
+      "calls": 177,
+      "triangles": 148381
+    },
+    {
+      "mode": "desktop",
+      "build": "kiln",
+      "sector": 1,
+      "state": "play",
+      "coarse": false,
+      "quality": "auto",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "pos": [
+        0,
+        0,
+        8
+      ],
+      "camera": [
+        0,
+        2.0852078739454747,
+        10.7
+      ],
+      "scenery": {
+        "bytes": 7394920,
+        "vertices": 160601,
+        "triangles": 188156
+      },
+      "frame": [
+        960,
+        540
+      ],
+      "draws": [
+        {
+          "calls": 203,
+          "triangles": 407496,
+          "submitMs": 4.6
+        },
+        {
+          "calls": 203,
+          "triangles": 407496,
+          "submitMs": 5.1
+        },
+        {
+          "calls": 203,
+          "triangles": 407496,
+          "submitMs": 2.9
+        }
+      ],
+      "calls": 203,
+      "triangles": 407496
+    },
+    {
+      "mode": "desktop",
+      "build": "kiln",
+      "sector": 2,
+      "state": "play",
+      "coarse": false,
+      "quality": "auto",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "pos": [
+        0,
+        0.07,
+        4.4
+      ],
+      "camera": [
+        0,
+        2.3513889234456586,
+        7.7342
+      ],
+      "scenery": {
+        "bytes": 14661844,
+        "vertices": 325885,
+        "triangles": 353106
+      },
+      "frame": [
+        960,
+        540
+      ],
+      "draws": [
+        {
+          "calls": 290,
+          "triangles": 464636,
+          "submitMs": 3.9
+        },
+        {
+          "calls": 290,
+          "triangles": 464636,
+          "submitMs": 3.7
+        },
+        {
+          "calls": 290,
+          "triangles": 464636,
+          "submitMs": 3.1
+        }
+      ],
+      "calls": 290,
+      "triangles": 464636
+    },
+    {
+      "mode": "desktop",
+      "build": "kiln",
+      "sector": 3,
+      "state": "play",
+      "coarse": false,
+      "quality": "auto",
+      "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "pos": [
+        0,
+        0,
+        4.4
+      ],
+      "camera": [
+        0,
+        3.2595307095636326,
+        10.89626648057177
+      ],
+      "scenery": {
+        "bytes": 8946284,
+        "vertices": 197342,
+        "triangles": 112742
+      },
+      "frame": [
+        960,
+        540
+      ],
+      "draws": [
+        {
+          "calls": 175,
+          "triangles": 148101,
+          "submitMs": 2
+        },
+        {
+          "calls": 175,
+          "triangles": 148101,
+          "submitMs": 2
+        },
+        {
+          "calls": 175,
+          "triangles": 148101,
+          "submitMs": 3
+        }
+      ],
+      "calls": 175,
+      "triangles": 148101
+    }
+  ],
+  "note": "Archived original and visor measurements come from the first review. Current counts average three draws per matched camera in an isolated, paced guest page. Touch is browser emulation."
+}

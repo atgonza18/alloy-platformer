@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { layouts, layoutFor, keyboardAxes, keyboardLook, centerBehind, resetLook } from './keyboard.mjs';
+import { coreRow, icon } from './interface/icons.js';
+import { Finish } from './finish.js';
+import { frameMeter } from './frame-meter.js';
 import { Character, FORM, SKINS } from './character.js';
 import { buildWorld, LEVELS, SECRETS } from './world.js';
 import { createCombat } from './combat.js';
@@ -11,6 +11,7 @@ import { Sfx } from './audio.js';
 import { Fx } from './fx.js';
 import { createProfiles, MAX_PROFILES, cleanName } from './profiles.js';
 import { HALL } from './hub.js';
+import { FramePacer, RenderPose, follow, strideAngle, cameraReach, followZoom } from './motion.mjs';
 
 const V3 = THREE.Vector3;
 const $ = (id) => document.getElementById(id);
@@ -33,33 +34,38 @@ const keepRuns = () => !!prof && (!profiles.volatile || !!params.get('saves'));
 const canvas = $('c');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'default' });
 } catch (e) {
   $('nogl').hidden = false; $('loader').classList.add('done'); throw e;
 }
+const motionCheck = testLevel === '1' && params.get('check') === '1' && profiles.volatile;
+const meter = motionCheck || params.get('stats') === '1' ? frameMeter(renderer,motionCheck) : null;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
 
-// Resolution: render at the screen's real pixel density (capped), with MSAA instead of a blur filter.
-const dpr = window.devicePixelRatio || 1;
-const quality = { mode: store.get('alloy-gfx') || 'auto', pr: 1, floor: 1, cubeFaces: isTouch ? 1 : 2 };
+// Bound the actual render area, including for large external displays.
+const quality = { mode: store.get('alloy-gfx') || 'auto', pr: 1 };
+let world;
+// Preserve explicit Battery saver choices, including earlier 30 FPS saves.
 let fpsCap = store.get('alloy-fps') === '30' ? 30 : 60;
+const pacer = new FramePacer();
 function applyQualityMode() {
+  const dpr = window.devicePixelRatio || 1;
   const px = window.innerWidth * window.innerHeight;
-  const fit = (want, maxPx) => Math.max(Math.min(1, dpr), Math.min(want, Math.sqrt(maxPx / px)));
-  if (quality.mode === 'sharp') { quality.pr = fit(Math.min(dpr, 3), 9e6); quality.floor = quality.pr; quality.cubeFaces = 2; }
-  else if (quality.mode === 'fast') { quality.pr = fit(Math.min(dpr, 1.25), 2.2e6); quality.floor = Math.min(quality.pr, 0.8); quality.cubeFaces = 1; }
-  else { quality.pr = fit(Math.min(dpr, 2), isTouch ? 3.2e6 : 6e6); quality.floor = Math.min(quality.pr, Math.max(1, quality.pr * 0.62)); quality.cubeFaces = isTouch ? 1 : 2; }
-  if (params.get('pr')) { quality.pr = parseFloat(params.get('pr')); quality.floor = quality.pr; }
-  quality.grass = quality.mode === 'fast' ? 0.45 : 1;
-  if (typeof world !== 'undefined') world.setGrass(quality.grass);
+  const fit = (want, maxPx) => Math.min(want, Math.sqrt(maxPx / Math.max(1, px)));
+  if (quality.mode === 'sharp') quality.pr = fit(Math.min(dpr, 2), isTouch ? 2e6 : 3.3e6);
+  else if (quality.mode === 'fast') quality.pr = fit(Math.min(dpr, 1.1), isTouch ? .72e6 : 1.2e6);
+  else quality.pr = fit(Math.min(dpr, isTouch ? 1.55 : 1.65), isTouch ? 1.04e6 : 1.45e6);
+  if (Number(params.get('pr')) > 0) quality.pr = fit(clamp(Number(params.get('pr')), .5, 2), 4e6);
+  quality.grass = quality.mode === 'fast' ? .48 : quality.mode === 'sharp' ? 1 : .88;
+  if (world) world.setGrass(quality.grass);
 }
 applyQualityMode();
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x1a0d33, 0.0034);
-const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 2000);
-camera.layers.enable(2); // grass lives on layer 2, so the reflection probe skips it
+const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 108);
+camera.layers.enable(2);
 scene.add(camera);
 
 setLoad(0.15, 'Building the sector');
@@ -69,90 +75,60 @@ const levelOf = (v) => v === '0' ? 0 : v === '2' ? 2 : v === '3' ? 3 : 1;
 const homeOf = (p) => !p ? 1 : p.at >= 1 && (p.at === 1 || p.done[p.at - 1]) && (p.runs[p.at] || !p.done[1]) ? p.at : p.done[1] ? 0 : 1;
 let levelNo = testLevel !== null ? levelOf(testLevel) : homeOf(prof);
 let worldRoot = new THREE.Group(); scene.add(worldRoot);
-let world = buildWorld(worldRoot, { touch: isTouch, lowShadow: isTouch, level: levelNo });
+world = buildWorld(worldRoot, { touch: isTouch, lowShadow: isTouch, level: levelNo });
 world.setGrass(quality.grass);
 
 // environment for the level's PBR materials (baked sky + soft lights)
+// Capture just the sector's sky and a studio lighting rig once. Reflections
+// still track the view, surface normals and deformation at full frame rate.
+const cubeRT = new THREE.WebGLCubeRenderTarget(isTouch ? 128 : 256, {
+  type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+});
 let envRT = null;
 function bakeEnv() {
   if (envRT) envRT.dispose();   // the whole target, not just its texture: disposing the texture alone frees nothing
-  const skyLive = world.bakeSky(renderer, isTouch ? 512 : 1024);
+  const skyLive = world.bakeSky(renderer, isTouch ? 384 : 640);
   const envScene = new THREE.Scene(), tmp = [];
   const sph = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), skyLive); envScene.add(sph); tmp.push(sph.geometry);
   const add = (w, h, x, y, z, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m); tmp.push(m.geometry, m.material); };
   if (world.level === 2) { add(30, 14, 20, 30, 18, new THREE.Color(2.3, 2.0, 1.6)); add(12, 26, -30, 12, -8, new THREE.Color(0.6, 0.9, 1.3)); add(16, 16, 8, -30, 10, new THREE.Color(0.42, 0.36, 0.3)); }
   else if (world.level === 3) { add(30, 14, 20, 30, 18, new THREE.Color(1.5, 1.75, 2.2)); add(12, 26, -30, 12, -8, new THREE.Color(0.4, 0.6, 1.15)); add(22, 22, 6, -30, 8, new THREE.Color(2.8, 0.85, 0.12)); add(10, 18, 30, -6, -14, new THREE.Color(2.0, 0.6, 0.1)); }
   else { add(30, 14, 20, 30, 18, new THREE.Color(2.2, 2.0, 1.9)); add(12, 26, -30, 12, -8, new THREE.Color(0.5, 1.0, 1.5)); add(16, 16, 8, -30, 10, new THREE.Color(0.5, 0.2, 0.6)); }
+  add(38, 4, -3, 8, 24, new THREE.Color(2.4, 2.6, 3.2));
+  add(30, 10, -2, -5, -19, new THREE.Color(0.013, 0.02, 0.06));
+  new THREE.CubeCamera(0.2, 160, cubeRT).update(renderer, envScene);
   const pm = new THREE.PMREMGenerator(renderer);
   envRT = pm.fromScene(envScene, 0, 0.1, 500); scene.environment = envRT.texture;
   pm.dispose(); for (const o of tmp) o.dispose();
 }
 bakeEnv();
 
-// live reflection probe for the chrome: one or two cube faces are refreshed per frame
-const cubeRT = new THREE.WebGLCubeRenderTarget(isTouch ? 128 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-const cubeCam = new THREE.CubeCamera(0.25, 1200, cubeRT);
-cubeCam.layers.enable(1);
-scene.add(cubeCam);
-let cubeFace = 0, cubeInit = false;
-
 const char = new Character(cubeRT.texture);
 scene.add(char.group);
 
-// The scene is drawn once into a 4x multisampled HDR target. The glow is built from the resolved picture and added in the
-// same final pass that tone-maps to the screen: the stock pass instead blends the glow back into the multisampled buffer,
-// which makes the GPU reload, rewrite and resolve every sample of the frame a second time for an identical result.
-class GlowPass extends UnrealBloomPass {
-  render(renderer, writeBuffer, readBuffer) {
-    renderer.getClearColor(this._oldClearColor); this._oldClearAlpha = renderer.getClearAlpha();
-    const oldAutoClear = renderer.autoClear; renderer.autoClear = false; renderer.setClearColor(this.clearColor, 0);
-    const quad = this._fsQuad;
-    this.highPassUniforms.tDiffuse.value = readBuffer.texture; this.highPassUniforms.luminosityThreshold.value = this.threshold;
-    quad.material = this.materialHighPassFilter; renderer.setRenderTarget(this.renderTargetBright); renderer.clear(); quad.render(renderer);
-    let input = this.renderTargetBright;
-    for (let i = 0; i < this.nMips; i++) {
-      const m = this.separableBlurMaterials[i]; quad.material = m;
-      m.uniforms.colorTexture.value = input.texture; m.uniforms.direction.value = UnrealBloomPass.BlurDirectionX;
-      renderer.setRenderTarget(this.renderTargetsHorizontal[i]); renderer.clear(); quad.render(renderer);
-      m.uniforms.colorTexture.value = this.renderTargetsHorizontal[i].texture; m.uniforms.direction.value = UnrealBloomPass.BlurDirectionY;
-      renderer.setRenderTarget(this.renderTargetsVertical[i]); renderer.clear(); quad.render(renderer);
-      input = this.renderTargetsVertical[i];
-    }
-    const c = this.compositeMaterial; quad.material = c;
-    c.uniforms.bloomStrength.value = this.strength; c.uniforms.bloomRadius.value = this.radius; c.uniforms.bloomTintColors.value = this.bloomTintColors;
-    renderer.setRenderTarget(this.renderTargetsHorizontal[0]); renderer.clear(); quad.render(renderer);
-    renderer.setClearColor(this._oldClearColor, this._oldClearAlpha); renderer.autoClear = oldAutoClear;
-  }
-}
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false }));
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new GlowPass(new THREE.Vector2(256, 256), 0.4, 0.5, 0.92);
-composer.addPass(bloom);
-const outPass = new OutputPass();
-outPass.uniforms.tBloom = { value: bloom.renderTargetsHorizontal[0].texture };
-outPass.material.fragmentShader = outPass.material.fragmentShader
-  .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\nuniform sampler2D tBloom;')
-  .replace('gl_FragColor = texture2D( tDiffuse, vUv );', 'gl_FragColor = texture2D( tDiffuse, vUv );\ngl_FragColor.rgb += texture2D( tBloom, vUv ).rgb;');
-if (!outPass.material.fragmentShader.includes('tBloom, vUv')) throw new Error('output pass shader changed');
-composer.addPass(outPass);
-
-let needResize = true;
+// Stable resolution through a run. Large HDR buffers are only reallocated
+// after a viewport change or when the player chooses another preset.
+const composer = new Finish(renderer,scene,camera);
+const bloom = composer;
+let needResize = true, resizeTimer;
 function resize() {
   const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
   if (w < 2 || h < 2) return;
-  renderer.setPixelRatio(quality.pr); renderer.setSize(w, h, false);
-  composer.setPixelRatio(quality.pr); composer.setSize(w, h);
-  camera.aspect = w / h; camera.fov = w < h ? 72 : 58; camera.updateProjectionMatrix();
+  if (canvas.width !== Math.floor(w*quality.pr) || canvas.height !== Math.floor(h*quality.pr))
+    renderer.setDrawingBufferSize(w,h,quality.pr);
+  composer.setSize(canvas.width,canvas.height,quality.mode === 'sharp' ? 4 : 0);
+  camera.aspect = w / h; camera.fov = w <= h ? 72 : 58; camera.updateProjectionMatrix();
 }
-window.addEventListener('resize', () => { if (quality.mode !== 'auto' || !adapted) applyQualityMode(); needResize = true; });
-let adapted = false;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { applyQualityMode(); needResize = true; wakeDisplay(); }, 95);
+});
 
 // beads knocked loose when hit
 const MAXB = 16;
 const beads = []; for (let i = 0; i < MAXB; i++) beads.push({ on: false, pos: new V3(), vel: new V3(), t: 0 });
 const beadMesh = new THREE.InstancedMesh(world.dropGeo, world.beadMat, MAXB);
 beadMesh.frustumCulled = false; beadMesh.castShadow = true; beadMesh.visible = false; scene.add(beadMesh);
-let beadsOn = false;
 const fx = new Fx(scene, world.haloTex, 420);
 // cutscene props: a column of light and a fan of rays behind the hero
 const cineBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.2, 16, 32, 1, true), new THREE.ShaderMaterial({
@@ -186,8 +162,8 @@ const FORMS = {
 };
 const FORM_INFO = {
   [FORM.PUDDLE]: { name: 'Liquid slide', short: isTouch ? 'Melt' : 'Slide', key: isTouch ? '' : 'SHIFT', tip: isTouch ? 'Hold MELT to flow under low gaps and drip through grates.' : 'Hold SHIFT (or press 1) to flow under low gaps and drip through grates.' },
-  [FORM.SPRING]: { name: 'Spring', short: 'Spring', key: isTouch ? '' : '2', tip: isTouch ? 'Tap SPRING, then jump to launch sky-high.' : 'Press 2, then jump to launch sky-high.' },
-  [FORM.BALL]: { name: 'Ball', short: 'Ball', key: isTouch ? '' : '3', tip: isTouch ? 'Tap BALL and roll downhill to build speed.' : 'Press 3 and roll downhill to build speed.' },
+  [FORM.SPRING]: { name: 'Spring', short: 'Spring', key: isTouch ? '' : 'Z', tip: isTouch ? 'Tap SPRING, then jump to launch sky-high.' : 'Press Z or 2, then jump to launch sky-high.' },
+  [FORM.BALL]: { name: 'Ball', short: 'Ball', key: isTouch ? '' : 'X', tip: isTouch ? 'Tap BALL and roll downhill to build speed.' : 'Press X or 3 and roll downhill to build speed.' },
   [FORM.INFLATE]: { name: 'Forge inflation', short: 'Forge', key: isTouch ? '' : 'SPACE ×2', tip: isTouch ? `Jump, then tap JUMP again in mid-air. Costs ${FORGE_COST} mass and burns more while you float. Tap JUMP to let go.` : `Jump, then hold SPACE in mid-air. Costs ${FORGE_COST} mass and burns more while you float. SHIFT slams, E boosts.` },
 };
 const P = {
@@ -197,13 +173,14 @@ const P = {
   slam: false, boostT: 0, boostFx: 0, idleT: 0, sealT: 0, duckT: 0, zip: false, hp: 3, full: false,
 };
 const unlocked = { [FORM.PUDDLE]: false, [FORM.SPRING]: false, [FORM.BALL]: false, [FORM.INFLATE]: false };
-const ctl = { wx: 0, wz: 0, jumpHeld: false, latched: false };
+const ctl = { wx: 0, wz: 0, jumpHeld: false, latched: false, launchQueued: false, followup: null };
 const stats = { time: 0, cores: 0, deaths: 0, hits: 0 };
 let hitStop = 0, lastDanger = false;
 $('hurt').addEventListener('animationend', (e) => { if (e.animationName === 'hurtFlash') e.currentTarget.classList.remove('go'); });
 const chimed = new Set();
 let state = 'boot', settling = false;
 let simT = 0, animT = 0, attract = 1;
+const greeting = {angle:0, target:0, id:null, start:0, travel:0, from:0, time:0};
 const sfx = new Sfx();
 let cols = world.colliders;
 let combat = null, crucible = null;
@@ -265,7 +242,15 @@ function recordWin() {
   return first;
 }
 addEventListener('pagehide', () => { saveRun(); profiles.flush(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { saveRun(); profiles.flush(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (state === 'play') togglePause();
+    saveRun(); profiles.flush(); sfx.rest();
+  } else {
+    if (state === 'cine' && sfx.ctx) sfx.unlock();
+    wakeDisplay();
+  }
+});
 
 // ------------------------------------------------------------------ the Quicksilver Hall: which mirrors are open, and stepping through
 const hall = { near: 0, bounceT: 0, wait: 0, queue: [] };
@@ -442,13 +427,14 @@ function renderProfiles() {
   }
   const st = profiles.cloud.state;
   $('prof-sync').textContent = st === 'on' ? 'Saved in this browser and in your Claude account, so your profiles follow you to other devices.' : st === 'wait' ? (list.length ? 'Saved in this browser. Checking your Claude account…' : 'Looking for profiles saved in your Claude account…') : storeOk ? 'Saved in this browser.' : 'This browser is not keeping saved data, so progress will only last until the page is closed.';
-  $('prof-close').hidden = !prof;
+  $('prof-close').hidden = !prof && world.level!==1;
+  $('play-guest').hidden = !!prof || world.level!==1;
 }
 function openProfiles() { profOpen = true; profAsk = ''; profNew = false; show('title', false); renderProfiles(); show('profiles', true); }
 // leave the screen; moved: the profile in play has changed, so go to wherever that profile left off
 function closeProfiles(moved) {
   profOpen = false; show('profiles', false);
-  if (!prof) { openProfiles(); return; }
+  if (!prof) { if (world.level!==1) { openProfiles(); return; } refreshTitle(); show('title', true); return; }
   if (moved) {
     const home = homeOf(prof);
     if (home !== world.level) { switchLevel(home, false); return; }
@@ -466,13 +452,21 @@ function makeProfile() {
   const inp = $('prof-input'); if (!inp || profiles.list.length >= MAX_PROFILES) return;
   sfx.unlock();
   if (!cleanName(inp.value)) { inp.classList.remove('bad'); void inp.offsetWidth; inp.classList.add('bad'); sfx.deny(); inp.focus(); return; }
-  profiles.create(inp.value); inp.value = ''; inp.blur(); sfx.stamp(); useProfile();
+  const first=!prof && !profiles.list.length;
+  const profile=profiles.create(inp.value);
+  if(first && !profile.legacy) { profile.skin=char.skin; profiles.touch(profile); }
+  inp.value = ''; inp.blur(); sfx.stamp(); useProfile();
+  if (first && !switching) startGame();
 }
 function refreshTitle() {
   const r = prof && keepRuns() && world.level ? prof.runs[world.level] : null;
-  $('btn-play').textContent = !prof ? 'Choose a profile' : world.hub ? 'Enter the Hall' : r && (r.cp > 0 || r.cores.length) ? 'Continue' : 'Play';
-  $('btn-profile').hidden = profiles.volatile;
+  const action = !prof ? (profiles.list.length ? 'Select profile' : 'New game') : world.hub ? 'Enter the Hall' : r && (r.cp > 0 || r.cores.length) ? 'Continue' : 'Play';
+  $('btn-play').setAttribute('aria-label',action==='Play'?action:'Play · '+action);
+  $('play-context').textContent = action==='Play' || action==='New game' ? '' : action;
+  $('btn-profile').hidden = testLevel !== null || !prof;
+  $('btn-title').textContent = keepRuns() ? 'Save & quit' : 'Back to title';
   $('prof-name').textContent = prof ? prof.name : 'No profile'; $('prof-info').textContent = prof ? profLine(prof) : 'Pick who is playing';
+  if (profiles.volatile) $('prof-info').textContent = 'Progress is temporary';
   $('btn-hall').hidden = !!world.hub || !(prof && (prof.done[1] || params.get('unlock')));
 }
 $('prof-close').addEventListener('click', () => { sfx.ui(); closeProfiles(false); });
@@ -483,7 +477,7 @@ profiles.onChange((why) => {
   if (why === 'merge') { loadProfileState(); refreshSkins(); if (world.hub && state === 'play') { hallLabels(); updateHud(); } }
   if (profOpen) { renderProfiles(); return; }
   if (state !== 'title' || switching) return;
-  if (!prof) { openProfiles(); return; }
+  if (!prof) { refreshTitle(); show('title', true); return; }
   if (why === 'merge' && homeOf(prof) !== world.level) { wearProfileSkin(); switchLevel(homeOf(prof), false); return; }
   refreshTitle();
 });
@@ -528,7 +522,7 @@ function setForm(f, force) {
   const prev = P.form; P.form = f;
   if (prev === FORM.INFLATE && ctl.latched) { ctl.latched = false; ctl.jumpHeld = false; }
   if (f !== FORM.SOLID) P.slam = false;
-  if (f === FORM.INFLATE || prev === FORM.INFLATE) { char.burst(0.8); char.kSmooth = 0.3; char.heat = 0.6; } else char.morph();
+  if (f === FORM.INFLATE || prev === FORM.INFLATE) { char.burst(0.8); char.heat = 0.6; } else char.morph();
   char.kickSquash(f === FORM.SOLID ? 3 : -2.5);
   if (f === FORM.INFLATE) sfx.inflate(); else if (prev === FORM.INFLATE) sfx.deflate(); else if (f === FORM.SOLID) sfx.unmorph(); else sfx.morph();
   P.wantSolid = false;
@@ -543,17 +537,48 @@ function requestForm(f) {
   if (P.form === f) { if (!setForm(FORM.SOLID)) { hint('No room to re-form here'); sfx.deny(); } }
   else if (!setForm(f)) { hint('No room to change shape here'); sfx.deny(); }
 }
-function pressJump() {
+function landingSoon(windowS) {
+  const { pos, vel } = P;
+  for (const c of cols) {
+    if (skip(c)) continue;
+    let t = 0;
+    for (let i = 0; i < 2; i++) {
+      const drop = pos.y - topAt(c, pos.z + vel.z * t);
+      if (drop < 0) { t = -1; break; }
+      t = (vel.y + Math.sqrt(vel.y * vel.y + 2 * G * drop)) / G;
+    }
+    if (t >= 0 && t <= windowS && !outside(c, pos.x + vel.x * t, pos.z + vel.z * t, 0)) return true;
+  }
+  return false;
+}
+function tryInflating() {
+  if (!unlocked[FORM.INFLATE] || P.form === FORM.PUDDLE || P.form === FORM.INFLATE || P.pour) return false;
+  const cost = world.level === 3 || world.level === 0 ? 0 : FORGE_COST;
+  if (P.mass < cost) { hint(`The Forge needs ${cost} mass`); sfx.deny(); return false; }
+  if (!setForm(FORM.INFLATE)) return false;
+  addMass(-cost); P.burn = 0; P.jumpBuf = 0; P.vel.y = clamp(P.vel.y, 1.5, 4);
+  return true;
+}
+function pressJump(touch = false) {
   if (state !== 'play' || P.dead > 0) return;
   if (combat.onJump()) { ctl.jumpHeld = true; return; }
-  ctl.jumpHeld = true; P.jumpBuf = 0.13;
-  if (!P.onGround && P.coyote <= 0 && unlocked[FORM.INFLATE] && P.form !== FORM.PUDDLE && P.form !== FORM.INFLATE && !P.pour) {
-    const cost = world.level === 3 || world.level === 0 ? 0 : FORGE_COST;   // in the Crucible the pack has no fuel of its own: it only glides, unless the air is rising and you are white-hot
-    if (P.mass < cost) { hint(`The Forge needs ${FORGE_COST} mass`); sfx.deny(); }
-    else if (setForm(FORM.INFLATE)) { addMass(-cost); P.burn = 0; P.jumpBuf = 0; P.vel.y = clamp(P.vel.y, 1.5, 4); }
+  // Two distinct presses may arrive between physics updates. Remember
+  // the second only if the first originated on solid footing.
+  const canLaunch = P.onGround || P.coyote > 0;
+  if (canLaunch && ctl.launchQueued && P.jumpBuf > 0 && !ctl.jumpHeld && unlocked[FORM.INFLATE]) {
+    ctl.followup = ctl.followup ? null : touch ? 'tap' : 'hold';
   }
+  ctl.launchQueued = canLaunch && !P.pour && P.form !== FORM.PUDDLE;
+  ctl.jumpHeld = true; P.jumpBuf = 0.13;
+  // A second press just before touching down belongs to the next jump.
+  // Check projected footing, including grates, so gliding off an edge still works.
+  if (!P.onGround && P.form === FORM.SOLID && P.vel.y < -1 && landingSoon(0.09)) return;
+  if (!canLaunch) tryInflating();
 }
-function releaseJump() { ctl.jumpHeld = false; }
+function releaseJump() {
+  ctl.jumpHeld = false;
+  if (ctl.followup === 'hold') ctl.followup = null;
+}
 // Forge inflation extras: SLAM drops out of the float like an anvil, BOOST spends mass on a burst of thrust.
 function slam() {
   if (state !== 'play' || P.dead > 0 || P.form !== FORM.INFLATE) return false;
@@ -575,9 +600,13 @@ function boost() {
 function respawn() {
   const cp = world.checkpoints[P.checkpoint];
   P.pos.copy(cp.pos); P.vel.set(0, 0, 0); P.yaw = Math.PI; P.form = FORM.SOLID; P.onGround = false; P.ground = null;
-  P.dead = 0; P.wantSolid = false; P.roll = 0; P.jumpBuf = 0; P.pour = null; P.invuln = 1.2; P.slam = false; P.idleT = 0; ctl.latched = false;
-  cam.yaw = 0; cam.pitch = 0.3; cam.manualT = 0;
+  ctl.launchQueued=false; ctl.followup=null;
+  P.dead = 0; P.wantSolid = false; P.roll = 0; P.phase = 0; P.jumpBuf = 0; P.pour = null; P.invuln = 1.2; P.slam = false; P.idleT = 0; ctl.latched = false;
+  cam.yaw = 0; cam.pitch = 0.3; cam.manualT = 0; cam.dist = cam.zoom = 7.12; cam.shake = 0;
+  cam.zoomVelocity = cam.steer = cam.dragX = cam.dragY = 0;
+  resetLook(cam);
   cam.target.copy(P.pos).y += 1.2;
+  cam.lastAim.copy(cam.target); pose.remember(P);
   const full = P.full; P.full = false; if (full) P.hp = world.hpMax || 0;
   combat.respawn(full); crucible.respawn(full); P.launchT = 0;
   char.burst(1.2); char.flash = 0.8; refreshForms(); updateHud();
@@ -626,7 +655,7 @@ function heal(n) {
 function checkPortal(how) {
   if (world.portal.open || stats.cores < world.coresNeeded) return false;
   if (world.finale && !world.finale.done) return false;
-  world.portal.open = true; sfx.gate();
+  world.portal.open = true; $('goal-label').textContent = 'Gate open'; sfx.gate();
   if (how !== 'finale') banner(`Alloy Core ${stats.cores} / ${world.cores.length}`, world.level === 3 ? (stats.cores < world.cores.length ? `The sector gate is unlocking. ${world.cores.length - stats.cores} more ${world.cores.length - stats.cores === 1 ? 'is' : 'are'} still out there.` : 'The sector gate is unlocking. That is every core in the Crucible.') : 'The sector gate is unlocking. Extra cores earn a new metal finish.');
   return true;
 }
@@ -643,7 +672,7 @@ function resetGame() {
     if (params.get('unlock')) { crucible.owned = true; world.kiln.taken = true; }
   }
   if (world.level === 0) for (const k in unlocked) unlocked[k] = true;   // the hall is only reached with all four shapes
-  stats.time = 0; stats.cores = 0; stats.deaths = 0; stats.hits = 0; P.checkpoint = 0; P.mass = MASS_START; P.hp = world.hpMax || 0; P.full = false; hitStop = 0;
+  wake=0; stats.time = 0; stats.cores = 0; stats.deaths = 0; stats.hits = 0; P.checkpoint = 0; P.mass = MASS_START; P.hp = world.hpMax || 0; P.full = false; hitStop = 0;
   for (const b of beads) b.on = false;
   chimed.clear(); P.slam = false; P.idleT = 0;
   if (params.get('mass')) P.mass = parseInt(params.get('mass'));
@@ -791,6 +820,12 @@ function step(dt) {
     }
   }
 
+  if (P.justJumped && ctl.followup && tryInflating()) {
+    ctl.latched = ctl.followup === 'tap';
+    ctl.jumpHeld = true;
+    F = FORMS[P.form];
+  }
+  ctl.launchQueued = false; ctl.followup = null;
   // --- move & collide horizontally
   p.x += v.x * dt; resolveH(0, F);
   p.z += v.z * dt; resolveH(1, F);
@@ -839,6 +874,9 @@ function step(dt) {
 
   // --- triggers
   const cy = p.y + F.h * 0.5;
+  if (world.level===1 && P.checkpoint===0 && p.z<-17 && p.z>-23 && !chimed.has('spring-route')) {
+    chimed.add('spring-route'); hint('Step on the spring pad under the star',3);
+  }
   P.inVent = false;
   for (const vt of world.vents) if (p.y > vt.y0 - 0.5 && p.y < vt.y1 && Math.hypot(p.x - vt.x, p.z - vt.z) < vt.r) P.inVent = true;
   for (const o of world.drops) {
@@ -1029,61 +1067,66 @@ function endCine(skipped) {
 }
 
 // ------------------------------------------------------------------ camera
-const cam = { yaw: 0, pitch: 0.3, dist: 7.5, target: new V3(0, 1.2, 2), manualT: 0, pos: new V3(), shake: 0 };
+const cam = { lastAim: new V3(), zoom: 7.12, zoomVelocity: 0, yaw: 0, pitch: 0.3, dist: 7.12, steer: 0, forward: 0, dragX: 0, dragY: 0, target: new V3(0, 1.2, 2), manualT: 0, pos: new V3(), shake: 0 };
 const _d = new V3(), _a = new V3(), _b = new V3();
-function camClear(origin, dir, maxD) {
-  let best = maxD; const pad = 0.3;
-  for (const c of cols) {
-    if (c.noCam || c.grate || c.off) continue;
-    const k = c.type === 'cyl' ? c.r * 0.18 : 0;
-    const mnx = c.min.x + k - pad, mny = c.min.y - pad, mnz = c.min.z + k - pad, mxx = c.max.x - k + pad, mxy = c.max.y + pad, mxz = c.max.z - k + pad;
-    if (origin.x > mnx && origin.x < mxx && origin.y > mny && origin.y < mxy && origin.z > mnz && origin.z < mxz) continue;
-    let t0 = 0, t1 = best, ok = true;
-    for (let a = 0; a < 3; a++) {
-      const o = a === 0 ? origin.x : a === 1 ? origin.y : origin.z, d = a === 0 ? dir.x : a === 1 ? dir.y : dir.z, mn = a === 0 ? mnx : a === 1 ? mny : mnz, mx = a === 0 ? mxx : a === 1 ? mxy : mxz;
-      if (Math.abs(d) < 1e-6) { if (o < mn || o > mx) { ok = false; break; } continue; }
-      let ta = (mn - o) / d, tb = (mx - o) / d; if (ta > tb) { const s = ta; ta = tb; tb = s; }
-      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) { ok = false; break; }
-    }
-    if (ok && t0 < best) best = t0;
-  }
-  return Math.max(best, 1.3);
-}
 function updateCamera(dt) {
+  const p = pose.pos;
   cam.manualT -= dt;
   const hs = Math.hypot(P.vel.x, P.vel.z);
+  // A side step should carry across the screen. Assist only into
+  // deliberate forward turns and blend back in after a manual look.
+  let steering = 0;
   if (state === 'play' && cam.manualT <= 0 && hs > 1.5 && P.dead <= 0) {
-    const want = Math.atan2(-P.vel.x, -P.vel.z), diff = wrapPi(want - cam.yaw);
-    const rate = P.form === FORM.INFLATE || P.form === FORM.BALL ? 2.0 : 1.1;
-    if (Math.abs(diff) < 2.5) cam.yaw += Math.sin(diff) * Math.min(1, hs / 7) * rate * dt;
-    cam.pitch += ((P.form === FORM.INFLATE ? 0.4 : 0.3) - cam.pitch) * Math.min(1, dt * 0.8);
+    const aim = Math.atan2(-P.vel.x, -P.vel.z), diff = wrapPi(aim - cam.yaw);
+    const rolling = P.form === FORM.INFLATE || P.form === FORM.BALL;
+    const forward = ease((cam.forward-.1)/.52) * ease((Math.cos(diff)+.05)/.5);
+    const weight = ease(-cam.manualT/.35) * Math.min(1,hs/7);
+    steering = Math.sin(diff) * weight * forward * (rolling ? 1.51 : .82);
+    cam.pitch += ((P.form === FORM.INFLATE ? .4 : .3)-cam.pitch) * -Math.expm1(-dt*.8) * weight;
   }
+  cam.steer += (steering-cam.steer) * -Math.expm1(-dt*10);
+  cam.yaw += cam.steer * dt;
   cam.pitch = clamp(cam.pitch, -0.35, 1.25);
-  _a.set(P.pos.x, P.pos.y + (P.pour ? 1.6 : P.form === FORM.PUDDLE ? 0.7 : P.form === FORM.BALL ? 1.0 : 1.25), P.pos.z);
+  _a.set(p.x, p.y + (P.pour ? 1.6 : P.form === FORM.PUDDLE ? 0.7 : P.form === FORM.BALL ? 1.0 : 1.25), p.z);
   if (P.dead > 0 && P.deadKind === 'fall') _a.y = cam.target.y;
-  const e = 1 - Math.exp(-dt * 14), ey = 1 - Math.exp(-dt * 7);
-  cam.target.x += (_a.x - cam.target.x) * e; cam.target.z += (_a.z - cam.target.z) * e; cam.target.y += (_a.y - cam.target.y) * ey;
-  const wantD = P.form === FORM.BALL ? 8.6 + Math.min(3, hs * 0.14) : P.form === FORM.INFLATE ? 9.5 : P.form === FORM.PUDDLE ? 5.8 : 6.8;
+  cam.target.x = follow(cam.target.x,cam.lastAim.x,_a.x,15,dt);
+  cam.target.y = follow(cam.target.y,cam.lastAim.y,_a.y,7,dt);
+  cam.target.z = follow(cam.target.z,cam.lastAim.z,_a.z,15,dt);
+  cam.lastAim.copy(_a);
+  const wantD = P.form === FORM.BALL ? 8.6 + Math.min(3, hs * 0.14) : P.form === FORM.INFLATE ? 9.5 : P.form === FORM.PUDDLE ? 5.8 : 7.12;
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   _d.set(Math.sin(cam.yaw) * cp, sp, Math.cos(cam.yaw) * cp);
-  const clear = camClear(cam.target, _d, wantD);
-  cam.dist = clear < cam.dist ? clear : cam.dist + (clear - cam.dist) * Math.min(1, dt * 3);
+  // Ease both directions on form changes. An actual wall still takes
+  // priority immediately, then let the camera drift back into place.
+  const nearWall = cam.dist < cam.zoom - .001;
+  followZoom(cam,wantD,dt);
+  const clear = cameraReach(cam.target, _d, cam.zoom, cols);
+  cam.dist = nearWall && clear > cam.dist ? cam.dist + (clear-cam.dist)*-Math.expm1(-dt*5) : clear;
   cam.pos.copy(cam.target).addScaledVector(_d, cam.dist);
 
+  const wide = camera.aspect > 1;
   if (attract > 0.001) {
-    const wide = camera.aspect > 1.2;
-    const a = Math.sin(animT * 0.25) * 0.45 + (wide ? 0.25 : 0);
-    const fl = world.hub ? -1 : 1;   // in the hall the title looks in past the hero at the rings
-    _b.set(P.pos.x + Math.sin(a) * 4.3 * fl, P.pos.y + 1.25, P.pos.z - Math.cos(a) * 4.3 * fl);
-    const k = attract * attract * (3 - 2 * attract);
-    camera.position.lerpVectors(cam.pos, _b, k);
-    _a.set(P.pos.x + (wide ? 1.5 : 0) * k * fl, P.pos.y + 0.95 + (wide ? 0 : -0.25) * k, P.pos.z).lerp(cam.target, 1 - k);
+    // Shift the lens to leave room for the wordmark. Aiming to one side
+    // instead enlarges the near fist at the edge of a wide display.
+    const room = wide ? Math.max(4.49,7.07/camera.aspect) : Math.max(3.32,2.63/camera.aspect);
+    const angle = (wide ? .384 : .179) + Math.sin(animT*.39)*.014;
+    _b.set(p.x+room*Math.sin(angle),p.y+(wide ? 1.58 : 1.21),p.z+room*Math.cos(angle));
+    const k = ease(attract);
+    camera.position.lerpVectors(cam.pos,_b,k);
+    _a.set(p.x,p.y+(wide ? 1.366 : .706),p.z).lerp(cam.target,1-k);
+    if(wide)camera.setViewOffset(camera.aspect,1,-camera.aspect*.236*k,0,camera.aspect,1);
   } else { camera.position.copy(cam.pos); _a.copy(cam.target); }
+  if ((!wide || attract<=.001) && camera.view?.enabled) camera.clearViewOffset();
   if (!cine && camBlend.k > 0) camBlend.k = Math.max(0, camBlend.k - dt * 3.5);
   if (camBlend.k > 0) { const k = ease(camBlend.k); camera.position.lerp(camBlend.cp, k); _a.lerp(camBlend.cl, k); }
   camera.lookAt(_a);
   if (attract <= 0.001 || cine) {
-    if (cam.shake > 0.01) { cam.shake *= Math.exp(-dt * 7); const k = cam.shake * 0.35; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
+    if (cam.shake > 0.01) {
+      cam.shake *= Math.exp(-dt * 8);
+      const k = cam.shake * .115;
+      camera.position.x += Math.sin(animT * 53) * k;
+      camera.position.y += Math.sin(animT * 67) * k;
+    }
   }
   if (window.__debugCam) window.__debugCam(camera, P);
   camera.updateMatrixWorld();
@@ -1092,10 +1135,34 @@ function updateCamera(dt) {
 // ------------------------------------------------------------------ input
 const keys = {};
 const stick = { x: 0, y: 0 };
-function updateInput() {
-  let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + stick.y;
-  let s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
+const axes={};
+let layout=layoutFor(store.get('alloy-keys'));
+function setLayout(value,save=false) {
+  layout=layoutFor(value);
+  if(save) store.set('alloy-keys',layout);
+  for(const b of document.querySelectorAll('[data-layout]'))
+    b.setAttribute('aria-pressed', String(b.dataset.layout===layout));
+  $('move-keys').textContent=layouts[layout][0];
+  $('view-keys').textContent=layouts[layout][1];
+  resetLook(cam);
+}
+for(const b of document.querySelectorAll('[data-layout]'))
+  b.addEventListener('click',()=>{setLayout(b.dataset.layout,true);sfx.ui();});
+setLayout(layout);
+
+function updateInput(dt) {
+  keyboardAxes(axes,keys,layout);
+  if (state === 'play') {
+    keyboardLook(cam,axes,dt);
+    // Distribute coalesced pointer/touch samples over the next few
+    // refreshes. The residual is retained so no drag distance is lost.
+    const k = -Math.expm1(-dt*58);
+    cam.yaw += cam.dragX*k; cam.dragX *= 1-k;
+    cam.pitch = clamp(cam.pitch+cam.dragY*k,-.35,1.25); cam.dragY *= 1-k;
+  }
+  let f=axes.forward+stick.y, s=axes.side+stick.x;
   if (state !== 'play') { f = 0; s = 0; }
+  cam.forward = f;
   ctl.wx = -Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * s;
   ctl.wz = -Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * s;
 }
@@ -1113,38 +1180,93 @@ function party() {
 const typing = (e) => !!e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
 window.addEventListener('keydown', (e) => {
   if (typing(e)) { if (e.code === 'Enter') { e.preventDefault(); makeProfile(); } else if (e.code === 'Escape') e.target.blur(); return; }
-  if (profOpen) { if (e.code === 'Escape' && prof) closeProfiles(); return; }
+  if (profOpen) { if (e.code === 'Escape') closeProfiles(); return; }
+  if ($('finishes').open || $('options').open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((state==='pause' || state==='win') && e.target?.tagName==='BUTTON' && (e.code==='Space'||e.code==='Enter')) return;
   if (e.repeat) { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
   keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   konami(e.code);
   if (state === 'cine') { if (cine && cine.t > 0.7 && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) endCine(true); return; }
+  if (state === 'title' && e.target?.tagName==='BUTTON' && (e.code==='Enter' || e.code==='Space')) {
+    e.preventDefault(); e.target.click(); return;
+  }
   if (state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { pressPlay(); return; }
+  if(state==='play' && e.target?.classList?.contains('chip') && (e.code==='Enter'||e.code==='Space')){
+    e.preventDefault(); e.target.click(); return;
+  }
+  if (state==='title' && (e.code==='ArrowLeft'||e.code==='ArrowRight')) {
+    greeting.target+=(e.code==='ArrowLeft'?-1:1)*Math.PI/2;
+    wakeDisplay(); return;
+  }
   if (e.code === 'Space') pressJump();
   else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') meltDown();
   else if (e.code === 'Digit1') requestForm(FORM.PUDDLE);
-  else if (e.code === 'Digit2') requestForm(FORM.SPRING);
-  else if (e.code === 'Digit3') requestForm(FORM.BALL);
+  else if (e.code === 'Digit2' || e.code==='KeyZ') requestForm(FORM.SPRING);
+  else if (e.code === 'Digit3' || e.code==='KeyX') requestForm(FORM.BALL);
+  else if (e.code === 'KeyC' && state==='play') centerBehind(cam,P.yaw);
   else if (e.code === 'KeyF' || e.code === 'KeyJ') combat.attack();
   else if (e.code === 'KeyH') askTip();
   else if (e.code === 'KeyQ' || e.code === 'KeyK') { if (world.level === 3) crucible.heatDown(); else combat.magDown(); }
   else if (e.code === 'KeyE') { if (world.level === 2) combat.magDown(); else boost(); }
   else if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
   else if (e.code === 'KeyM') { toggleSound(); toggleMusic(sfx.sfxOn); }
-  else if (e.code === 'KeyR' && state === 'play') die('fall');
+  else if (e.code === 'KeyR' && state === 'play') {
+    const t=performance.now();
+    if(t<resetUntil){resetUntil=0;die('fall');}
+    else {resetUntil=t+1100;hint('Press R again to return to the checkpoint',1.1);}
+  }
 });
+let resetUntil=0;
 window.addEventListener('keyup', (e) => {
-  if (typing(e)) return;
+  if (!keys[e.code]) return;
   keys[e.code] = false;
   if (e.code === 'Space') releaseJump();
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') meltUp();
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !keys.ShiftLeft && !keys.ShiftRight) meltUp();
   if (e.code === 'KeyQ' || e.code === 'KeyK' || e.code === 'KeyE') combat.magUp();
 });
-window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; ctl.jumpHeld = false; if (combat) combat.magUp(); if (state === 'play') togglePause(); });
+function clearInput(){
+  ctl.launchQueued=false; ctl.followup=null;
+  if(keys.ShiftLeft || keys.ShiftRight)meltUp();
+  for (const k in keys) keys[k] = false;
+  resetLook(cam);resetUntil=0;
+  cam.dragX = cam.dragY = stick.x = stick.y = 0;lookId = null;
+  $('knob').style.transform='';
+  if(!ctl.latched)ctl.jumpHeld=false;
+  if(combat)combat.magUp();
+}
+window.addEventListener('blur', () => { if (state === 'play') togglePause(); else clearInput(); });
+
+// The title uses the live character. Both pointer dragging and a single
+// accessible click turn Kiln to show his copper shoulder line.
+const turn = $('turn');
+turn.addEventListener('pointerdown', e => {
+  if (greeting.id != null || e.button !== 0) return;
+  greeting.id = e.pointerId; greeting.start = e.clientX; greeting.travel = 0;
+  turn.setPointerCapture(e.pointerId); wakeDisplay();
+});
+turn.addEventListener('pointermove', e => {
+  if (e.pointerId !== greeting.id) return;
+  const dx = e.clientX-greeting.start;
+  greeting.target += dx*5.7/Math.max(180,Math.min(innerWidth*.5,innerHeight*.74));
+  greeting.travel += Math.abs(dx); greeting.start = e.clientX; wakeDisplay();
+});
+turn.addEventListener('lostpointercapture', e => {
+  if(e.pointerId === greeting.id) greeting.id = null;
+});
+turn.addEventListener('click', e => {
+  if (e.detail !== 0 && greeting.travel > 4) return;
+  greeting.target = (Math.round(greeting.target/Math.PI)+1)*Math.PI;
+  wakeDisplay();
+});
 
 // look: drag (mouse or touch) or pointer lock
 let lookId = null, lx = 0, ly = 0;
-const rotate = (dx, dy, k) => { cam.yaw -= dx * k; cam.pitch += dy * k; cam.manualT = 2.2; };
+const rotate = (dx, dy, k) => {
+  if (state !== 'play') return;
+  resetLook(cam);
+  cam.dragX -= dx*k; cam.dragY += dy*k; cam.steer = 0; cam.manualT = 2.2;
+};
 canvas.addEventListener('pointerdown', (e) => {
   if (state === 'cine') { if (cine && cine.t > 0.7) endCine(true); return; }
   if (state !== 'play') return;
@@ -1156,7 +1278,7 @@ canvas.addEventListener('pointermove', (e) => {
   rotate(e.clientX - lx, e.clientY - ly, e.pointerType === 'touch' ? 0.0075 : 0.005); lx = e.clientX; ly = e.clientY;
 });
 const endLook = (e) => { if (e.pointerId === lookId) lookId = null; };
-canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointercancel', endLook);
+canvas.addEventListener('lostpointercapture', endLook); canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointercancel', endLook);
 canvas.addEventListener('dblclick', () => { if (state === 'play' && !isTouch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (_) {} } });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -1179,7 +1301,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   jb.addEventListener('pointerdown', (e) => {
     e.preventDefault(); try { jb.setPointerCapture(e.pointerId); } catch (_) {}
     if (P.form === FORM.INFLATE && ctl.latched) { ctl.latched = false; releaseJump(); }
-    else { pressJump(); if (P.form === FORM.INFLATE) ctl.latched = true; }
+    else { pressJump(true); if (P.form === FORM.INFLATE) ctl.latched = true; }
     jb.classList.add('down');
   });
   const jend = () => { if (!ctl.latched) releaseJump(); jb.classList.remove('down'); };
@@ -1194,31 +1316,17 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // ------------------------------------------------------------------ UI
 const formOrder = [FORM.PUDDLE, FORM.SPRING, FORM.BALL, FORM.INFLATE];
 const formsEl = $('forms');
-const ICONS = {
-  [FORM.PUDDLE]: '<svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="21" rx="12" ry="4.5"/><circle cx="16" cy="18" r="5"/></svg>',
-  [FORM.SPRING]: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 26h14M10 21l12-3M10 16l12-3M10 11l12-3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
-  [FORM.BALL]: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10"/></svg>',
-  [FORM.INFLATE]: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="9"/><path d="M13 23h6l-1 5h-4z"/></svg>',
-};
 for (const f of formOrder) {
   const b = document.createElement('button');
   b.className = 'chip'; b.id = 'form-' + f; b.type = 'button';
-  b.innerHTML = `${ICONS[f]}<span class="chip-name">${FORM_INFO[f].short}</span><span class="chip-key">${FORM_INFO[f].key}</span>`;
+  b.innerHTML = `${icon(f)}<span class="chip-name">${FORM_INFO[f].short}</span><span class="chip-key">${FORM_INFO[f].key}</span>`;
   if (isTouch && f === FORM.PUDDLE) {
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} meltDown(); });
     b.addEventListener('pointerup', meltUp); b.addEventListener('pointercancel', meltUp);
   } else b.addEventListener('pointerdown', (e) => { e.preventDefault(); requestForm(f); });
+  b.addEventListener('click',e=>{if(e.detail===0)requestForm(f);});
   formsEl.appendChild(b);
 }
-const LEGEND = {
-  base: '<dt>SPACE</dt><dd>Jump</dd><dt>SHIFT</dt><dd>Liquid slide</dd><dt>SPACE ×2</dt><dd>Forge inflation</dd><dt>F</dt><dd>Spin strike</dd>',
-  forge: '<dt>SPACE</dt><dd>Float / drift</dd><dt>SHIFT</dt><dd>Deflate / slam</dd><dt>E</dt><dd>Boost</dd>',
-  l2: '<dt>SPACE</dt><dd>Jump</dd><dt>SHIFT</dt><dd>Liquid slide</dd><dt>F</dt><dd>Spin strike</dd>',
-  mag: '<dt>SPACE</dt><dd>Jump</dd><dt>SHIFT</dt><dd>Liquid slide</dd><dt>F</dt><dd>Strike / fling iron</dd><dt>Q</dt><dd>Magnet (hold)</dd>',
-  l3: '<dt>SPACE</dt><dd>Jump</dd><dt>SHIFT</dt><dd>Liquid slide</dd><dt>SPACE ×2</dt><dd>Glide</dd><dt>F</dt><dd>Spin strike</dd>',
-  heat: '<dt>SPACE</dt><dd>Jump</dd><dt>SHIFT</dt><dd>Liquid slide</dd><dt>SPACE ×2</dt><dd>Glide</dd><dt>F</dt><dd>Spin strike</dd><dt>Q</dt><dd>White Heat</dd>',
-  glide: '<dt>SPACE</dt><dd>Glide / drift</dd><dt>SHIFT</dt><dd>Deflate / slam</dd><dt>Q</dt><dd>White Heat</dd>',
-};
 const powOwned = () => !!(combat && combat.owned) || !!(crucible && crucible.owned);
 let lastInfl = null;
 function refreshForms() {
@@ -1232,7 +1340,6 @@ function refreshForms() {
   const L3 = world.level === 3, lk = infl + ':' + world.level + ':' + powOwned();
   if (lk !== lastInfl) {
     lastInfl = lk;
-    $('legend').innerHTML = L3 ? (infl ? LEGEND.glide : powOwned() ? LEGEND.heat : LEGEND.l3) : infl ? LEGEND.forge : world.level === 2 ? (combat && combat.owned ? LEGEND.mag : LEGEND.l2) : LEGEND.base;
     document.body.classList.toggle('mag', powOwned());
     document.body.classList.toggle('inflated', infl);
     $('form-' + FORM.PUDDLE).querySelector('.chip-name').textContent = infl ? 'Slam' : FORM_INFO[FORM.PUDDLE].short;
@@ -1240,9 +1347,20 @@ function refreshForms() {
     $('btn-jump').textContent = infl && isTouch ? 'Let go' : 'Jump';
     if (FORM_INFO[FORM.INFLATE].key) $('form-' + FORM.INFLATE).querySelector('.chip-key').textContent = infl ? (L3 ? 'Q' : 'E') : FORM_INFO[FORM.INFLATE].key;
   }
+  for(const f of formOrder){
+    const b=$('form-'+f);
+    const label=b.querySelector('.chip-name').textContent || FORM_INFO[f].name;
+    const key=b.querySelector('.chip-key').textContent;
+    b.title=label+(!unlocked[f]?' · Locked':key?' · '+key:'');
+    b.setAttribute('aria-label',b.title);
+  }
   updateForge();
 }
-const fmtTime = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const fmtClock = seconds => Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+function fmtTime(t) {
+  const tenths=Math.round(t*10);
+  return fmtClock(Math.floor(tenths/10))+'.'+tenths%10;
+}
 let lastForge = '';
 function updateForge() {
   let s, tag;
@@ -1251,6 +1369,7 @@ function updateForge() {
   else { s = !unlocked[FORM.INFLATE] ? 'LOCKED' : P.form === FORM.INFLATE ? 'ACTIVE' : P.mass >= FORGE_COST ? 'READY' : 'LOW MASS'; tag = s; }
   if (s === lastForge) return; lastForge = s;
   const el = $('forge'); el.textContent = s; el.dataset.s = tag;
+  $('power-status').hidden = tag==='LOCKED' || (world.level===1 && tag==='READY');
 }
 function refreshSecrets() {
   const n = secretCount(), el = $('secrets'); if (!el) return;
@@ -1263,7 +1382,16 @@ function updateHud() {
   $('forge-fill').style.transform = `scaleX(${P.mass / MASS_MAX})`;
   $('mass-max').hidden = P.mass < MASS_MAX;
   $('vial').classList.toggle('low', P.mass < (world.level === 3 ? 5 : FORGE_COST));
-  $('core-count').textContent = world.hub ? `${coreTotal(prof)} / ${CORES_ALL}` : `${stats.cores} / ${world.cores.length}`;
+  $('goal-label').textContent = world.hub ? 'Cores' : stats.cores < world.coresNeeded ? `Cores · ${world.coresNeeded} to open` : world.portal.open ? 'Gate open' : (world.level===2 ? 'Clear the Crown' : 'Cores');
+  const earned=world.hub?coreTotal(prof):stats.cores,total=world.hub?CORES_ALL:world.cores.length;
+  const stars=$('core-stars'),key=world.level+'-'+earned+'-'+total;
+  if(stars.dataset.key!==key){
+    stars.dataset.key=key;
+    stars.innerHTML=coreRow(earned,total,!!world.hub);
+    $('core-count').textContent=earned+'/'+total;
+    $('core-stat').setAttribute('aria-label',earned+' of '+total+' cores');
+  }
+  $('vial').setAttribute('aria-label',P.mass+' of '+MASS_MAX+' mass');
   const hm = world.hpMax || 0, ce = $('cells'); ce.hidden = !hm;
   if (hm) { ce.querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i < P.hp)); ce.classList.toggle('low', P.hp === 1); ce.setAttribute('aria-label', `Temper ${P.hp} of ${hm}`); }
   updateForge();
@@ -1286,23 +1414,31 @@ function askTip() {
 function show(id, on) { $(id).classList.toggle('hidden', !on); }
 // fresh: start the sector over even if this profile has a run going in it
 function startGame(fresh) {
-  sfx.unlock(); sfx.ui();
+  if (!motionCheck) { sfx.unlock(); sfx.ui(); }
   if (state === 'boot' || profOpen) return;
+  document.activeElement?.blur();
   const begin = state === 'win' || state === 'title';
-  if (begin) resetGame();
-  state = 'play'; show('title', false); show('win', false); show('pause', false); show('hud', true); show('touch', true);
+  if (begin) {
+    greeting.from = P.yaw; greeting.time = state === 'title' ? .43 : 0;
+    resetGame();
+    greeting.from = wrapPi(greeting.from-P.yaw);
+    greeting.angle = greeting.target = 0;
+  }
+  state = 'play'; wakeDisplay(); show('title', false); show('win', false); show('pause', false); show('hud', true); show('touch', true);
   cam.manualT = 0;
   if (begin) {
     const r = fresh !== true && keepRuns() && world.level ? prof.runs[world.level] : null;
     if (r) { applyRun(r); if (r.cp > 0 || r.cores.length) hint(r.cp > 0 ? `Picked up at checkpoint ${r.cp} · ${r.cores.length} ${r.cores.length === 1 ? 'core' : 'cores'} in hand` : `Picked up where you left off · ${r.cores.length} ${r.cores.length === 1 ? 'core' : 'cores'} in hand`); }
     if (world.hub) enterHall(); else saveRun();
+    if (!r && world.level===2) banner('Ring the brass bell',isTouch ? 'Tap ATTACK beside the bell on the left to break the crystal.' : 'Press F beside the bell on the left to break the crystal.',4);
+    if (!r && world.level===3) banner('Cross the burners','Watch the flames ahead. Cross each jet as it fades.',4);
     if (prof && prof.at !== world.level) { prof.at = world.level; profiles.touch(prof); }
   }
   setTimeout(() => { if (!sfx.running && (sfx.sfxOn || sfx.musicOn)) hint(isTouch ? 'No sound? Tap the screen once, and check the silent switch' : 'No sound? Click the game once'); }, 900);
 }
 function togglePause() {
-  if (state === 'play') { state = 'pause'; show('pause', true); if (document.pointerLockElement) document.exitPointerLock(); }
-  else if (state === 'pause') { state = 'play'; show('pause', false); }
+  if (state === 'play') { clearInput(); $('secret-list').open=false; state = 'pause'; sfx.rest(); show('pause', true); if (document.pointerLockElement) document.exitPointerLock(); }
+  else if (state === 'pause') { document.activeElement?.blur(); state = 'play'; sfx.unlock(); wakeDisplay(); show('pause', false); }
 }
 function toggleSound() { sfx.setSfx(!sfx.sfxOn); store.set('alloy-sfx', sfx.sfxOn ? '1' : '0'); labelAudio(); }
 function toggleMusic(force) { sfx.setMusic(typeof force === 'boolean' ? force : !sfx.musicOn); store.set('alloy-music', sfx.musicOn ? '1' : '0'); labelAudio(); }
@@ -1313,29 +1449,58 @@ function labelAudio() {
 if (store.get('alloy-sfx') === '0') sfx.sfxOn = false;
 if (store.get('alloy-music') === '0') sfx.musicOn = false;
 labelAudio();
-function labelGfx() { $('btn-gfx').textContent = `Graphics: ${quality.mode}`; }
-$('btn-gfx').addEventListener('click', () => {
+function labelGfx() {
+  for(const b of document.querySelectorAll('.btn-gfx'))b.textContent='Graphics · '+quality.mode;
+}
+for(const b of document.querySelectorAll('.btn-gfx'))b.addEventListener('click', () => {
   quality.mode = quality.mode === 'auto' ? 'sharp' : quality.mode === 'sharp' ? 'fast' : 'auto';
-  store.set('alloy-gfx', quality.mode); adapted = false; applyQualityMode(); needResize = true; labelGfx(); sfx.ui();
+  store.set('alloy-gfx', quality.mode); applyQualityMode(); needResize = true; labelGfx(); sfx.ui();
 });
 labelGfx();
-function labelFps() { $('btn-fps').textContent = `Battery saver: ${fpsCap === 30 ? 'on' : 'off'}`; }
+function labelFps() {
+  for(const b of document.querySelectorAll('.btn-fps')){
+    b.textContent = fpsCap === 30 ? 'Battery saver · 30 FPS' : 'Smooth · 60 FPS';
+    b.setAttribute('aria-pressed', String(fpsCap === 30));
+  }
+}
 labelFps();
-$('btn-fps').addEventListener('click', () => { fpsCap = fpsCap === 30 ? 60 : 30; store.set('alloy-fps', String(fpsCap)); fpsAcc = 0; fpsN = 0; slowT = 0; labelFps(); sfx.ui(); });
+for (const b of document.querySelectorAll('.btn-fps'))b.addEventListener('click', () => {
+  fpsCap = fpsCap === 30 ? 60 : 30;
+  store.set('alloy-fps', String(fpsCap)); labelFps(); sfx.ui();
+});
+for(const [key,sheet] of [['btn-finishes','finishes'],['btn-options','options'],['btn-controls','options']]){
+  $(key).addEventListener('click',()=>{
+    clearInput();
+    $(sheet).showModal();
+    sfx.ui();
+  });
+}
+for(const panel of [$('finishes'),$('options')]){
+  panel.querySelector('.dismiss').addEventListener('click',()=>panel.close());
+  panel.addEventListener('click',e=>{
+    if(e.target!==panel)return;
+    const b=panel.getBoundingClientRect();
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)panel.close();
+  });
+}
 function win() {
   if (state !== 'play' || settling) return;
-  state = 'win'; sfx.win(); char.flash = 1; char.burst(1.5);
+  state = 'win'; wakeDisplay(); sfx.win(); char.flash = 1; char.burst(1.5);
   if (document.pointerLockElement) document.exitPointerLock();
   const first = recordWin(), best = prof && prof.best[world.level] > 0 ? prof.best[world.level] : stats.time;
   const all = stats.cores === world.cores.length;
   if (all && !damascus && world.level === 1) { damascus = true; if (prof) { prof.damascus = true; profiles.touch(prof); } refreshSkins(); }
   $('win-time').textContent = fmtTime(stats.time); $('win-cores').textContent = `${stats.cores} / ${world.cores.length}`; $('win-deaths').textContent = String(stats.deaths);
   $('win-mass').textContent = String(P.mass); $('win-best').textContent = fmtTime(best); $('win-secrets').textContent = `${secretCount()} / ${world.secrets.length}`;
-  $('win-note').textContent = world.level === 3 ? (all ? 'All six cores carried out of the Crucible. A perfect run.' : `There are ${world.cores.length} Alloy Cores in the Crucible. Can you find them all in one run?`) : world.level === 2 ? (all ? 'All six cores recovered from the Chime-Spires. A perfect run.' : `There are ${world.cores.length} Alloy Cores in the Chime-Spires. Can you find them all in one run?`)
+  $('win-note').textContent = world.level === 3 ? (all ? 'All six cores carried out of the Crucible. A perfect run.' : `There are ${world.cores.length} Alloy Cores in the Crucible. Can you find them all in one run?`) : world.level === 2 ? (all ? 'All eleven cores recovered from the Chime-Spires. A perfect run.' : `There are ${world.cores.length} Alloy Cores in the Chime-Spires. Can you find them all in one run?`)
     : all ? 'All six cores recovered. Black Damascus finish forged: pick it on the title or pause screen.' : `Find all ${world.cores.length} Alloy Cores in one run to forge the Black Damascus finish.`;
   $('win-next').textContent = first && world.level < 3 ? `The seal on Sector ${world.level + 1} is ready to melt. Head to the Quicksilver Hall.` : first ? 'Every sector cast so far is beaten. The Quicksilver Hall keeps your records.' : '';
   setTimeout(() => { show('win', true); show('hud', false); show('touch', false); }, 900);
 }
+$('play-guest').addEventListener('click', () => {
+  profiles.guest(); prof=profiles.active; profOpen=false; show('profiles',false);
+  refreshTitle(); startGame();
+});
 function pressPlay() { if (!prof) { sfx.unlock(); openProfiles(); } else startGame(); }
 $('btn-play').addEventListener('click', pressPlay);
 $('btn-again').addEventListener('click', () => { state = 'title'; startGame(true); });
@@ -1347,7 +1512,10 @@ $('btn-tip').addEventListener('click', (e) => { e.preventDefault(); askTip(); })
 $('btn-next').addEventListener('click', () => toHall());
 $('btn-hall').addEventListener('click', () => { sfx.ui(); saveRun(); toHall(); });
 $('btn-title').addEventListener('click', () => { sfx.ui(); saveRun(); profiles.flush(); state = 'title'; resetGame(); show('pause', false); show('hud', false); show('touch', false); show('title', true); refreshTitle(); if (!prof) openProfiles(); });
-$('btn-profile').addEventListener('click', () => { sfx.unlock(); sfx.ui(); openProfiles(); });
+$('btn-profile').addEventListener('click', () => {
+  if (profiles.volatile) { location.reload(); return; }
+  sfx.unlock(); sfx.ui(); openProfiles();
+});
 for (const el of document.querySelectorAll('.btn-sfx')) el.addEventListener('click', () => { toggleSound(); sfx.ui(); });
 for (const el of document.querySelectorAll('.btn-music')) el.addEventListener('click', () => { toggleMusic(); sfx.ui(); });
 for (const wrap of document.querySelectorAll('.skins')) {
@@ -1363,7 +1531,10 @@ for (const wrap of document.querySelectorAll('.skins')) {
 function refreshSkins() { for (const el of document.querySelectorAll('.skin-3')) el.classList.toggle('locked', !damascus); for (const el of document.querySelectorAll('.skin-4')) el.classList.toggle('locked', !gold); }
 function setSkin(i, quiet) {
   char.setSkin(i); char.burst(0.8); char.heat = 0.8;
-  for (const el of document.querySelectorAll('.skin')) el.classList.toggle('active', el.classList.contains('skin-' + i));
+  for (const el of document.querySelectorAll('.skin')) {
+    const active=el.classList.contains('skin-'+i);
+    el.classList.toggle('active',active); el.setAttribute('aria-pressed',String(active));
+  }
   for (const el of document.querySelectorAll('.skin-name')) el.textContent = SKINS[i].name;
   if (!quiet && prof && prof.skin !== i) { prof.skin = i; profiles.touch(prof); }
 }
@@ -1373,45 +1544,106 @@ wearProfileSkin();
 
 // ------------------------------------------------------------------ main loop
 const STEP = 1 / 120;
+const pose = new RenderPose(P);
 let lastOwned = -1;
-let last = performance.now(), acc = 0, frame = 0, slowT = 0, fpsAcc = 0, fpsN = 0, lastTimer = '', stepAlt = false, lastPhase = 0;
+let last = performance.now(), acc = 0, frame = 0, lastTimer = '', stepAlt = false, lastPhase = 0;
 const prevVel = new V3(), accS = new V3(), accLocal = new V3(), focus = new V3();
 const pourState = { top: 0, prog: 0, land: 0 };
 const animState = { form: 0, t: 0, phase: 0, run: 0, air: 0, vy: 0, roll: 0, charge: 0, wave: 0, acc: accLocal, pour: null, mass: 0, slam: 0, boost: 0, juggle: 0, attitude: 0, cheer: 0, hasPack: false, hasHarness: false, attack: 0, mag: 0, hang: 0, throwK: 0 };
-const _fv = new V3(); let trailAcc = 0, splashAcc = 0, lean = { x: 0, z: 0 };
+const _fv = new V3(); let trailAcc = 0, splashAcc = 0, wake = 0, lean = { x: 0, z: 0 };
 const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new V3();
 const loopLast = {};
 const setLoop = (name, g, f) => { const k = Math.round(g * 50) + ':' + (f ? Math.round(f / 20) : 0); if (loopLast[name] === k) return; loopLast[name] = k; sfx.loop(name, g, f); };
 
-function updateProbe(n) {
-  char.group.visible = false; beadMesh.visible = false; world.probe(true); world.skyGroup.position.copy(focus);
-  cubeCam.position.copy(focus);
-  if (!cubeInit) { cubeCam.update(renderer, scene); cubeInit = true; }
-  else {
-    cubeCam.updateMatrixWorld();
-    for (let i = 0; i < n; i++) {
-      const f = cubeFace; cubeFace = (cubeFace + 1) % 6;
-      cubeRT.texture.generateMipmaps = i === n - 1;
-      renderer.setRenderTarget(cubeRT, f); renderer.render(scene, cubeCam.children[f]);
+// A soft contact shadow becomes a landing guide in flight. The sun shadow
+// alone can fall on a different platform from the one under the player.
+const contacts = Array.from({length:4},()=>new V3());
+const footing = new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2), new THREE.ShaderMaterial({
+  uniforms: { airborne: {value: 0}, contacts:{value:contacts}, solid:{value:0} },
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+  vertexShader: 'varying vec2 p,ground;void main(){p=uv*2.-1.;ground=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec2 p,ground;uniform float airborne,solid;
+    uniform vec3 contacts[4];
+    float contact(vec3 q,float r) {
+      vec2 v=(ground-q.xy)/r;
+      return (1.-smoothstep(.016,1.,dot(v,v)))*q.z;
     }
-    cubeRT.texture.generateMipmaps = true; renderer.setRenderTarget(null);
+    void main(){
+      float d=length(p)*(1.+.69*solid),ring=(1.-smoothstep(.015,.06,abs(d-.69)))*airborne;
+      float shade=.64*(1.-smoothstep(.14,.97,d))+.48*ring;
+      if(solid>.01){
+        float feet=max(contact(contacts[0],.38),contact(contacts[1],.38));
+        float hands=max(contact(contacts[2],.52),contact(contacts[3],.52));
+        shade+=solid*max(feet,hands)*.82;
+      }
+      gl_FragColor=vec4(mix(vec3(.003,.005,.022),vec3(.15,1.65,2.),ring),min(.94,shade));
+    }`
+}));
+scene.add(footing);
+function updateFooting(){
+  const p=pose.pos;
+  let below=P.onGround ? P.ground : null;
+  let y=below ? p.y : -1e6;
+  if (!P.onGround) for(const c of cols){
+    if(skip(c)||outside(c,p.x,p.z,0))continue;
+    const h=topAt(c,p.z);
+    if(h<=p.y+.03 && h>y){below=c;y=h;}
   }
-  char.group.visible = true; beadMesh.visible = beadsOn; world.probe(false); world.skyGroup.position.copy(camera.position);
+  footing.visible=!!below && p.y-y<14 && !P.dead && !P.pour && !cine;
+  if(!footing.visible)return;
+  const k=clamp((p.y-y)*1.5,0,1),solid=char.motion.forms[0]*(1-k);
+  const size=(P.form===FORM.PUDDLE ? 1.85 : P.form===FORM.SOLID ? 2.02 : 1.3)-.42*k+1.4*solid;
+  footing.material.uniforms.solid.value=solid;
+  if(solid>.01) for(let i=0;i<4;i++){
+    const limb=char.motion.now.limbs[i%2],point=contacts[i];
+    point.copy(i<2?limb.foot:limb.hand).multiply(char.squash).applyMatrix4(char.group.matrixWorld);
+    point.set(point.x,point.z,1-ease((point.y-y-(i<2?.10:.19))/.32));
+  }
+  footing.position.set(p.x,y+.032,p.z);
+  footing.rotation.x=below.type==='ramp' ? -Math.atan((below.y1-below.y0)/(below.z1-below.z0)) : 0;
+  footing.scale.setScalar(size);footing.material.uniforms.airborne.value=k;
 }
-
 function frameUpdate(dt) {
   animT += dt; frame++;
-  updateInput();
+  updateInput(dt);
   const dg = state === 'play' && !!world.hpMax && P.hp === 1 && P.dead <= 0; if (dg !== lastDanger) { lastDanger = dg; document.body.classList.toggle('danger', dg); }
+  const simulating = state === 'play' && hitStop <= 0;
   if (state === 'play' && hitStop > 0) hitStop -= dt;
-  else if (state === 'play') { acc += dt; let n = 0; while (acc >= STEP && n < 8) { step(STEP); acc -= STEP; n++; if (state !== 'play') break; } if (n === 8) acc = 0; }
+  else if (state === 'play') {
+    acc += dt;
+    let n = 0;
+    while (acc >= STEP && n < 8) {
+      pose.remember(P);
+      acc -= STEP;
+      step(STEP);
+      if(P.onGround && !P.dead && P.form===FORM.SOLID) {
+        const distance=Math.hypot(P.pos.x-pose.before.x,P.pos.z-pose.before.z);
+        if(distance<.35) P.phase+=strideAngle(distance,Math.min(1,Math.hypot(P.vel.x,P.vel.z)/7));
+      }
+      n++;
+      if (state !== 'play') break;
+    }
+    if (acc >= STEP) acc %= STEP;
+  }
   else if (state === 'win') { // settle on the ground
     P.vel.x *= 0.9; P.vel.z *= 0.9; ctl.wx = ctl.wz = 0; ctl.jumpHeld = false; acc += dt; let n = 0;
     while (acc >= STEP && n < 8) { const s = state; state = 'play'; settling = true; const t0 = stats.time; step(STEP); stats.time = t0; settling = false; state = s; acc -= STEP; n++; }
   }
   else if (state === 'cine') { if (cine && cine.hall) updateHallCine(dt); else updateCine(dt); }
-  attract += ((state === 'title' || state === 'boot' ? 1 : 0) - attract) * Math.min(1, dt * 2.2);
-  if (state === 'title' || state === 'boot') { P.yaw = Math.PI; }
+  const title = state === 'title' || state === 'boot';
+  attract += ((title ? 1 : 0)-attract) * -Math.expm1(-dt*3.4);
+  if (title) {
+    greeting.angle += (greeting.target-greeting.angle) * -Math.expm1(-dt*(greeting.id == null ? 11 : 48));
+    P.yaw = (camera.aspect>1?.61:.47) + .042*Math.sin(animT*.85) + greeting.angle;
+  }
+
+  const blend = simulating && state === 'play' && !P.dead ? acc / STEP : 1;
+  pose.sample(P, blend);
+  if (state==='play' && greeting.time>0) {
+    greeting.time = Math.max(0,greeting.time-dt);
+    const t = ease(greeting.time/.43);
+    pose.yaw += greeting.from*t;
+  }
 
   // character animation state
   const hs = Math.hypot(P.vel.x, P.vel.z);
@@ -1420,8 +1652,9 @@ function frameUpdate(dt) {
   const cy = Math.cos(-P.yaw), sy = Math.sin(-P.yaw);
   const lx2 = accS.x * cy + accS.z * sy, lz2 = -accS.x * sy + accS.z * cy;
   accLocal.x += (lx2 - accLocal.x) * Math.min(1, dt * 10); accLocal.z += (lz2 - accLocal.z) * Math.min(1, dt * 10);
-  if (P.onGround) P.phase += (hs * 1.5 + Math.min(1, hs / 2) * 2.0) * dt;
-  animState.form = P.form; animState.t = animT; animState.phase = P.phase; animState.mass = P.mass;
+  animState.form = P.form; animState.t = animT; animState.phase = pose.phase; animState.mass = P.mass;
+  animState.title=title; animState.grounded=P.onGround||title;
+  animState.airTime=P.airTime; animState.jumping=P.jumping;
   // standing around: first an attitude pose, then (after a while) juggling the spare droplets
   const still = state === 'play' && P.dead <= 0 && P.form === FORM.SOLID && P.onGround && hs < 0.2 && Math.hypot(ctl.wx, ctl.wz) < 0.05 && !P.pour;
   P.idleT = still ? P.idleT + dt : 0;
@@ -1436,7 +1669,7 @@ function frameUpdate(dt) {
   animState.cheer += ((cine ? (cine.hall ? (cine.hall === 'unseal' && cine.t > 2.2 ? 1 : 0) : cine.landed ? 1 : cine.infl ? 0 : 0.4) : 0) - animState.cheer) * Math.min(1, dt * 8);
   animState.run += ((P.onGround ? Math.min(1, hs / 7) : 0) - animState.run) * Math.min(1, dt * 12);
   animState.air += ((P.onGround || state === 'title' || state === 'boot' ? 0 : 1) - animState.air) * Math.min(1, dt * 14);
-  animState.vy = P.vel.y; animState.roll = P.roll;
+  animState.vy = P.vel.y; animState.roll = pose.roll;
   animState.charge = P.form === FORM.SPRING && P.onGround && hs < 0.5 ? 0.12 + 0.06 * Math.sin(animT * 5) : 0;
   animState.wave += ((state === 'title' || state === 'boot' || state === 'win' ? 1 : 0) - animState.wave) * Math.min(1, dt * 4);
   if (P.pour) {
@@ -1445,34 +1678,43 @@ function frameUpdate(dt) {
     animState.pour = pourState;
   } else animState.pour = null;
 
-  char.group.position.copy(P.pos);
-  if (P.form === FORM.INFLATE) char.group.rotation.set(clamp(-accLocal.z * 0.012, -0.2, 0.2), P.yaw, clamp(accLocal.x * 0.012, -0.2, 0.2), 'YXZ');
+  char.group.position.copy(pose.pos);
+  if (P.form === FORM.INFLATE) char.group.rotation.set(clamp(-accLocal.z * 0.012, -0.2, 0.2), pose.yaw, clamp(accLocal.x * 0.012, -0.2, 0.2), 'YXZ');
   else {
     // lean into turns and into acceleration while running
     const k = P.form === FORM.SOLID && P.onGround && state === 'play' ? Math.min(1, hs / 5) : 0;
     const tilt = combat.rideTilt;   // riding a metronome weight: lean with its rod
     if (tilt !== null && tilt !== undefined) { lean.z += (tilt - lean.z) * Math.min(1, dt * 20); lean.x += (0 - lean.x) * Math.min(1, dt * 9); }
     else { lean.z += (clamp(-accLocal.x * 0.0075, -0.17, 0.17) * k - lean.z) * Math.min(1, dt * 9); lean.x += (clamp(accLocal.z * 0.0045, -0.1, 0.12) * k - lean.x) * Math.min(1, dt * 9); }
-    char.group.rotation.set(lean.x, (state === 'win' ? P.yaw + (Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z) - P.yaw) * animState.wave : P.yaw) + combat.spin(), lean.z, 'YXZ');
+    char.group.rotation.set(lean.x, (state === 'win' ? P.yaw + (Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z) - P.yaw) * animState.wave : pose.yaw) + combat.spin(), lean.z, 'YXZ');
   }
-  char.mesh.visible = !(P.invuln > 0 && P.dead <= 0 && state === 'play' && Math.floor(animT * 18) % 2 === 0);
+  // Keep the hero in view while protected, including landing after a fall.
+  animState.shield = state === 'play' && !P.dead ? clamp(P.invuln*5,0,1) : 0;
 
   updateCamera(dt);
-  focus.copy(P.pos); focus.y += 0.8;
-  world.uPlayer.value.copy(P.pos);
-  world.update(dt, animT, focus);
+  focus.copy(pose.pos); focus.y += 0.8;
+  world.uPlayer.value.copy(pose.pos);
+  // Clear the bridge for Kiln's bead trick. Reveal the playable route
+  // as the title camera settles behind him.
+  world.update(dt, animT, focus, camera.position, 1-ease((attract-.03)/.73));
   if (world.updateTips) {
     const auto = world.updateTips(dt, P.pos, camera.position, animT, state === 'play' && P.dead <= 0);
-    if (auto && state === 'play') showTip(auto, 7);
+    if (auto && state === 'play' && bannerT <= 0) showTip(auto, 6);
     const on = state === 'play' && !!world.tip.near;
     if (on !== tipShown) {
       tipShown = on; $('btn-tip').classList.toggle('on', on);
-      if (on && prof && !prof.seen.tips) { prof.seen.tips = true; profiles.touch(prof); hint(isTouch ? 'Tips are tucked away from here on · tap ? for one' : 'Tips are tucked away from here on · press H for one', 4.2); }
+      if (on && prof && !prof.seen.tips) { prof.seen.tips = true; profiles.touch(prof); hint(isTouch ? 'Tap ? for a nearby tip' : 'Press H for a nearby tip', 2.8); }
     }
   } else if (tipShown) { tipShown = false; $('btn-tip').classList.remove('on'); }
+  // Separate the shoulder highlights from the ringed planet on the title, then
+  // settle into the familiar sky and visibility distance before moving.
+  const portraitLight = ease((attract-.32)/.68);
+  scene.fog.density = world.theme.fogD + portraitLight*.044;
+  world.skyGroup.rotation.y = world.level===1 ? (camera.aspect>1 ? .073 : .041)*ease(attract) : 0;
+  world.skyGroup.rotation.x = world.level===1 ? .071*ease(attract) : 0;
   world.skyGroup.position.copy(camera.position);
   char.update(dt, animState, camera);
-  if (!char.mesh.visible) { char.harness.visible = false; for (const w of char.wrists) w.visible = false; char.pack.visible = false; }   // attachments blink with the body
+  updateFooting();
   combat.frame(dt, animT); crucible.frame(dt, animT);
   // effects: Forge exhaust and vapour trail, falls spray
   if (P.form === FORM.INFLATE && (state === 'play' || state === 'cine')) {
@@ -1490,17 +1732,34 @@ function frameUpdate(dt) {
     splashAcc += dt * 14;
     while (splashAcc >= 1) { splashAcc -= 1; const s0 = world.fallsSplash; fx.emit(s0.x + (Math.random() - 0.5) * 1.2, s0.y, s0.z + (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.7, 0.4, 0.5, 0.9, 1.3, { grav: 5, grow: 1.2 }); }
   }
+  // Show momentum using the existing particle pool.
+  if (state==='play' && !P.dead && P.onGround && hs>3.2 && (P.form===FORM.BALL || P.form===FORM.PUDDLE)) {
+    wake += dt * Math.min(35, hs*2.3);
+    const pool=P.form===FORM.PUDDLE;
+    while(wake>=1){
+      wake--;
+      const offset=(Math.random()-.5)*(pool ? 1.1 : .47);
+      const x=P.pos.x+offset*Math.cos(P.yaw), z=P.pos.z-offset*Math.sin(P.yaw);
+      fx.emit(x,P.pos.y+.08,z,-P.vel.x*.19,Math.random()*.9+.2,-P.vel.z*.19,.29,.13,.14,.91,1.95,{drag:2.5,grav:3,a:.7});
+    }
+  }
   if (P.slam) { char.heat = Math.max(char.heat, 0.8); fx.emit(P.pos.x + (Math.random() - 0.5) * 0.5, P.pos.y + 1.2, P.pos.z + (Math.random() - 0.5) * 0.5, 0, 3, 0, 0.3, 0.4, 2.4, 0.9, 0.2, { grow: 1 }); }
   { const ps = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); fx.setScale(ps); if (world.setEmberScale) world.setEmberScale(ps); }
   fx.update(dt);
-  beadsOn = false;
-  beads.forEach((b, i) => { if (b.on) beadsOn = true; _bs.setScalar(b.on ? (b.t > 7.5 && Math.floor(animT * 14) % 2 ? 0.055 : 0.14) : 0.0001); _bm.compose(b.pos, _bq, _bs); beadMesh.setMatrixAt(i, _bm); });
-  beadMesh.instanceMatrix.needsUpdate = true; beadMesh.visible = beadsOn;
+  let count = 0;
+  for (const b of beads) {
+    if (!b.on) continue;
+    _bs.setScalar(b.t > 7.5 && Math.floor(animT * 14) % 2 ? .055 : .14);
+    beadMesh.setMatrixAt(count++,_bm.compose(b.pos,_bq,_bs));
+  }
+  beadMesh.count=count;
+  beadMesh.visible = count > 0;
+  if (count) beadMesh.instanceMatrix.needsUpdate=true;
 
   // continuous sounds
   if (sfx.running) {
     const play = state === 'play' && P.dead <= 0;
-    if (play && P.onGround && P.form === FORM.SOLID && hs > 2) { const ph = Math.floor(P.phase / Math.PI); if (ph !== lastPhase) { lastPhase = ph; stepAlt = !stepAlt; sfx.step(stepAlt); if (hs > 4.5) fx.burst(P.pos.x, P.pos.y + 0.06, P.pos.z, 3, 1.1, 0.35, 0.2, 0.5, 0.42, 0.8, { flat: true, drag: 3, a: 0.35, grow: 1 }); } }
+    if (play && P.onGround && P.form === FORM.SOLID && hs > 2) { const ph = Math.floor(pose.phase / Math.PI); if (ph !== lastPhase) { lastPhase = ph; stepAlt = !stepAlt; sfx.step(stepAlt); if (hs > 4.5) fx.burst(P.pos.x, P.pos.y + 0.06, P.pos.z, 3, 1.1, 0.35, 0.2, 0.5, 0.42, 0.8, { flat: true, drag: 3, a: 0.35, grow: 1 }); } }
     setLoop('roll', play && P.form === FORM.BALL && P.onGround ? Math.min(0.5, hs / 30) : 0, 160 + hs * 24);
     setLoop('float', (play || state === 'cine') && P.form === FORM.INFLATE ? 0.2 + 0.25 * P.boostFx : 0, 800 + 900 * P.boostFx);
     setLoop('wind', play ? clamp(Math.max(Math.abs(P.vel.y) - 9, hs - 11) / 30, 0, 0.22) + (P.inVent ? 0.2 : 0) : 0, 420 + hs * 12);
@@ -1518,38 +1777,56 @@ function frameUpdate(dt) {
 function render() {
   renderer.shadowMap.needsUpdate = true;
   composer.render();
-  // reflections are refreshed after the main view so the shadow map already exists; a few frames of lag is invisible
-  updateProbe(quality.cubeFaces);
 }
 
-// Pacing. Drawing more often than the eye needs is pure heat: a 120 Hz phone would otherwise render every frame twice
-// as often as a 60 Hz one. Normal pacing draws at most once per 10 ms (60 on 60/120 Hz screens, 72 on 144, 90 on 90);
-// battery saver draws about 30 a second. While paused nothing moves, so the picture is held instead of redrawn.
-let redraw = 4;
-for (const ev of ['pointerup', 'keyup', 'click']) window.addEventListener(ev, () => { redraw = 6; }, true);
+// Let the greeting and victory pose settle, then leave the last frame
+// on screen. A sleeping tab has no recurring animation callback.
+let queued = false, idleAt = 0;
+function queueTick() {
+  if (!queued && !document.hidden && state !== 'boot') {
+    queued = true;
+    requestAnimationFrame(tick);
+  }
+}
+function wakeDisplay() {
+  idleAt = performance.now() + 3800;
+  if (!queued) { last = performance.now() - 16; pacer.reset(); }
+  queueTick();
+}
+for (const ev of ['pointerup', 'keydown', 'click', 'resize', 'pageshow']) {
+  window.addEventListener(ev, wakeDisplay, true);
+}
 function tick(now) {
-  requestAnimationFrame(tick);
-  if (now - last < (fpsCap === 30 ? 28 : 10)) return;
-  if (state === 'pause' && !needResize) { if (redraw <= 0) { last = now; return; } redraw--; } else redraw = 4;
+  queued = false;
+  if (document.hidden || state === 'boot') return;
+  const menu = state === 'title' || state === 'win';
+  if (!needResize && (state === 'pause' || (menu && now >= idleAt))) {
+    sfx.rest();
+    return;
+  }
+  queueTick();
+  // Run at full cadence while moving. Save power when standing still.
+  const idle = state === 'play' && P.idleT > 4 && cam.manualT <= 0 && !stick.x && !stick.y
+    && !(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight||keys.Space);
+  const turning = state === 'title' && (greeting.id != null || Math.abs(greeting.angle-greeting.target) > .005);
+  const target = (menu && !turning) || idle ? 30 : fpsCap;
+  if (!pacer.due(now, target)) return;
   if (needResize) { resize(); needResize = false; }
-  const raw = (now - last) / 1000, dt = Math.min(raw, 0.05); last = now;
+  const raw = Math.max(0, (now - last) / 1000), dt = Math.min(raw, .065); last = now;
+  const measure = meter && state === 'play';
+  if (measure) meter.begin(now);
   frameUpdate(dt);
   render();
+  if (measure && meter.end(now,quality.mode,target)) {
+    keys.KeyW=false;
+    if (state === 'play') togglePause();
+  }
 
   // HUD timers
-  if (state === 'play') { const s = fmtTime(stats.time); if (s !== lastTimer) { lastTimer = s; $('timer').textContent = s; } updateForge(); if (isTouch) $('btn-magnet').classList.toggle('down', world.level === 3 ? crucible.hot : combat.S.mag); if ((powOwned() ? 1 : 0) !== lastOwned) { lastOwned = powOwned() ? 1 : 0; refreshForms(); if (lastOwned) saveRun(); } }
+  if (state === 'play') { const s = fmtClock(Math.floor(stats.time)); if (s !== lastTimer) { lastTimer = s; $('timer').textContent = s; } updateForge(); if (isTouch) $('btn-magnet').classList.toggle('down', world.level === 3 ? crucible.hot : combat.S.mag); if ((powOwned() ? 1 : 0) !== lastOwned) { lastOwned = powOwned() ? 1 : 0; refreshForms(); if (lastOwned) saveRun(); } }
   if (hintT > 0) { hintT -= dt; if (hintT <= 0) $('hint').classList.remove('show'); }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('show'); }
 
-  // adaptive resolution: only ever steps down, never below the floor, and applies at the start of a frame
-  if (raw < 0.2 && (state === 'play' || state === 'title')) { fpsAcc += raw; fpsN++; }
-  if (fpsN >= 50) {
-    const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
-    if (avg > (fpsCap === 30 ? 1 / 22 : 1 / 43) && quality.mode !== 'sharp' && !params.get('pr')) {
-      slowT++;
-      if (slowT >= 2) { slowT = 0; if (quality.cubeFaces > 1) quality.cubeFaces = 1; else if (quality.grass > 0.61) { quality.grass = 0.6; world.setGrass(0.6); } else if (quality.pr > quality.floor + 0.01) { quality.pr = Math.max(quality.floor, quality.pr - 0.25); adapted = true; needResize = true; } }
-    } else slowT = 0;
-  }
 }
 
 // ------------------------------------------------------------------ boot: compile + warm up behind the loader, then reveal
@@ -1574,20 +1851,25 @@ function applyLevel() {
     scene, world, P, FORM, FORMS, ctl, sfx, fx, char, cam, beads, isTouch, hint, banner, secret, groundAt, setForm, addMass, heal,
     hurt: (nx, nz) => hurt(nx, nz), playing: () => state === 'play', startCine: (had, kind) => startCine(had, kind), combat: () => combat, hitStop: (t) => { hitStop = Math.max(hitStop, t); },
   });
-  cubeInit = false; lastForge = ''; lastInfl = null; lastOwned = -1;
+  lastForge = ''; lastInfl = null; lastOwned = -1;
   document.body.classList.toggle('l2', L2); document.body.classList.toggle('l3', L3); document.body.classList.toggle('hub', !!world.hub); document.body.classList.remove('mag');
   $('btn-magnet').textContent = L3 ? 'Heat' : 'Magnet';
   if (world.setEmberScale) world.setEmberScale(renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)));
   $('form-' + FORM.INFLATE).hidden = L2;
   $('pow-name').textContent = L3 ? 'White Heat' : L2 ? 'Mag-Gyro' : 'Alloy Forge';
   $('sector-lbl').textContent = world.sector; $('sector-name').textContent = world.name;
-  $('title-eyebrow').textContent = `${world.name} · ${world.sector}`;
-  $('title-lede').textContent = world.hub ? 'Every sector hangs here as a mirror of quicksilver. Step into one that is open; finish a sector to melt the seal on the next.' : L3 ? 'A foundry the size of a cathedral, hung over a sea of molten metal. Flow under the presses, time the drop-hammers, and take the Kiln Heart: burning white-hot gives every shape a new trick, and the way out needs all of them.' : L2 ? 'Rock spires hung with bells, gongs and giant tuning forks, guarded by four kinds of chimeback. Read their attacks, keep your three temper cells, and put the Mag-Gyro harness to work: it flings iron, hauls a wrecking ball, rides coil lines and swinging weights.' : 'Melt, coil, roll and inflate across the floating islands. Fill your vial with mercury, recover the Alloy Cores and open the sector gate.';
+  $('title-eyebrow').textContent = `${world.sector}  /  ${world.name}`;
+  $('title-lede').textContent = world.hub ? 'Step through a silver mirror to explore a sector.' :
+    L3 ? 'Fuel the Kiln Heart. Melt through the ironworks and escape the rising heat.' :
+    L2 ? 'Ring the bells, shatter the crystal gates and harness the power of the Mag-Gyro.' :
+    'One drop of living metal. Four shapes to master. Follow the mercury trail and collect four cores to open the gate.';
   $('win-eyebrow').textContent = `${world.sector} complete`;
   $('btn-next').textContent = 'To the Hall';
-  $('help-jump').textContent = L3 ? 'Jump, hold again in mid-air to glide' : 'Jump, hold again in mid-air for Forge inflation';
-  $('help-pow').textContent = L3 ? 'Spin strike, and White Heat once you take the Kiln Heart' : 'Spin strike, and the magnet once you find its harness';
-  $('help-touch').textContent = L3 ? 'Jump, attack and change form. HEAT appears once you take the Kiln Heart' : 'Jump, attack and change form. MAGNET appears once you find its harness';
+  $('help-jump').textContent = L2 ? 'Hold to jump higher' : L3 ? 'Jump · again to glide' : 'Jump · again to float';
+  $('help-pow').textContent = L3 ? 'Spin strike · White Heat' : L2 ? 'Spin strike · Magnet' : 'Spin strike';
+  $('help-pow').previousElementSibling.textContent = L2 || L3 ? 'F · Q' : 'F';
+  $('keyboard-note').textContent='Press the same form key to stand. 1, 2 and 3 also switch forms. '+(L2?'Hold Q to pull iron.':(L3?'Hold your second jump to glide.':'Hold your second jump to float. E boosts.')+' Shift slams.')+' Double-tap R for the last checkpoint.';
+  $('help-touch').textContent = 'Move with the left stick and drag to look. Hold Melt to slide. Tap Spring or Ball to change shape.'+(L2?' Tap Magnet to pull iron.':' Tap Jump twice to float, then tap Let go to land.');
   refreshSecrets(); refreshTitle();
 }
 let switching = false;
@@ -1610,13 +1892,26 @@ async function switchLevel(n, thenStart, o = {}) {
   levelNo = n;
   bakeEnv(); applyLevel(); resetGame(); state = 'boot';
   setLoad(0.6, 'Forging shaders'); await nextFrame();
-  try { await renderer.compileAsync(scene, camera); } catch (_) {}
+  await warmPrograms();
   setLoad(0.85, 'Polishing chrome');
-  for (let i = 0; i < 8; i++) { await nextFrame(); setLoad(0.85 + 0.15 * (i / 7)); }
+  await nextFrame(); frameUpdate(1 / 60); render(); await nextFrame(); setLoad(1);
   world.redrawSigns();
-  state = 'title'; last = performance.now(); switching = false;
+  state = 'title'; switching = false; wakeDisplay();
   ld.classList.add('done');
   if (thenStart) startGame(o.fresh); else if (prof) show('title', true); else openProfiles();
+}
+
+// Compile the variants actually used by the HDR pass. Give the starting
+// view a real draw behind the loader, before input or the race clock runs.
+async function warmPrograms() {
+  renderer.setRenderTarget(composer.readBuffer);
+  try { await renderer.compileAsync(scene,camera); } catch (_) {}
+  finally { renderer.setRenderTarget(null); }
+  const title = attract;
+  attract = 0;
+  frameUpdate(1/60); render();
+  attract = title;
+  await nextFrame();
 }
 
 async function boot() {
@@ -1625,19 +1920,25 @@ async function boot() {
   resize(); needResize = false;
   setLoad(0.4, 'Forging shaders');
   await nextFrame();
-  try { await renderer.compileAsync(scene, camera); } catch (_) {}
+  await warmPrograms();
   setLoad(0.7, 'Polishing chrome');
   const fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 84px "Saira Condensed"'), document.fonts.load('500 52px "Saira Condensed"')]).catch(() => {}) : Promise.resolve();
-  const times = [];
-  for (let i = 0; i < 14; i++) { const t0 = performance.now(); frameUpdate(1 / 60); render(); await nextFrame(); times.push(performance.now() - t0); setLoad(0.7 + 0.3 * (i / 13)); }
-  times.sort((a, b) => a - b); const med = times[Math.floor(times.length / 2)];
-  if (med > 30 && quality.mode === 'auto' && !params.get('pr')) { quality.pr = Math.max(quality.floor, quality.pr - 0.5); quality.cubeFaces = 1; adapted = true; resize(); }
+  // Compilation can span several refreshes. Do not permanently blur a
+  // small window because a startup frame took longer than gameplay.
+  for (let i = 0; i < 3; i++) {
+    frameUpdate(1 / 60); render(); await nextFrame();
+    setLoad(0.7 + 0.3 * (i / 2));
+  }
   await Promise.race([fonts, new Promise(r => setTimeout(r, 1200))]);
   world.redrawSigns();
-  state = 'title'; last = performance.now();
-  requestAnimationFrame(tick);
+  state = 'title'; wakeDisplay();
   await nextFrame(); await nextFrame();
-  $('loader').classList.add('done'); if (state === 'title') { if (prof) show('title', true); else openProfiles(); }
+  $('loader').classList.add('done'); if (state === 'title') show('title', true);
+  if (motionCheck) {
+    startGame(true);
+    attract = greeting.time = 0;
+    keys.KeyW=true;
+  }
   profiles.initCloud();
 }
 boot();

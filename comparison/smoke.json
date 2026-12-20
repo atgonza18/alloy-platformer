@@ -1,0 +1,49 @@
+{
+  "camera": [
+    0.0000024119235126667105,
+    2.0852058191611884,
+    10.699999843198
+  ],
+  "pos": [
+    0,
+    0,
+    8
+  ],
+  "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "quality": "auto",
+  "ratio": 0.78,
+  "msaa": 0,
+  "cap": 30,
+  "samples": [
+    {
+      "ms": 14.1,
+      "submit": 3.2,
+      "calls": 210,
+      "triangles": 393397
+    },
+    {
+      "ms": 24.4,
+      "submit": 2.4,
+      "calls": 210,
+      "triangles": 393397
+    },
+    {
+      "ms": 16.2,
+      "submit": 3.2,
+      "calls": 210,
+      "triangles": 393397
+    },
+    {
+      "ms": 22.7,
+      "submit": 3,
+      "calls": 210,
+      "triangles": 393397
+    },
+    {
+      "ms": 18.9,
+      "submit": 3.1,
+      "calls": 210,
+      "triangles": 393397
+    }
+  ]
+}

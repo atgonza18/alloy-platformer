@@ -1,0 +1,129 @@
+/* The observatory. Pale blue enamel, ivory lettering, brass highlights. */
+:root {
+  --ink:#071025; --panel:rgba(5,17,38,.88); --line:#6deaff; --line-dim:#6792b169;
+  --muted:#bfd4e7; --text:#f5fbff; --pink:#79edff; --cyan:#55deff; --hot:#ffc44c;
+  --font-display:"Avenir Next Condensed","Arial Narrow","Roboto Condensed",system-ui,sans-serif;
+  --font-body:"Avenir Next",system-ui,sans-serif;
+}
+#loader {background:radial-gradient(ellipse at 50% 95%,#304063,#0c1b32 56%,#050a19)}
+.load-word {color:#effbff;font-style:italic;letter-spacing:-.04em}
+#load-bar {background:linear-gradient(90deg,#ff572f,#ffcf5a)}
+#title-eyebrow {color:var(--line);letter-spacing:.23em;font-weight:750;font-size:clamp(10px,1vw,14px)}
+#title-eyebrow:before {content:"";display:inline-block;height:2px;width:2.6em;background:#ffb54c;vertical-align:middle;margin-right:1em}
+h1 {background:none;filter:drop-shadow(0 7px 17px #021832);width:100%;line-height:0}
+.wordmark {width:100%;display:block;overflow:visible}
+.lede {font-size:clamp(14px,1.19vw,18px);color:#e0ecff;max-width:40ch;text-wrap:pretty}
+.skins {gap:12px}
+.skin {width:30px;height:30px;box-shadow:inset 0 -3px 5px #07192c52}
+.skin.active {outline:1px solid #ffd77f;outline-offset:3px;border-color:#ffdc95;box-shadow:0 0 20px #ffc34a54}
+.skin-name {margin-left:5px;color:#d9e9ff}
+.keys {font-size:13px;gap:5px 17px}
+.keys dt {color:#88efff}
+.btn,.prof-chip {clip-path:none;border-radius:11px;letter-spacing:.06em}
+.btn {font-size:15px}
+.btn.primary {color:#271603;border:1px solid #ffdf86;background:linear-gradient(#ffe182,#ffab31);box-shadow:inset 0 -3px 0 #ec811e,0 8px 30px #f29e2627}
+#profiles {background:linear-gradient(100deg,#000d20e8,#10153a4d);backdrop-filter:blur(3px)}
+.card.cut {border:1px solid #99daf469;clip-path:none;border-radius:22px;background:linear-gradient(140deg,#0f2846fa,#071329fa);box-shadow:0 16px 75px #010b1a99}
+#prof-input {border-radius:12px}
+#profiles .slot.new {min-height:54px}
+#profiles .slot.new .btn {font-size:17px;padding:10px 16px}
+#hud .cut,.chip {clip-path:none;border-radius:13px;border-color:#b0edff52;box-shadow:0 4px 14px #01081733}
+#hud-top {gap:8px}
+.stat {padding:8px 12px;gap:10px;background:linear-gradient(125deg,#081933ee,#071630cf)}
+.num {font-size:23px;font-style:italic;letter-spacing:0;font-weight:800}
+.num small {font-size:13px}
+.lbl {font-size:9.5px;letter-spacing:.093em;font-weight:600}
+#vial {width:15px;height:35px;border-color:#b2ebff;border-radius:12px}
+#vial:before {height:3px}
+#vial-fill {background:linear-gradient(#fff,#57dfff 28%,#1e83ff)}
+#sector {padding:7px 12px}
+#sector .name {font-size:15px;letter-spacing:.04em}
+#sector .lbl {float:left;margin-right:12px}
+#timer {font-size:12px;line-height:1.2}
+#btn-pause {width:44px;height:44px}
+#legend {font-size:11.5px;line-height:1.45;gap:4px 9px}
+#legend dt {font-size:11px;border-radius:4px}
+#banner,#hint {background:#081630ed}
+#banner {padding:9px 14px 11px;left:0;max-width:min(320px,70vw)}
+#banner-sub {font-size:13px}
+#hint {font-size:13px;bottom:88px}
+#forms {gap:6px}
+.chip {border:1px solid #9bdff169;min-width:84px;padding:8px 12px;color:#f0fbff;column-gap:6px}
+.chip-name {font-size:14px;letter-spacing:.035em}
+.chip-key {font-size:10px}
+.chip.active {background:#442806ef;border-color:#ffd781;box-shadow:0 0 12px #ffb32655}
+.chip.locked {opacity:1;color:#abc0cf;background:#071428bd}
+.chip.locked svg {color:#9fb8cd}
+.chip.locked .chip-key:after {font-size:9px;text-transform:uppercase}
+#btn-jump,.tbtn,#stick {background:#061530ab;box-shadow:inset 0 2px 15px #629dd329,0 4px 12px #09173133}
+#btn-jump {font-weight:800;background:#0b3658b5}
+.touch #forms {width:190px}
+.touch .chip {padding:6px 9px}
+.touch #hint {max-width:55vw;top:77px}
+@media(max-width:1050px),(max-height:660px){
+  .prof-chip {padding:6px 12px}
+  .prof-chip b {font-size:15px}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #title-eyebrow {font-size:10px}
+  .touch .chip {min-height:42px}
+  .touch #forms {width:171px}
+  .touch .chip-name {font-size:12px}
+  #hud {padding-top:max(8px,env(safe-area-inset-top))}
+  .stat {padding:5px 9px}
+  .num {font-size:19px}
+  .lbl {font-size:8px}
+  #vial {height:30px}
+  #sector {padding:6px 9px}
+  #legend {display:none}
+}
+@media(orientation:portrait) {
+  .touch #forms {width:167px}
+  .touch #forms .chip {padding:5px}
+  #hud-top {gap:5px}
+  .stat {gap:6px;padding:6px 8px}
+  #hud #sector {display:none}
+  .num {font-size:18px}
+  .lbl {font-size:8px}
+  #banner {max-width:min(78vw,300px)}
+  .touch #hint {top:170px;max-width:86vw}
+}
+@media(orientation:portrait) and (max-width:540px) {
+  .touch #stick {width:110px;height:110px;left:max(12px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom))}
+  .touch #btn-jump {width:80px;height:80px;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
+  .touch .tbtn {width:65px;height:65px;bottom:max(18px,env(safe-area-inset-bottom));font-size:12px}
+  .touch #btn-attack {right:100px}
+  .touch #btn-magnet {right:172px}
+  .touch #forms,.touch.mag #forms {grid-template-columns:repeat(4,1fr);width:100%;right:0;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px);gap:4px}
+  .touch .chip {grid-template-columns:20px auto;column-gap:3px;font-size:11px}
+  .touch .chip svg {width:20px;height:20px}
+  .touch .chip-name {font-size:12px}
+  #banner {top:calc(100% + 43px)}
+  .touch #hint {top:191px}
+}
+@media(max-width:375px) and (orientation:portrait) {
+  .touch #btn-magnet {bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px);right:99px}
+  .touch.mag #forms {bottom:calc(max(18px,env(safe-area-inset-bottom)) + 143px)}
+  .touch .chip-name {font-size:10px}
+  .touch #forms {gap:3px}
+  #hud-top .lbl {font-size:7.5px}
+}
+
+
+/* The turntable is the area around the character. Menu controls stay on top. */
+#turn {position:absolute;inset:0 0 0 50%;border:0;color:#e1faff;cursor:grab;background:none;touch-action:none;padding:0;outline:none}
+#turn:active {cursor:grabbing}
+#turn span {position:absolute;left:47%;bottom:max(1.55vh,env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;gap:7px;white-space:nowrap;border-radius:999px;padding:5px 11px;
+  background:#061634ae;font:650 11px/1.1 system-ui;letter-spacing:.07em;border:1px solid #8bdbff63}
+#turn svg {width:23px;color:#76edff}
+#turn:focus-visible span,#turn:hover span {background:#142e55;border-color:#b8efff}
+#title .title-block {position:relative;pointer-events:none}
+#title .title-block :is(button,input,a,.skins,.prof-chip) {pointer-events:auto}
+@media(orientation:portrait) {
+  #turn {inset:20% 0 17%}
+  #turn span {left:50%;bottom:1%}
+}
+@media(max-height:460px),(max-width:370px) {
+  #turn span {font-size:10px;padding:3px 8px}
+}

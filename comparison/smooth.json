@@ -1,0 +1,83 @@
+{
+  "camera": [
+    0,
+    2.0852078739319104,
+    10.7
+  ],
+  "pos": [
+    0,
+    0,
+    8
+  ],
+  "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "quality": "auto",
+  "ratio": 1,
+  "msaa": 0,
+  "cap": 60,
+  "samples": [
+    {
+      "ms": 23.8,
+      "submit": 2.4,
+      "calls": 210,
+      "triangles": 352333
+    },
+    {
+      "ms": 23,
+      "submit": 3.8,
+      "calls": 210,
+      "triangles": 352333
+    },
+    {
+      "ms": 22.1,
+      "submit": 3.9,
+      "calls": 210,
+      "triangles": 352333
+    },
+    {
+      "ms": 20.1,
+      "submit": 2.9,
+      "calls": 210,
+      "triangles": 352333
+    },
+    {
+      "ms": 24,
+      "submit": 3.5,
+      "calls": 210,
+      "triangles": 352333
+    }
+  ],
+  "run": {
+    "timing": [
+      17.6,
+      16.7,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16,
+      17.3,
+      16.7,
+      16.7,
+      16.6
+    ],
+    "motion": true,
+    "position": [
+      0,
+      0,
+      5.170833333333323
+    ],
+    "form": 0
+  }
+}

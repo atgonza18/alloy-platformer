@@ -64,16 +64,30 @@ export class Sfx {
     this.track = 1; this.trackWant = 1; this._pads = [];
     const un = () => this.unlock();
     for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, un, { capture: true, passive: true });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.unlock(); });
+  }
+  rest() {
+    if (this.sleeping) return;
+    this.sleeping = true;
+    this.el?.pause();
+    if (this.ctx) this.ctx.suspend().catch(() => {});
+    clearInterval(this.musicTimer);
+    this.musicTimer = null;
   }
   get running() { return !!this.ctx && this.ctx.state === 'running'; }
   unlock() {
+    if (document.hidden) return;
     try {
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
     } catch (_) {}
     try {
       if (!this.ctx) this._init();
-      if (this.ctx && this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+      if (this.musicTick && !this.musicTimer) this.musicTimer = setInterval(this.musicTick, 40);
+      // A quick pause/resume can reach this gesture before suspend()
+      // resolves. Queue the matching resume even if state still says running.
+      if (this.ctx && (this.sleeping || this.ctx.state !== 'running')) {
+        const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {});
+      }
+      this.sleeping = false;
       if (this.ctx && !this._kicked) {
         const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0); this._kicked = true;
       }
@@ -583,7 +597,7 @@ export class Sfx {
         next += s16; stepN++;
       }
     };
-    this.musicTimer = setInterval(tick, 40);
+    this.musicTick = tick;
   }
   toneAt(f, dur, vol, t, type, rev) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; this._env(g, t, 0.01, dur, vol); o.connect(g); g.connect(this.music);

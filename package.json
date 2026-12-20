@@ -2,8 +2,11 @@
   "name": "alloy",
   "version": "1.0.0",
   "description": "Alloy: a 3D browser platformer about a liquid-metal figure that melts into different shapes",
+  "type": "module",
   "scripts": {
-    "build": "node build.mjs"
+    "test": "node tools/motion.test.mjs && node tools/keyboard.test.mjs && node tools/geometry.test.mjs && node tools/package.test.mjs",
+    "build": "node build.mjs",
+    "start": "node serve.mjs"
   },
   "keywords": [],
   "author": "",

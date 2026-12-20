@@ -225,8 +225,11 @@ void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p); if (r > 1.0) discard
   crystals(7.2, 0, -5.4, 4, 1.0, CYAN); crystals(-3.2, 0, 7.4, 3, 0.8, VIOLET); crystals(4.6, 0, 6.6, 3, 0.7, PINK);
   lantern(-2.6, 0, 1.6, 2.2); lantern(2.6, 0, 1.6, 2.2);
   decor(0, 0, 0, 9.5, 14, 1);
-  ring(0, 0.95, 4.4, 1.7, 6); line(0, 0.85, 0.5, 0, 0.85, -5, 4);
-  bell(0, 0, 8.6, 1.15, 3, 0, { cam: true });   // the title backdrop: solid to the camera, so play starts in front of it
+  ring(0, .87, 4.4, 1.7, 6);
+  for(let i=0;i<4;i++) drop(-.79*Math.cos(i*1.36),.76,.5-1.9*i);
+  // The arrival bell hangs beside the path. A bell on the camera axis
+  // used to pull the entire view through the arch on every jump.
+  bell(-4.94, 0, 6.15, 1.12, 3, .52, { cam:true });
   const bell0 = bell(-4.4, 0, -5.6, 1.0, 0, 0.5);
   sign(5.4, 2.7, -4.6, ['SPIN STRIKE', touch ? 'Tap ATTACK to whip round' : 'Press F to whip round', 'It hits chimebacks and rings brass'], '#ffd76a', -0.55);
   sign(-7.4, 3.6, -8.2, ['SOUND BREAKS CRYSTAL', 'Strike the bell'], '#d58cff', 0.5);

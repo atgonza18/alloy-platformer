@@ -2,3 +2,15 @@ node_modules/
 backup_v*/
 critter_preview/
 *.zip
+
+# Local handoffs, backups and design studies
+/KILN-CHECKPOINT.md
+/art/character-concepts/
+/art/interface-concepts/
+/art/kiln-motion/checkpoint-*/
+/art/kiln-motion/*.mp4
+/art/kiln-motion/*.jpg
+/art/kiln-motion/*.png
+/art/kiln-motion/index.html
+/art/kiln-motion/README.md
+/art/kiln-motion/in-game/small-*.png

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alloy · Before and after</title>
+<style>
+:root {color-scheme:dark;--ice:#86ecff;--gold:#ffcc66;--line:#26354f;--dim:#acc0d7;font:15px/1.5 "Avenir Next",system-ui,sans-serif}
+* {box-sizing:border-box}
+body {background:radial-gradient(ellipse 75% 36rem at 74% -4rem,#1c304b,transparent),#070d1b;color:#eef8ff;margin:0}
+main {width:min(1024px,94vw);margin:auto;padding:21px 0 45px}
+header,nav,.row,.group,.switch,footer {display:flex;align-items:center;justify-content:space-between;gap:12px}
+header {border-bottom:1px solid var(--line);padding-bottom:17px}
+.wordmark {display:block;width:137px}
+h1 {font-size:14px;font-weight:550;color:var(--dim);margin:0 auto 0 6px}
+a {color:var(--ice);text-underline-offset:4px}
+a:hover {color:white}
+.play {padding:10px 19px;border-radius:10px;background:linear-gradient(#ffe28b,#ffb238);box-shadow:inset 0 -2px #ed7f16;color:#2d1600;font-weight:800;text-decoration:none;white-space:nowrap}
+.play:hover {filter:brightness(1.1);color:black}
+.play:after {content:"";display:inline-block;border:5px solid transparent;border-left:7px solid;margin:0 -5px 0 11px}
+nav {margin:16px 0}
+button {font:inherit;font-size:14px;font-weight:600;color:var(--dim);border:1px solid transparent;border-radius:7px;cursor:pointer;background:none;padding:7px 13px}
+button:hover {background:#1b2c42;color:white}
+button[aria-pressed=true] {background:#153049;color:var(--ice);border-color:#345974}
+button:focus-visible,a:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+.group,.switch {justify-content:start;gap:3px}
+.switch {padding:3px;border:1px solid var(--line);border-radius:10px;background:#070f1d}
+.switch button {padding:5px 11px;font-size:13px}
+figure {margin:0}
+#frame {--cut:39%;width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:14px;box-shadow:0 0 0 1px #51607d,0 15px 45px #0004;user-select:none;background:#121c31;isolation:isolate}
+#frame:focus-within {outline:2px solid var(--gold);outline-offset:4px}
+#frame img {display:block;position:absolute;width:100%;height:100%;inset:0}
+#before {clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#divider {position:absolute;left:var(--cut);top:0;bottom:0;width:2px;transform:translateX(-50%);background:white;box-shadow:0 0 5px #000b}
+#divider svg {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;border:2px solid white;background:#09162ee6;box-shadow:0 1px 10px #0005;padding:7px}
+input {position:absolute;inset:0;height:100%;width:100%;margin:0;cursor:ew-resize;opacity:0;touch-action:pan-y}
+.row {margin-top:18px;flex-wrap:wrap}
+h2 {font-size:clamp(18px,2.5vw,24px);margin:0;letter-spacing:-.025em}
+p {color:var(--dim);margin:6px 0 15px}
+#caption {max-width:75ch}
+#metrics {display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0 16px;padding:18px 0;border-block:1px solid var(--line)}
+#metrics>div {border-left:1px solid var(--line);padding-left:7%}
+#metrics>div:first-child {border:0;padding-left:0}
+small {display:block;letter-spacing:.11em;text-transform:uppercase;font-size:11px;font-weight:650;color:var(--dim)}
+output {display:block;font-size:clamp(16px,2.2vw,24px);font-variant-numeric:tabular-nums;letter-spacing:-.03em;margin-top:4px}
+output b {color:var(--ice)}
+#timing b {color:var(--gold)}
+#note,details,footer {color:var(--dim);font-size:13px}
+summary {cursor:pointer;color:var(--ice)}
+#portraits {display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:15px 0 7px}
+#portraits img {display:block;aspect-ratio:390/750;object-fit:cover;width:100%;border-radius:10px}
+#portraits a {display:block;text-decoration:none}
+#portraits span {display:block;padding:9px 0;color:#c4d7ef;font-size:13px}
+#stills {border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
+@media(max-width:560px){#portraits {gap:6px}#portraits span {font-size:11px}#legend {letter-spacing:.02em}}
+footer {justify-content:start;gap:23px;flex-wrap:wrap;margin-top:22px}
+[hidden] {display:none!important}
+@media(max-width:840px){
+  nav {flex-direction:column-reverse;align-items:start;gap:9px}
+  .group {flex-wrap:wrap}
+  button {padding:6px 8px}
+  .wordmark {width:118px}
+}
+@media(max-width:550px){
+  h1 {font-size:12px;line-height:1.2;margin:0}
+  header {gap:10px}
+  .wordmark {width:94px}
+  .play {padding:10px;font-size:13px}
+  nav {margin:12px 0}
+  .group {gap:0}
+  button {font-size:12px;padding:7px}
+  #divider svg {width:34px;height:34px;padding:4px}
+  #frame {border-radius:8px}
+  #metrics {display:block;margin:15px 0;padding:10px 0}
+  #metrics>div {padding:3px 0;border:0;display:flex;align-items:center;justify-content:space-between}
+  output {margin-top:0}
+  footer {gap:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg class="wordmark" viewBox="-1 -5 498 117" role="img" aria-label="Alloy">
+          <defs>
+            <linearGradient id="silver" x1="0" x2="0" y2="1">
+              <stop stop-color="#fff"/><stop offset=".41" stop-color="#cdf7ff"/>
+              <stop offset=".49" stop-color="#83c5df"/><stop offset=".54" stop-color="#5083a6"/>
+              <stop offset=".67" stop-color="#b8ebff"/><stop offset="1" stop-color="#fff"/>
+            </linearGradient>
+            <path id="logo-shape" fill-rule="evenodd" d="M2 101L58 3H92L112 101H82L79 83H44L34 101ZM55 61H76L71 30ZM117 101L133 3H163L150 76H196L192 101ZM202 101L218 3H248L235 76H281L277 101ZM344 2C415 2 403 103 334 103C263 103 273 2 344 2ZM341 27C309 27 302 78 335 78C366 78 376 27 341 27ZM386 3H419L433 40L462 3H496L442 67L437 101H407L413 65Z"/>
+          </defs>
+          <use href="#logo-shape" fill="#05253c" transform="translate(0 6)" stroke="#06263f" stroke-width="5"/>
+          <use href="#logo-shape" fill="url(#silver)" stroke="#e1faff" stroke-width="1.8"/>
+          <path d="M343 30L344 46L359 53L342 57L335 74L333 57L318 52L335 47Z" fill="#ffbd48"/>
+        </svg>
+<h1>Before and after</h1>
+<a id="play" class="play" href="../">Play Alloy</a>
+</header>
+<nav aria-label="Choose a scene">
+  <div class="group" id="scene">
+    <button data-view="play">Game view</button><button data-view="1">Nebula</button><button data-view="2">Chime-Spires</button><button data-view="3">Crucible</button><button data-view="meadow">Meadow</button><button data-view="title">Title</button>
+  </div>
+  <div class="switch" id="mode">
+    <button data-mode="desktop">Desktop</button><button data-mode="touch">Touch</button>
+  </div>
+</nav>
+<figure>
+  <div id="frame">
+    <img id="after" alt="Upgraded gameplay" draggable="false">
+    <img id="before" alt="Original gameplay" draggable="false">
+    <div id="divider" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44"><path d="M9 6l-6 6 6 6m6-12 6 6-6 6" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <input id="wipe" type="range" aria-label="Original shown on the left, upgrade on the right" min="0" max="100" value="39" step="1">
+  </div>
+  <figcaption>
+    <div class="row">
+      <h2 id="heading" aria-live="polite"></h2>
+      <div class="switch" id="choose">
+        <button data-cut="100">Original</button><button data-cut="39">Split</button><button data-cut="0">Upgrade</button>
+      </div>
+    </div>
+    <div class="row" id="baseline-row">
+      <div class="switch" id="baseline" aria-label="Left side of comparison">
+        <button data-base="original">Original</button>
+        <button data-base="upgrade">Earlier visor</button>
+      </div>
+      <small id="legend"></small>
+    </div>
+    <p id="caption"></p>
+  </figcaption>
+</figure>
+<section id="bench" aria-label="Rendering comparison">
+  <div id="metrics">
+    <div><small>Draw calls</small><output id="calls"></output></div>
+    <div><small>Triangles</small><output id="triangles"></output></div>
+    <div><small>Draw call savings</small><output id="timing"></output></div>
+  </div>
+  <p id="note"></p>
+  <details><summary>How we compared the builds</summary>
+    <p>The original is commit edcc66c. Earlier visor is the first visual pass. The three sector views use the original camera positions and a 960 × 540 buffer. Game view shows the actual opening cameras. The default chase view gives Kiln more room.</p>
+    <p>Counts include shadows and postprocessing. They measure rendering work. The clock and temporary tips can be frozen in these manually advanced captures.</p>
+    <p id="device"></p>
+    <p>These measurements exclude startup, frame pacing and sustained play. They cannot predict battery use or performance on a physical phone. The original build ran with external requests blocked, so its text may use fallback fonts.</p>
+  </details>
+</section>
+<section id="stills">
+  <h2>Kiln on a small screen</h2>
+  <div id="portraits">
+    <a href="shots/portrait-kiln-title.png"><img src="shots/portrait-kiln-title.png" loading="lazy" alt="Kiln levitates a metal bead on the observatory bridge"><span>Quicksilver</span></a>
+    <a href="shots/portrait-kiln-play.png"><img src="shots/portrait-kiln-play.png" loading="lazy" alt="Kiln entering the bridge with the four touch controls"><span>Chase camera</span></a>
+    <a href="shots/portrait-kiln-spring.png"><img src="shots/portrait-kiln-spring.png" loading="lazy" alt="Spring with the active shape highlighted"><span>Spring</span></a>
+  </div>
+  <p>These 390 × 750 captures use touch emulation with all four forms unlocked. Select an image for full resolution.</p>
+</section>
+<footer><a id="live" href="shots/desktop-kiln-play.png">Live starting camera</a><a id="offline" href="../Alloy.html" download="Alloy.html">Download offline game</a><a id="legacy" href="../original/?level=1">Play original as guest</a><a href="results.json">Raw measurements</a></footer>
+</main>
+<script type="application/json" id="capture">{"base":"edcc66c","width":960,"height":540,"samples":[{"mode":"desktop","build":"original","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":1,"quality":"auto","state":"play","coarse":false,"pos":[0,0,8],"camera":[0,2.0852078739454747,10.7],"calls":534,"peak":713,"triangles":1148944,"ms":[64.03,57.35,62.83,61.55,58.12],"median":61.55},{"mode":"desktop","build":"original","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":2,"quality":"auto","state":"play","coarse":false,"pos":[0,0.07,4.4],"camera":[0,2.3513889234456586,7.7342],"calls":912,"peak":1282,"triangles":1183398,"ms":[48.5,47.28,47.57,47.98,45.05],"median":47.57},{"mode":"desktop","build":"original","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":3,"quality":"auto","state":"play","coarse":false,"pos":[0,0,4.4],"camera":[0,3.2595307095636326,10.89626648057177],"calls":771,"peak":1022,"triangles":394168,"ms":[18.01,17.66,17.95,18.23,18.81],"median":18.01},{"mode":"desktop","build":"upgrade","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":1,"quality":"auto","state":"play","coarse":false,"pos":[0,0,8],"camera":[0,2.085207873945265,10.7],"calls":210,"peak":210,"triangles":393397,"ms":[74.26,70.19,75.5,82.31,79.25],"median":75.5},{"mode":"desktop","build":"upgrade","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":2,"quality":"auto","state":"play","coarse":false,"pos":[0,0.07,4.4],"camera":[0,2.3513889234456586,7.7342],"calls":302,"peak":302,"triangles":444235,"ms":[57.33,58.75,57.45,59.09,57.48],"median":57.48},{"mode":"desktop","build":"upgrade","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":3,"quality":"auto","state":"play","coarse":false,"pos":[0,0,4.4],"camera":[0,3.259531043794405,10.896267561048994],"calls":221,"peak":221,"triangles":98224,"ms":[19.25,19.97,19.05,17.84,18.8],"median":19.05},{"mode":"touch","build":"upgrade","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":1,"quality":"auto","state":"play","coarse":true,"pos":[0,0,8],"camera":[0,2.0852078739454107,10.7],"calls":211,"peak":211,"triangles":356335,"ms":[22.64,17.29,18.19,18,17.86],"median":18},{"mode":"touch","build":"upgrade","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":2,"quality":"auto","state":"play","coarse":true,"pos":[0,0.07,4.4],"camera":[0,2.3513870649992077,7.734193992146833],"calls":303,"peak":303,"triangles":362541,"ms":[15.41,13.77,13.71,14.78,14.42],"median":14.42},{"mode":"touch","build":"upgrade","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":3,"quality":"auto","state":"play","coarse":true,"pos":[0,0,4.4],"camera":[0,3.2595280819115398,10.896257986086898],"calls":221,"peak":221,"triangles":98224,"ms":[6.74,8.14,7.41,8.47,8.38],"median":8.14},{"mode":"touch","build":"original","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":1,"quality":"auto","state":"play","coarse":true,"pos":[0,0,8],"camera":[0,2.085207873945348,10.7],"calls":462,"peak":687,"triangles":847781,"ms":[21.1,15.43,15.71,15.75,14.9],"median":15.71},{"mode":"touch","build":"original","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":2,"quality":"auto","state":"play","coarse":true,"pos":[0,0.07,4.4],"camera":[0,2.3513870462394673,7.734193931502714],"calls":793,"peak":1256,"triangles":863371,"ms":[18.82,20.43,20.6,18.52,20.18],"median":20.18},{"mode":"touch","build":"original","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","sector":3,"quality":"auto","state":"play","coarse":true,"pos":[0,0,4.4],"camera":[0,3.259528514106032,10.896259383254197],"calls":658,"peak":987,"triangles":336494,"ms":[14.56,15.5,14.82,12.21,11.52],"median":14.56},{"mode":"touch","build":"kiln","sector":1,"state":"play","coarse":true,"quality":"auto","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","pos":[0,0,8],"camera":[0,2.085207873945348,10.7],"scenery":{"bytes":6934408,"vertices":149369,"triangles":184412},"frame":[960,540],"draws":[{"calls":202,"triangles":393850,"submitMs":3.1},{"calls":202,"triangles":393850,"submitMs":2.3},{"calls":202,"triangles":393850,"submitMs":1.7}],"calls":202,"triangles":393850},{"mode":"touch","build":"kiln","sector":2,"state":"play","coarse":true,"quality":"auto","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","pos":[0,0.07,4.4],"camera":[0,2.3513870462394673,7.734193931502714],"scenery":{"bytes":14106868,"vertices":312349,"triangles":348594},"frame":[960,540],"draws":[{"calls":291,"triangles":399936,"submitMs":3.4},{"calls":291,"triangles":399936,"submitMs":2.8},{"calls":291,"triangles":399936,"submitMs":3.3}],"calls":291,"triangles":399936},{"mode":"touch","build":"kiln","sector":3,"state":"play","coarse":true,"quality":"auto","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","pos":[0,0,4.4],"camera":[0,3.259528514106032,10.896259383254197],"scenery":{"bytes":8946284,"vertices":197342,"triangles":112742},"frame":[960,540],"draws":[{"calls":177,"triangles":148381,"submitMs":2.2},{"calls":177,"triangles":148381,"submitMs":2.4},{"calls":177,"triangles":148381,"submitMs":2.3}],"calls":177,"triangles":148381},{"mode":"desktop","build":"kiln","sector":1,"state":"play","coarse":false,"quality":"auto","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","pos":[0,0,8],"camera":[0,2.0852078739454747,10.7],"scenery":{"bytes":7394920,"vertices":160601,"triangles":188156},"frame":[960,540],"draws":[{"calls":203,"triangles":407496,"submitMs":4.6},{"calls":203,"triangles":407496,"submitMs":5.1},{"calls":203,"triangles":407496,"submitMs":2.9}],"calls":203,"triangles":407496},{"mode":"desktop","build":"kiln","sector":2,"state":"play","coarse":false,"quality":"auto","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","pos":[0,0.07,4.4],"camera":[0,2.3513889234456586,7.7342],"scenery":{"bytes":14661844,"vertices":325885,"triangles":353106},"frame":[960,540],"draws":[{"calls":290,"triangles":464636,"submitMs":3.9},{"calls":290,"triangles":464636,"submitMs":3.7},{"calls":290,"triangles":464636,"submitMs":3.1}],"calls":290,"triangles":464636},{"mode":"desktop","build":"kiln","sector":3,"state":"play","coarse":false,"quality":"auto","device":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)","pos":[0,0,4.4],"camera":[0,3.2595307095636326,10.89626648057177],"scenery":{"bytes":8946284,"vertices":197342,"triangles":112742},"frame":[960,540],"draws":[{"calls":175,"triangles":148101,"submitMs":2},{"calls":175,"triangles":148101,"submitMs":2},{"calls":175,"triangles":148101,"submitMs":3}],"calls":175,"triangles":148101}],"note":"Archived original and visor measurements come from the first review. Current counts average three draws per matched camera in an isolated, paced guest page. Touch is browser emulation."}</script>
+<script>
+const byId = id => document.getElementById(id);
+const data = JSON.parse(byId('capture').textContent);
+const scenes = {
+  play:['Galactic Nebula · Game view','The starting cameras as you play. Kiln’s copper crescent sits below the route. Choose Nebula, Chime-Spires or Crucible above to compare identical camera positions.'],
+  1:['01 · Galactic Nebula','Matched at the original, closer camera position. Choose Game view for the wider chase camera used during play.'],
+  2:['02 · Resonant Chime-Spires','A dark enamel inlay frames the spawn point. The stone path forks left toward the bell that opens the first crystal barrier.'],
+  3:['03 · The Crucible','Cool guide lights trace the safe deck between the furnace stacks. Watch the opening under the press for the next break in the flames.'],
+  meadow:['01 · The meadow','Both runs used the same forward input from the bridge. The stepping stones curve toward the spring pad beside the duck pond.'],
+  title:['Alloy · Welcome','The new Quicksilver title frames Kiln and his floating silver bead. In the game, drag him to see his copper shoulder line or use the left and right arrows.']
+};
+const hero = new URLSearchParams(location.search).has('hero');
+let view=hero||!data.samples.some(s=>s.build==='kiln')?'title':'play', mode='desktop', baseline=hero?'upgrade':'original';
+const hasCurrent=()=>data.samples.some(s=>s.mode===mode&&s.build==='kiln');
+const wipe=byId('wipe');
+const buttons=group=>byId(group).querySelectorAll('button');
+const select=(b,on)=>b.setAttribute('aria-pressed',String(on));
+function slide(){
+  const cut=Number(wipe.value);
+  byId('frame').style.setProperty('--cut',cut+'%');
+  byId('divider').hidden=cut===0||cut===100;
+  const left=buttons('choose')[0].textContent,right=buttons('choose')[2].textContent;
+  wipe.setAttribute('aria-valuetext',cut+'% '+left+' and '+(100-cut)+'% '+right);
+  for(const b of buttons('choose'))select(b,b.dataset.cut==='39'?cut>0&&cut<100:Number(b.dataset.cut)===cut);
+}
+function show(){
+  for(const b of buttons('scene')){
+    select(b,b.dataset.view===view);
+    b.hidden=mode==='touch'&&!Number(b.dataset.view)&&b.dataset.view!=='play';
+  }
+  for(const b of buttons('mode'))select(b,b.dataset.mode===mode);
+  const current=hasCurrent();
+  const preview=!current&&view==='title';
+  const left=baseline==='original'||(!current&&!preview)?'original':'upgrade';
+  const right=current?'kiln':preview?'preview':'upgrade';
+  const display=current?'Kiln':preview?'New model':'Earlier visor';
+  const reference=left==='original'?'Original':'Earlier visor';
+  byId('live').hidden=!current;
+  byId('live').href='shots/'+mode+'-kiln-play'+(view==='2'||view==='3'?'-'+view:'')+'.png';
+  byId('live').textContent='Open chase view';
+  byId('baseline-row').hidden=!current&&!preview;
+  byId('legend').textContent=reference+' on the left · '+display+' on the right';
+  byId('wipe').setAttribute('aria-label',byId('legend').textContent);
+  for (const b of buttons('baseline'))select(b,b.dataset.base===left);
+  buttons('choose')[0].textContent=reference;
+  buttons('choose')[2].textContent=display;
+  slide();
+  const [heading,caption]=scenes[view];
+  byId('heading').textContent=heading;
+  byId('caption').textContent=current ? caption : preview
+    ? caption+' This work-in-progress still predates the turn button and latest lighting pass.'
+    : 'Archived comparison of the original game and the first visual pass. See the new playable character below.';
+  for(const [id,build] of [['before',left],['after',right]]){
+    const shot=view==='play'&&build!=='kiln'?'1':view;
+    byId(id).src='shots/'+[mode,build,shot].join('-')+'.png';
+    byId(id).alt=heading+' · '+mode+' · '+build;
+  }
+  byId('bench').hidden=!Number(view);
+  if(!Number(view))return;
+  const sample=build=>data.samples.find(s=>s.mode===mode&&s.sector===Number(view)&&s.build===build);
+  const a=sample(left),b=sample(right);
+  for(const [key,id] of [['calls','calls'],['triangles','triangles']]){
+    const fmt=n=>n.toLocaleString('en-US');
+    const end=document.createElement('b');
+    end.textContent=fmt(b[key]);
+    byId(id).replaceChildren(fmt(a[key])+' → ',end);
+  }
+  const savings=100*(1-b.calls/a.calls);
+  const val=document.createElement('b');
+  val.textContent=Math.abs(savings).toFixed(1)+'% '+(savings>=0?'fewer':'more');
+  byId('timing').replaceChildren(val);
+  byId('note').textContent=reference+' → '+display+'. '+(current ? data.note : 'Saved measurements from the earlier art review.');
+  byId('device').textContent='Graphics renderer reported by Chromium · '+b.device;
+}
+for(const b of buttons('choose'))b.onclick=()=>{wipe.value=b.dataset.cut;slide()};
+for(const b of buttons('baseline'))b.onclick=()=>{baseline=b.dataset.base;show();slide()};
+for(const b of buttons('scene'))b.onclick=()=>{view=b.dataset.view;show()};
+for(const b of buttons('mode'))b.onclick=()=>{mode=b.dataset.mode;if(mode==='touch'&&!Number(view))view='play';show()};
+wipe.oninput=slide;
+if(location.protocol==='file:'){
+  byId('play').href=byId('offline').href='../dist/Alloy.html';
+  byId('legacy').hidden=true;
+}
+show();
+</script>
+</body>
+</html>

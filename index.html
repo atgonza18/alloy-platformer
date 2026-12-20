@@ -3,10 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Alloy platformer</title>
+<title>Alloy · A liquid-metal adventure</title>
 <meta name="claude:search" content="Alloy is a 3D platformer played in the browser, with three levels (sectors), player profiles that save progress, and a hub room. You steer a small liquid-metal figure with glowing eyes that melts into a puddle, a spring, a rolling ball and an inflated balloon. Up to four profiles, shown as stamped metal ingots, each keep their own progress: the checkpoint reached, cores collected, shapes and powers unlocked, best times, secrets and metal finishes; a run can be picked up later where it was left. After Sector 1 the game moves to the Quicksilver Hall, a round chrome hall under a ribbed dome where a crucible pours a thread of quicksilver into a pool: each sector hangs there as a ring holding a mirror of liquid metal that shows pictures of that sector, and you step into a mirror to play it. A sector that is not yet earned is crusted over with black iron and barred; finishing the sector before it melts the seal. A fourth ring is still a sand mould. Sector 1, Galactic Nebula, is set on floating rock islands in a purple nebula: collect mercury droplets to fill a mass vial, press a mass plate, find gold Alloy Cores to open the sector gate. Sector 2, The Resonant Chime-Spires, is set on rock spires hung with bells, gongs and tuning forks: a spin strike and a magnetic harness that pulls loose iron into orbit and flings it at instruments, whose sound stuns enemies, breaks crystal and builds bridges; four kinds of small dragon (chimebacks) each attack differently, and three temper cells of health send you back to the last checkpoint when lost. The magnet also hauls a wrecking ball, pulls you up to copper coils, and lets you ride metronome weights. Sector 3, The Crucible, is set inside a huge foundry of black iron gantries and firebrick over a sea of molten metal: burners, presses, drop-hammers and slag-gob enemies. Its power is White Heat, from the Kiln Heart: burn mass to glow white-hot, walk through fire doors, smash slag as a ball, pour yourself into moulds to cast a key and a gear, and rise up a chimney as a balloon. Synthesised music and sound; keyboard and mouse or touch.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Saira:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root {
   /* one visual world: brass-and-neon instruments floating in a violet nebula. HUD hugs the screen edges; the title sits bottom-left beside the character. */
@@ -80,8 +78,6 @@ body.danger #hurt:not(.go) { animation: hurtLow 1.1s ease-in-out infinite altern
 #btn-pause { pointer-events: auto; background: var(--panel); border: 1px solid var(--line-dim); width: 46px; height: 46px; font-family: var(--font-display); font-weight: 800; font-size: 18px; letter-spacing: 0.1em; }
 #banner { position: absolute; left: 0; top: calc(100% + 8px); width: max-content; max-width: min(320px, calc(100vw - 112px)); background: rgba(18, 9, 40, 0.7); border: 1px solid var(--line-dim); border-left: 3px solid var(--hot); padding: 5px 13px 6px 10px; opacity: 0; transform: translateX(-10px); transition: opacity .3s, transform .3s; text-align: left; }
 #banner.show { opacity: 1; transform: none; }
-#cells:not([hidden]) ~ .spacer > #banner { top: calc(100% + 42px); }
-.hub #banner { top: calc(100% + 8px); }
 #banner-title { font-family: var(--font-display); font-weight: 700; font-size: 16px; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.15; }
 #banner-sub { color: var(--muted); font-size: 11.5px; line-height: 1.25; margin-top: 1px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: pre-line; }
 #banner.tip { border-left-color: var(--cyan); }
@@ -132,13 +128,11 @@ body:not(.touch) #btn-tip::after { content: 'H'; position: absolute; right: -5px
 
 /* screens */
 .screen { position: fixed; inset: 0; display: grid; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
-#title { align-items: end; justify-items: start; background: linear-gradient(90deg, rgba(10, 5, 24, 0.84) 0%, rgba(10, 5, 24, 0.36) 42%, rgba(10, 5, 24, 0) 68%); animation: fadein .6s ease both; }
+#title { animation: fadein .6s ease both; }
 @keyframes fadein { from { opacity: 0; } }
-.title-block { max-width: 540px; display: flex; flex-direction: column; gap: 16px; padding-bottom: 2vh; }
 .eyebrow { font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--pink); }
 h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 14vw, 148px); line-height: 0.82; letter-spacing: 0.02em; margin: 0; text-transform: uppercase; background: linear-gradient(180deg, #ffffff 0%, #d7c8f2 38%, #6c5a96 52%, #efe6ff 60%, #9d8cc4 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 22px rgba(255, 111, 208, 0.35)); }
 .lede { color: var(--muted); font-size: 16px; line-height: 1.45; margin: 0; max-width: 42ch; }
-.hub .title-block .lede, .hub .title-block .eyebrow { text-shadow: 0 1px 2px rgba(7, 3, 15, 0.95), 0 0 12px rgba(7, 3, 15, 0.85); }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .btn { background: var(--panel); border: 1px solid var(--line-dim); padding: 10px 18px; font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: 0.1em; text-transform: uppercase; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 .btn:hover { border-color: var(--line); }
@@ -181,7 +175,7 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 #prof-sync { font-size: 12.5px; color: var(--muted); }
 #win-next { color: var(--hot) !important; } #win-next:empty { display: none; }
 /* the Quicksilver Hall: no vial, no clock, nothing to restart */
-.hub #hud-top > .stat:first-child, .hub #timer, .hub #cells, .hub #btn-checkpoint, .hub #btn-restart, .hub .secrets-head, .hub #secrets, .hub #btn-hall { display: none; }
+.hub #hud-top > .stat:first-child, .hub #timer, .hub #cells, .hub #btn-checkpoint, .hub #btn-restart, .hub #secret-list, .hub #btn-hall { display: none; }
 .lvls { gap: 8px; }
 .lvl { background: var(--panel); border: 1px solid var(--line-dim); padding: 7px 14px 8px; font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; line-height: 1.1; display: flex; flex-direction: column; gap: 2px; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
 .lvl small { font-family: var(--font-body, inherit); font-weight: 500; font-size: 10.5px; letter-spacing: 0.22em; color: var(--muted); }
@@ -196,7 +190,7 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 .skin.active { border-color: var(--hot); box-shadow: 0 0 0 3px rgba(255, 211, 90, 0.3); }
 .skin.locked { opacity: 0.45; }
 .skin.locked::after { content: "6★"; position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 13px; color: #fff; text-shadow: 0 0 4px #000; }
-.skin-0 { background: radial-gradient(circle at 32% 28%, #fff, #9fb2c4 45%, #3a4a5a 75%, #c9d6e2); }
+.skin-0 { background: radial-gradient(circle at 32% 22%, #fff, #bbb7ee 22%, #364572 45%, #111938 62%, #fa9449 67%, #505c7f 75%, #809fff); }
 .skin-1 { background: radial-gradient(circle at 32% 28%, #ffe2b0, #c47a35 45%, #4a2a12 78%, #3f8f80); }
 .skin-2 { background: conic-gradient(from 200deg, #ff6ad5, #6a8dff, #3fffd0, #c6ff6a, #ff6ad5); }
 .skin-3 { background: repeating-radial-gradient(circle at 30% 30%, #5a5f66 0 3px, #15181c 3px 7px); }
@@ -243,10 +237,8 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 #fade.on { opacity: 1; }
 #nogl[hidden] { display: none; }
 #nogl { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--ink); }
-@media (max-height: 700px) and (min-width: 721px) { h1 { font-size: min(14vw, 18vh); } .title-block, .title-block > div { gap: 12px !important; } }
+@media (max-height: 700px) and (min-width: 721px) { h1 { font-size: min(14vw, 18vh); }  }
 @media (max-width: 720px) {
-  #title { align-items: start; background: linear-gradient(180deg, rgba(10, 5, 24, 0.82) 0%, rgba(10, 5, 24, 0.1) 44%, rgba(10, 5, 24, 0) 60%, rgba(10, 5, 24, 0.78) 100%); }
-  .title-block { height: 100%; justify-content: space-between; max-width: none; width: 100%; }
   .lede { font-size: 14px; }
   h1 { font-size: min(27vw, 132px); }
   .stat { padding: 5px 9px 5px 7px; gap: 7px; } .num { font-size: 21px; } .star { width: 24px; height: 24px; }
@@ -261,7 +253,7 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 @media (max-width: 370px) { .lbl .pre { display: none; } }
 @media (max-height: 520px) {
   #profiles .card { padding: 12px 18px 14px; gap: 8px; width: min(760px, 100%); } .ingot { padding: 8px 20px 8px 22px; gap: 8px; } .melt { width: 38px; } #profiles .card h2 { font-size: 30px; } #profiles .card p { font-size: 13px; } .slot { min-height: 48px; } #prof-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; } .ingot-name { font-size: 20px; } .slot.ask, .slot.new { grid-column: 1 / 3; }
-  h1 { font-size: 64px; } .title-block { gap: 10px; } .keys { display: none !important; }
+  h1 { font-size: 64px; } .keys { display: none !important; }
   .touch #forms, .touch.mag #forms { bottom: max(30px, env(safe-area-inset-bottom)); right: 118px; }
   .touch.mag #forms { right: calc(max(22px, env(safe-area-inset-right)) + 160px); }
   .tbtn { width: 68px; height: 68px; font-size: 12.5px; }
@@ -271,40 +263,50 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 }
 @media (prefers-reduced-motion: reduce) { #banner, #btn-tip, #hint, #fade, #loader, #vial-fill, #load-bar, .cine-bar, #cine-card { transition: none; } #title, #vial.pop, #cine-flash.go, #cells.low i.on, #prof-input.bad, body.danger #hurt:not(.go) { animation: none; } body.danger #hurt:not(.go) { opacity: 0.25; } }
 </style>
+<!-- alloy-theme -->
 </head>
 <body>
 <canvas id="c" tabindex="0"></canvas>
 
 <div id="hud" class="hidden">
   <div id="hud-top">
-    <div class="stat cut">
-      <div id="vial"><div id="vial-fill"></div></div>
+    <div id="mass-stat" class="stat">
+      <div id="vial" role="img" aria-label="Mercury">
+        <svg viewBox="0 0 46 58" aria-hidden="true">
+          <defs>
+            <path id="drop-shape" d="M23 2C17 14 3 26 3 37a20 19 0 0 0 40 0C43 26 29 14 23 2Z"/>
+            <clipPath id="drop-clip"><use href="#drop-shape"/></clipPath>
+            <linearGradient id="mercury" x2=".35" y2="1"><stop stop-color="#ffeddd"/><stop offset=".16" stop-color="#a4ecff"/><stop offset=".46" stop-color="#4881b8"/><stop offset=".8" stop-color="#b6f9ff"/><stop offset="1" stop-color="#fff7ee"/></linearGradient>
+            <linearGradient id="glass" x2="1" y2=".2"><stop stop-color="#c4ceff"/><stop offset=".15" stop-color="#576386"/><stop offset=".45" stop-color="#25243e"/><stop offset=".85" stop-color="#332958"/><stop offset="1" stop-color="#ffbb89"/></linearGradient>
+          </defs>
+          <use href="#drop-shape" fill="url(#glass)" opacity=".91"/>
+          <g clip-path="url(#drop-clip)">
+            <path id="vial-fill" d="M0 2Q13 -3 25 1T46 2V58H0Z" fill="url(#mercury)"/>
+            <path d="M19 14Q2 34 9 42Q8 34 19 14" fill="#fff" opacity=".92"/>
+            <path d="M35 27Q48 51 16 53" stroke="#ffc996" stroke-width="2" opacity=".75" fill="none"/>
+          </g>
+          <use href="#drop-shape" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        </svg>
+      </div>
       <div>
-        <div class="num"><span id="mass-num">20</span><small> / 100</small></div>
-        <div class="lbl"><span class="pre">Mass<b id="mass-max" hidden> (max)</b> · </span><span id="pow-name">Alloy Forge</span>: <b id="forge">LOCKED</b></div>
+        <div class="num"><span id="mass-num">20</span><small>/100</small></div>
+        <div class="lbl" id="power-status"><span class="pre">Mass<b id="mass-max" hidden> (max)</b> · </span><span id="pow-name">Alloy Forge</span> <b id="forge">Locked</b></div>
         <div id="forge-bar"><i id="forge-fill"></i></div>
       </div>
     </div>
-    <div class="stat cut">
-      <svg class="star" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l4.1 9 9.9 1-7.4 6.6 2.1 9.7L16 23.4 7.3 28.3l2.1-9.7L2 12l9.9-1z"/></svg>
-      <div>
-        <div class="num" id="core-count">0 / 6</div>
-        <div class="lbl">Cores</div>
-      </div>
+    <div id="core-stat" class="stat">
+      <div id="core-stars" aria-hidden="true"></div>
+      <div class="num" id="core-count">0/6</div>
+      <div class="lbl" id="goal-label">Cores</div>
     </div>
     <div id="cells" role="img" aria-label="Temper 3 of 3" hidden><span>Temper</span><i class="on"></i><i class="on"></i><i class="on"></i></div>
     <div class="spacer"><div id="banner" class="cut" role="status"><div id="banner-title"></div><div id="banner-sub"></div></div></div>
-    <div id="sector" class="stat cut"><div><div class="lbl" id="sector-lbl">Sector 1</div><div class="name" id="sector-name">Galactic Nebula</div><div id="timer">0:00.0</div></div></div>
-    <button id="btn-pause" class="cut" type="button" aria-label="Pause">II</button>
+    <div id="sector" class="stat cut"><div><div class="lbl" id="sector-lbl">Sector 1</div><div class="name" id="sector-name">Galactic Nebula</div><div id="timer">0:00</div></div></div>
+    <button id="btn-pause" type="button" aria-label="Pause" title="Pause · Esc"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" fill="currentColor"><rect x="4" y="2" width="7" height="24" rx="3.5"/><rect x="17" y="2" width="7" height="24" rx="3.5"/></svg></button>
     <button id="btn-tip" type="button" aria-label="Show the tip for this spot" title="Show the tip for this spot">?</button>
   </div>
   <div id="hint" class="cut"></div>
   <div id="hud-bottom">
-    <dl id="legend" class="cut">
-      <dt>SPACE</dt><dd>Jump</dd>
-      <dt>SHIFT</dt><dd>Liquid slide</dd>
-      <dt>SPACE ×2</dt><dd>Forge inflation</dd>
-    </dl>
     <div id="forms" role="group" aria-label="Forms"></div>
   </div>
 </div>
@@ -324,55 +326,72 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 </div>
 
 <div id="title" class="screen hidden">
+  <button type="button" id="turn" aria-label="Turn Kiln around" title="Drag or click to turn Kiln">
+    <span><svg viewBox="0 0 32 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3C-5 6 2 13 16 13S37 6 24 3M12 9l5 4-5 2"/></svg>Turn Kiln</span>
+  </button>
   <div class="title-block">
-    <div style="display:flex;flex-direction:column;gap:16px">
-      <div class="eyebrow" id="title-eyebrow">Galactic Nebula · Sector 1</div>
-      <h1>Alloy</h1>
-      <p class="lede" id="title-lede">Melt, coil, roll and inflate across the floating islands. Fill your vial with mercury, recover the Alloy Cores and open the sector gate.</p>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:16px">
-      <div class="row">
-        <button id="btn-profile" class="prof-chip" type="button" aria-label="Switch profile"><span class="prof-bar" aria-hidden="true"></span><span style="min-width:0"><b id="prof-name">Profile</b><small id="prof-info"></small></span><i>Switch</i></button>
-      </div>
-      <div class="row">
-        <div class="skins" role="group" aria-label="Metal finish"></div>
-        <span class="skin-label skin-name">Liquid chrome</span>
-      </div>
-      <dl class="keys desk">
-        <dt>W A S D · DRAG</dt><dd>Move and look around (double-click locks the mouse)</dd>
-        <dt>SPACE</dt><dd id="help-jump">Jump, hold again in mid-air for Forge inflation</dd>
-        <dt>SHIFT · 2 · 3</dt><dd>Liquid slide, spring and ball forms</dd>
-        <dt>F · Q</dt><dd id="help-pow">Spin strike, and the magnet once you find its harness</dd>
-      </dl>
-      <dl class="keys tch">
-        <dt>LEFT STICK</dt><dd>Move</dd>
-        <dt>DRAG</dt><dd>Look around</dd>
-        <dt>BUTTONS</dt><dd id="help-touch">Jump, attack and change form. MAGNET appears once you find its harness</dd>
-      </dl>
-      <div class="row">
-        <button id="btn-play" class="btn primary" type="button">Play</button>
-        <button class="btn btn-music" type="button">Music: on</button>
-        <button class="btn btn-sfx" type="button">Sound: on</button>
-      </div>
+    <h1 aria-label="Alloy"><img class="wordmark" src="src/interface/alloy.webp" alt="Alloy"></h1>
+    <button id="btn-play" type="button" aria-label="Play">
+      <img src="src/interface/play.webp" alt="Play">
+      <span id="play-context"></span>
+    </button>
+    <div class="title-actions">
+      <button id="btn-finishes" aria-haspopup="dialog" type="button">Finishes</button>
+      <button id="btn-options" aria-haspopup="dialog" type="button">Options</button>
     </div>
   </div>
+  <button id="btn-profile" class="prof-chip" type="button" aria-label="Switch profile"><span class="prof-bar" aria-hidden="true"></span><span style="min-width:0"><b id="prof-name">Profile</b><small id="prof-info"></small></span><i>Switch</i></button>
 </div>
+<dialog id="finishes" class="menu-sheet" aria-labelledby="finish-heading">
+  <h2 id="finish-heading">Finishes</h2>
+  <div class="skins" role="group" aria-label="Metal finish"></div>
+  <p class="skin-name" aria-live="polite">Tempered steel</p>
+  <button class="btn primary dismiss" type="button">Done</button>
+</dialog>
+<dialog id="options" class="menu-sheet" aria-labelledby="options-heading">
+  <h2 id="options-heading">Options</h2>
+  <div class="row settings">
+    <button class="btn btn-music" type="button">Music on</button>
+    <button class="btn btn-sfx" type="button">Sound on</button>
+    <button id="btn-gfx" class="btn btn-gfx" type="button">Graphics</button>
+    <button id="btn-fps" class="btn btn-fps" type="button">Frame rate</button>
+  </div>
+  <div class="keyboard-setup">
+    <h3>Keyboard</h3>
+    <div class="row layouts" role="group" aria-label="Keyboard layout">
+      <button class="btn" type="button" data-layout="wasd">WASD move</button>
+      <button class="btn" type="button" data-layout="arrows">Arrows move</button>
+      <button class="btn" type="button" data-layout="classic">Classic</button>
+    </div>
+    <dl class="bindings">
+      <dt id="move-keys">W A S D</dt><dd>Move</dd>
+      <dt id="view-keys">Arrows</dt><dd>Look around</dd>
+      <dt>Space</dt><dd id="help-jump">Jump</dd>
+      <dt>C</dt><dd>Center camera</dd>
+      <dt>Shift</dt><dd>Hold to melt</dd>
+      <dt>Z · X</dt><dd>Spring · Ball</dd>
+      <dt>F · Q</dt><dd id="help-pow">Spin strike</dd>
+      <dt>H · Esc</dt><dd>Tip · Pause</dd>
+    </dl>
+    <p id="keyboard-note">Press a form key again to stand. The number keys 1, 2 and 3 work too.</p>
+  </div>
+  <p id="help-touch" class="touch-copy"></p>
+  <button class="btn primary dismiss" type="button">Done</button>
+</dialog>
 
 <div id="pause" class="screen hidden">
   <div class="card cut">
     <h2>Paused</h2>
-    <div class="row"><div class="skins" role="group" aria-label="Metal finish"></div><span class="skin-label skin-name">Liquid chrome</span></div>
+    <div><div class="eyebrow" id="title-eyebrow"></div><p id="title-lede"></p></div>
+    <div class="row"><div class="skins" role="group" aria-label="Metal finish"></div><span class="skin-label skin-name">Tempered steel</span></div>
     <div class="row">
       <button id="btn-resume" class="btn primary" type="button">Resume</button>
+      <button id="btn-controls" class="btn" aria-haspopup="dialog" type="button">Controls &amp; options</button>
     </div>
-    <div class="row">
-      <button class="btn btn-music" type="button">Music: on</button>
-      <button class="btn btn-sfx" type="button">Sound: on</button>
-      <button id="btn-gfx" class="btn" type="button">Graphics: auto</button>
-      <button id="btn-fps" class="btn" type="button" title="Draws 30 frames a second instead of 60: same picture, about half the work for the phone">Battery saver: off</button>
-    </div>
-    <div class="secrets-head"><span class="lbl">Secrets</span><b id="secret-count">0 / 8</b></div>
-    <ul id="secrets"></ul>
+    <details id="secret-list">
+      <summary>Secrets <b id="secret-count">0 / 8</b></summary>
+      <ul id="secrets"></ul>
+    </details>
     <div class="row">
       <button id="btn-checkpoint" class="btn" type="button">Back to checkpoint</button>
       <button id="btn-restart" class="btn" type="button">Restart level</button>
@@ -403,11 +422,11 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 <div id="profiles" class="screen hidden">
   <div class="card cut">
     <div class="eyebrow">Alloy</div>
-    <h2>Who's playing?</h2>
-    <p>Every profile is its own ingot: it keeps the sectors you have opened, your cores, shapes and finishes, and the checkpoint you last reached.</p>
+    <h2>Who’s playing?</h2>
+    <p>Name your ingot to save your cores, shapes and checkpoints.</p>
     <div id="prof-list"></div>
     <div id="prof-sync" role="status"></div>
-    <div class="row"><button id="prof-close" class="btn" type="button">Back</button></div>
+    <div class="row"><button id="play-guest" class="btn" type="button">Play without saving</button><button id="prof-close" class="btn" type="button">Back</button></div>
   </div>
 </div>
 

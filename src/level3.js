@@ -73,7 +73,7 @@ void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1
 
 export function buildLevel3(K) {
   const { W, scene, put, prep, blob, halo, cyl, addBox, addRamp, tube, sign, drop, line, ring, well, core, checkpoint, addGear, canvasTex, C, V3, TAU, R, vnoise, lerp, mergeGeometries, touch, SUN } = K;
-  const MOLTEN = -13, FOG = new THREE.Color(0.052, 0.026, 0.02), FOGK = 0.0085 * 0.0085;
+  const MOLTEN = -13, FOG = new THREE.Color(0.145, 0.044, 0.038), FOGK = 0.021 * 0.021;
   W.moltenY = MOLTEN; W.killY = MOLTEN + 0.5; W.coresNeeded = 4; W.hpMax = 3; W.sinkV = -8; W.spawn.set(0, 0, 4.4); W.goal.set(0, 23, -339);
   const IRON = C(0.12, 0.125, 0.15), IRON_L = C(0.2, 0.21, 0.26), PLATE = C(0.2, 0.21, 0.25), BRICK = C(0.27, 0.11, 0.075), BRICK_D = C(0.1, 0.05, 0.042), SOOT = C(0.03, 0.026, 0.03);
   const EMBER = C(2.6, 0.85, 0.12), HOTC = C(3.2, 2.0, 0.55), AMBER = C(1.7, 0.95, 0.08), TEALG = C(0.25, 1.25, 1.1), COPPER = C(0.85, 0.38, 0.17), GOLDM = C(1.0, 0.72, 0.26), COLD = C(0.55, 0.7, 0.95), EDGE = C(1.5, 0.5, 0.08);
@@ -282,7 +282,8 @@ export function buildLevel3(K) {
   put('metal', new THREE.TorusGeometry(4.5, 0.32, 10, 40, Math.PI).translate(0, 2.2, 11.1), IRON); for (const sx of [-1, 1]) put('metal', box(0.6, 2.6, 0.7, sx * 4.5, 0.9, 11.1), IRON);
   for (let i = -3; i <= 3; i++) put('metal', box(0.16, 6.4, 0.16, i * 1.15, 3.2 - Math.abs(i) * 0.3, 11.05), SOOT);
   halo(0, 3, 10.4, EMBER, 1.1);
-  ring(0, 0.95, 4.4, 1.7, 6); line(0, 0.85, 0.5, 0, 0.85, -6, 4);
+  ring(0, .87, 4.4, 1.7, 6);
+  for(let i=0;i<4;i++) drop(-.79*Math.cos(i*1.36),.76,.5-1.9*i);
   ingots(-2.6, 0, -3.4); ingots(2.6, 0, -3.4);
   sign(4.6, 2.7, -7.6, ['THE CRUCIBLE', 'Fire and falling iron crack your temper', 'Three cells, then back to the checkpoint'], '#ffb040', -0.5);
   deck(0, 0, -10, -24, 3.2);
