@@ -2,6 +2,7 @@
 // presses, drop-hammers, flame jets and slag plugs bar the way. The level runs along -Z.
 // This file only describes the place; the rules for White Heat and everything it touches live in crucible.js.
 import * as THREE from 'three';
+import { FinishTile, topFinish } from './surfaces.js';
 
 const NOISE2 = `float rh(vec2 p){ p = fract(p * vec2(0.3183, 0.3678)); p += dot(p, p + 19.19); return fract(p.x * p.y * 43.7); }
 float rn(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1, 0)), f.x), mix(rh(i + vec2(0, 1)), rh(i + vec2(1, 1)), f.x), f.y); }
@@ -87,7 +88,7 @@ export function buildLevel3(K) {
   const later = [], MATS = {};
   const part = (parent, kind, g, col, o = {}) => {
     const m = new THREE.Mesh(g, undefined); m.castShadow = o.shadow !== false; m.receiveShadow = o.shadow !== false; parent.add(m);
-    later.push(() => { m.geometry = prep(g, col, 0, o.rk || 0); m.material = MATS[kind]; });
+    later.push(() => { m.geometry = prep(g, col, 0, o.rk || 0, kind); m.material = MATS[kind]; });
     return m;
   };
 
@@ -102,7 +103,9 @@ export function buildLevel3(K) {
   // an iron gantry: chequer plate on I-beams, hung from the roof on rods, with a thin line of ember light along each edge
   const deck = (x, y, z0, z1, w, o = {}) => {
     const len = Math.abs(z1 - z0), zc = (z0 + z1) / 2, zh = Math.max(z0, z1), zl = Math.min(z0, z1);
-    put('metal', box(w, 0.14, len, x, y - 0.07, zc), o.color || PLATE);
+    const sheet=box(w, 0.14, len, x, y - 0.07, zc);
+    const width=o.treadWidth || w;
+    put('metal',topFinish(sheet,FinishTile.FOUNDRY,x,zc,width,len/Math.max(1,Math.round(len/3.5))),o.color || PLATE);
     for (const sx of [-1, 1]) {
       put('metal', box(0.2, 0.56, len, x + sx * (w / 2 - 0.1), y - 0.42, zc), IRON);
       put('metal', box(0.34, 0.07, len, x + sx * (w / 2 - 0.1), y - 0.72, zc), IRON);
@@ -271,7 +274,7 @@ export function buildLevel3(K) {
   // 0. The charging floor: arrival, the first burners, the first press
   // =====================================================================
   checkpoint(0, 0, 4.4);
-  deck(0, 0, 10.5, -10, 7);
+  deck(0, 0, 10.5, -10, 7, { treadWidth: 5.1 });
   // the blast furnace behind the gate: the backdrop of the title screen
   block(0, 26, 13.2, 30, 4, 44, { plain: true });
   { // the fire inside: the mouth of the furnace is a window on the melt

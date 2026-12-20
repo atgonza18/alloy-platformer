@@ -11,7 +11,8 @@ import { Sfx } from './audio.js';
 import { Fx } from './fx.js';
 import { createProfiles, MAX_PROFILES, cleanName } from './profiles.js';
 import { HALL } from './hub.js';
-import { FramePacer, RenderPose, follow, strideAngle, cameraReach, followZoom } from './motion.mjs';
+import { bindStick } from './stick.mjs';
+import { FramePacer, RenderPose, follow, strideAngle, cameraReach, followZoom, steadyDepth } from './motion.mjs';
 
 const V3 = THREE.Vector3;
 const $ = (id) => document.getElementById(id);
@@ -510,9 +511,15 @@ function groundAt(x, z, y) {
   return g;
 }
 
+// Let a burst of pickups share a pulse. Reading offsetWidth after every
+// droplet used to force a layout in the middle of a physics step.
+const vial = $('vial');
+for (const event of ['animationend','animationcancel']) {
+  vial.addEventListener(event, e => { if (e.animationName === 'pop') vial.classList.remove('pop'); });
+}
 function addMass(n) {
   const m = clamp(P.mass + n, 0, MASS_MAX); if (m === P.mass) return; P.mass = m; updateHud();
-  if (n > 0) { const v = $('vial'); v.classList.remove('pop'); void v.offsetWidth; v.classList.add('pop'); }
+  if (n > 0) vial.classList.add('pop');
 }
 function canFit(form) {
   const F = FORMS[form], r = Math.min(F.r, FORMS[P.form].r) * 0.85, p = P.pos;
@@ -1101,7 +1108,10 @@ function updateCamera(dt) {
   cam.target.y = follow(cam.target.y,cam.lastAim.y,_a.y,7,dt);
   cam.target.z = follow(cam.target.z,cam.lastAim.z,_a.z,15,dt);
   cam.lastAim.copy(_a);
-  const wantD = P.form === FORM.BALL ? 8.6 + Math.min(3, hs * 0.14) : P.form === FORM.INFLATE ? 9.5 : P.form === FORM.PUDDLE ? 5.8 : 7.12;
+  if (isTouch) steadyDepth(cam.target, p, cam.yaw);
+  // On a phone, avoid a second push/pull from the ball's speed ramp.
+  const ballDistance = isTouch ? 9.85 : 8.6 + Math.min(3, hs * .14);
+  const wantD = P.form === FORM.BALL ? ballDistance : P.form === FORM.INFLATE ? 9.5 : P.form === FORM.PUDDLE ? 5.8 : 7.12;
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   _d.set(Math.sin(cam.yaw) * cp, sp, Math.cos(cam.yaw) * cp);
   // Ease both directions on form changes. An actual wall still takes
@@ -1142,7 +1152,7 @@ function updateCamera(dt) {
 
 // ------------------------------------------------------------------ input
 const keys = {};
-const stick = { x: 0, y: 0, pointer: null };
+const stick = bindStick($('stick'), $('knob'));
 let heldMelt = null;
 const axes={};
 let layout=layoutFor(store.get('alloy-keys'));
@@ -1160,6 +1170,7 @@ for(const b of document.querySelectorAll('[data-layout]'))
 setLayout(layout);
 
 function updateInput(dt) {
+  stick.paint();
   keyboardAxes(axes,keys,layout);
   if (state === 'play') {
     keyboardLook(cam,axes,dt);
@@ -1252,11 +1263,11 @@ window.addEventListener('keyup', (e) => {
 function clearInput(){
   ctl.launchQueued=false; ctl.followup=null;
   if(keys.ShiftLeft || keys.ShiftRight || heldMelt !== null)meltUp();
-  stick.pointer = heldMelt = null;
+  stick.reset();
+  heldMelt = null;
   for (const k in keys) keys[k] = false;
   resetLook(cam);resetUntil=0;
-  cam.dragX = cam.dragY = stick.x = stick.y = 0;lookId = null;
-  $('knob').style.transform='';
+  cam.dragX = cam.dragY = 0; lookId = null;
   if(!ctl.latched)ctl.jumpHeld=false;
   if(combat)combat.magUp();
 }
@@ -1307,31 +1318,15 @@ canvas.addEventListener('lostpointercapture', endLook); canvas.addEventListener(
 canvas.addEventListener('dblclick', () => { if (state === 'play' && !isTouch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (_) {} } });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-// touch stick + buttons
+// Safari can also recognise a two-finger gesture spanning separate controls.
+// Limit the gesture guard to a live run. Menus keep normal browser behaviour.
+if (isTouch) {
+  const guard = e => { if (state === 'play' && e.cancelable) e.preventDefault(); };
+  for (const event of ['gesturestart', 'gesturechange']) document.addEventListener(event, guard, { passive: false });
+}
+
+// touch buttons
 {
-  const base = $('stick'), knob = $('knob');
-  const move = (e) => {
-    const r = base.getBoundingClientRect(), R = r.width / 2;
-    let dx = (e.clientX - (r.left + R)) / R, dy = (e.clientY - (r.top + R)) / R; const l = Math.hypot(dx, dy);
-    if (l > 1) { dx /= l; dy /= l; }
-    const dead = 0.12, m = Math.hypot(dx, dy), k = m < dead ? 0 : (m - dead) / (1 - dead) / (m || 1);
-    stick.x = dx * k; stick.y = -dy * k; knob.style.transform = `translate(${dx * R * 0.6}px, ${dy * R * 0.6}px)`;
-  };
-  base.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (stick.pointer !== null) return;
-    stick.pointer = e.pointerId;
-    base.setPointerCapture(e.pointerId);
-    move(e);
-  });
-  base.addEventListener('pointermove', (e) => { if (e.pointerId === stick.pointer) move(e); });
-  const end = (e) => {
-    if (e.pointerId !== stick.pointer) return;
-    stick.pointer = null;
-    stick.x = stick.y = 0;
-    knob.style.transform = '';
-  };
-  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) base.addEventListener(event, end);
   const jb = $('btn-jump');
   // On touch the Forge latches: tap JUMP in mid-air to inflate, tap again to let go. That frees a thumb for Slam and Boost.
   jb.addEventListener('pointerdown', (e) => {
@@ -1468,7 +1463,10 @@ function askTip() {
   sfx.ui();
   if (r === -1) { if ($('banner').classList.contains('tip')) { $('banner').classList.remove('show'); bannerT = 0; } } else showTip(r, 9);
 }
-function show(id, on) { $(id).classList.toggle('hidden', !on); }
+function show(id, on) {
+  if (id === 'touch' && !on) stick.reset();
+  $(id).classList.toggle('hidden', !on);
+}
 // fresh: start the sector over even if this profile has a run going in it
 function startGame(fresh) {
   if (!motionCheck) { sfx.unlock(); sfx.ui(); }

@@ -6,7 +6,7 @@ This version builds on [Alloy at `edcc66c`](https://github.com/atgonza18/alloy-p
 The platforming, liquid-metal forms, saves, three sectors and Quicksilver Hall remain in the browser.
 Kiln is a small, shape-changing metal creature. Turn him with a drag, click or arrow key on the Quicksilver title screen. His amber eye, copper socket and molten shoulder line follow the [C++ animation curves](art/kiln-motion/source/motion.h). See the [title screen and gameplay captures](art/kiln-motion/in-game/README.md).
 
-Look for the brass observatory arch, bell towers and paired furnace stacks along the way.
+Look for the observatory’s copper-inlaid bridge, the engraved brass bells and the heat-stained tread plates below the twin furnace stacks.
 
 **Open [dist/Alloy.html](dist/Alloy.html)** in a WebGL 2 browser to play offline. The single file contains the entire game. No engine, art package, account or network connection is required.
 
@@ -66,6 +66,10 @@ New players start with Auto graphics and **Smooth · 60 FPS**. In Options, the f
 
 Physics runs at 120 fixed steps per second. The character and camera follow an interpolated pose between steps. Sideways input strafes. Steering assistance eases in on forward turns after a manual look. The default graphics preset holds detail steady throughout a run. Grass tapers with distance, reflected highlights and shadows track the camera, and the final pass smooths edges. Fast uses fewer pixels and grass tufts. Sharp adds four-sample anti-aliasing at a higher GPU cost.
 
+On touch screens, Kiln stays at a steady camera distance when you start, stop or reverse on level ground. The camera still eases sideways, follows jumps and moves closer near obstacles. You can slide your thumb beyond the edge of the stick while using another finger for actions.
+
+The game draws seven surface patterns once at load time. One mipmapped texture array stores surface slopes, shading and inlay masks. The shaders use these details on the existing scenery meshes, including foliage, carved steps and metalwork. Crystals reuse the mineral map.
+
 Once the Forge is unlocked, a second jump press in the last 90 ms above a predicted solid landing queues the next jump in normal form. A deliberate press higher in the air or over a gap can still inflate. A ring shows where Kiln will land.
 
 Kiln uses one articulated mesh with a separate draw range for each settled form. His regular mesh scale is 0.72 and his Spring scale is 0.86. The ball and balloon keep their gameplay sizes. The browser reads the baked asset directly. Only changes to the C++ sculpture or reference poses require `bash art/kiln-motion/source/bake.sh` before rebuilding.
@@ -77,7 +81,8 @@ Kiln uses one articulated mesh with a separate draw range for each settled form.
 | `index.html`, `src/theme.css`, `src/interface/` | Page, title, HUD, touch controls, pause and profile screens |
 | `src/landmarks.js` | Sector architecture, approach paths and flowers |
 | `src/main.js` | Game loop, input, player physics, camera, HUD, cutscenes, hall and profile screens |
-| `src/motion.mjs`, `src/keyboard.mjs` | Frame timing, interpolated pose, camera and keyboard control |
+| `src/motion.mjs`, `src/keyboard.mjs`, `src/stick.mjs` | Frame timing, interpolated pose, camera, keyboard and touch stick |
+| `src/surfaces.js` | Surface patterns, packed texture coordinates and mineral shading |
 | `src/world.js` | The world builder shared by every level, plus Sector 1's layout, sky, water and grass |
 | `src/level2.js`, `src/combat.js`, `src/critters.js` | Sector 2: layout, enemies and the magnet, enemy models |
 | `src/level3.js`, `src/crucible.js` | Sector 3: layout, and the White Heat, burners, presses, moulds and slag-gobs |

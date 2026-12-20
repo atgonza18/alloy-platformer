@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeCell } from './cells.mjs';
+import { FinishTile, UV_SCALE, finishAttribute, makeFinishes, topFinish, facetCrystal } from './surfaces.js';
 import { addLandmarks } from './landmarks.js';
 import { FORM } from './character.js';
 import { buildLevel2 } from './level2.js';
@@ -287,7 +288,7 @@ export function buildWorld(scene, opts = {}) {
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), eulG = new THREE.Euler();
   const tf = (g, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => g.applyMatrix4(_m.compose(new V3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), new V3(sx, sy, sz)));
   const flat = (g) => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
-  const prep = (g, c, sp = 0, rk = 0) => {
+  const prep = (g, c, sp = 0, rk = 0, kind = 'matte') => {
     // Shared vertices carry identical positions, normals and procedural
     // colours. Keep hard edges authored by the source geometry intact.
     if (g.index) g = g.clone();
@@ -299,11 +300,15 @@ export function buildWorld(scene, opts = {}) {
       arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    g.setAttribute('sparkle', new THREE.BufferAttribute(new Float32Array(n).fill(sp), 1));
-    g.setAttribute('rock', new THREE.BufferAttribute(new Float32Array(n).fill(rk), 1));
+    if (kind === 'matte') {
+      g.setAttribute('sparkle', new THREE.BufferAttribute(new Float32Array(n).fill(sp), 1));
+      g.setAttribute('rock', new THREE.BufferAttribute(new Float32Array(n).fill(rk), 1));
+    } else if (kind === 'metal' && !g.attributes.finish) {
+      g.setAttribute('finish',finishAttribute(n));
+    }
     g.clearGroups(); return g;
   };
-  const put = (kind, g, c, sp, rk) => { G[kind].push(prep(g, c, sp, rk)); };
+  const put = (kind, g, c, sp, rk) => { G[kind].push(prep(g, c, sp, rk, kind)); };
   // a smooth, lumpy sphere (shared vertices, so it shades round instead of faceted)
   const blob = (rad, detail, amp = 0.3, freq = 1.4, sy = 1, seedv = 0) => {
     let g = new THREE.IcosahedronGeometry(rad, detail); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4);
@@ -317,7 +322,11 @@ export function buildWorld(scene, opts = {}) {
   // ---------------- collider + mesh builders ----------------
   const cyl = (x, z, r, top, h, o = {}) => { const c = { type: 'cyl', x, z, r, min: new V3(x - r, top - h, z - r), max: new V3(x + r, top, z + r), ...o }; W.colliders.push(c); return c; };
   const addBox = (cx, top, cz, w, d, h = 1, o = {}) => {
-    if (!o.noMesh) put(o.kind || 'metal', new THREE.BoxGeometry(w, h, d).translate(cx, top - h / 2, cz), o.color || STEEL);
+    if (!o.noMesh) {
+      const g = new THREE.BoxGeometry(w, h, d).translate(cx, top - h / 2, cz);
+      if (o.panel) topFinish(g, FinishTile.OBSERVATORY, cx, o.panel.z, o.panel.width, o.panel.span);
+      put(o.kind || 'metal', g, o.color || STEEL);
+    }
     const c = { type: 'box', min: new V3(cx - w / 2, top - h, cz - d / 2), max: new V3(cx + w / 2, top, cz + d / 2), noCam: !!o.noCam };
     if (!o.noCollide) W.colliders.push(c);
     return c;
@@ -428,7 +437,7 @@ export function buildWorld(scene, opts = {}) {
       put('matte', g, (c, px, py, pz, nx, ny) => {
         const h = sstep(-rr * 0.8, rr * 0.8, py - cy0), n = vnoise(px * 1.3 + sv, py * 1.3, pz * 1.3);
         c.copy(lo).lerp(base, sstep(0.0, 0.55, h)).multiplyScalar(0.75 + 0.6 * h).lerp(hi, sstep(0.35, 0.8, n) * 0.55 * h + Math.max(0, ny) * 0.22);
-      }, 0.85, 0);
+      }, -0.85, 0); // negative sparkle selects the leaf texture on a crown
     }
     if (solid) cyl(x, z, 0.26 * s, y + th, th, { noCam: true });
   };
@@ -566,7 +575,7 @@ export function buildWorld(scene, opts = {}) {
   // =====================================================================
   checkpoint(0, 0, 8);
   rockIsland(0, -0.5, 11.5, 4.6, 7, { noCollide: true });
-  addBox(0, 0, 4.35, 5, 22.7, 0.5);
+  addBox(0, 0, 4.35, 5, 22.7, 0.5, { panel: { width: 2.8, span: 3, z: 8 } });
   for (const sx of [-1, 1]) {
     addBox(sx * 2.39, 0.5, 4.35, 0.22, 22.7, 0.95, { color: STEEL_D, noCam: true });
     addBox(sx * 1.5, -0.5, 2, 0.3, 18, 0.55, { color: STEEL_D, noCollide: true });
@@ -921,7 +930,7 @@ void main(){
   decor(3.5, 7, -66.4, 7, 8, 2);
   line(3.5, 7.75, -69.4, 3.5, 7.75, -72.4, 3);
   // steel walkway with two plasma gates
-  addBox(3.5, 7, -79.4, 3, 12, 0.4);
+  addBox(3.5, 7, -79.4, 3, 12, 0.4, { panel: {width: 2.8, span: 3, z: -77.9} });
   for (const sx of [-1, 1]) { addBox(3.5 + sx * 1.42, 7.45, -79.4, 0.16, 12, 0.85, { color: STEEL_D, noCam: true }); neonRail(3.5 + sx * 1.42, 7.45, -73.6, -85.2, sx < 0 ? PINK : CYAN, 0.45); for (let z = -73.7; z > -85.2; z -= 0.6) rivets.push(3.5 + sx * 1.33, 7.28, z); }
   put('metal', new THREE.BoxGeometry(0.4, 0.5, 12).translate(3.5, 6.4, -79.4), STEEL_D);
   for (const z of [-77.4, -81.4]) {
@@ -1083,22 +1092,50 @@ float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
   return mix(mix(mix(h31(i), h31(i+vec3(1,0,0)), f.x), mix(h31(i+vec3(0,1,0)), h31(i+vec3(1,1,0)), f.x), f.y), mix(mix(h31(i+vec3(0,0,1)), h31(i+vec3(1,0,1)), f.x), mix(h31(i+vec3(0,1,1)), h31(i+vec3(1,1,1)), f.x), f.y), f.z); }`;
   const matteMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.88, envMapIntensity: 0.7 });
   const detailTex = W.detailTex, grassTex = surfaceMaps.grass ??= makeGrassTex();
+  const finishes = surfaceMaps.finishes ??= makeFinishes();
+  const finishUniform = 'uniform highp sampler2DArray uFinish;';
   const VARY_V = 'attribute float sparkle; attribute float rock; varying vec3 vWP; varying vec3 vWN; varying float vSp; varying float vRk;';
   const VARY_SET = 'vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * normal); vSp = sparkle; vRk = rock;';
   const VARY_F = 'uniform float uTime; uniform sampler2D uDet; varying vec3 vWP; varying vec3 vWN; varying float vSp; varying float vRk;';
+  // Keep a view through leaves that come between the lens and Kiln on
+  // turns. Use the leaf pattern for the edge, without another drawing pass.
+  const canopyDepth = { value: 0 };
+  const clearLeaves = L1 || LV === 2 ? `
+    if (vViewPosition.z < uCanopyDepth) {
+      vec2 lens = vViewPosition.xy - vec2(0.,.06)*vViewPosition.z;
+      float gap = smoothstep(0.,1.55,uCanopyDepth-vViewPosition.z);
+      if (dot(lens,lens) < (3.13-1.42*dT.b)*gap) discard;
+    }` : '';
   // Matte surfaces: triplanar cracked-rock relief on the cliffs, soft grain and twinkling flecks on moss and leaves.
   matteMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uCanopyDepth = canopyDepth;
+    sh.uniforms.uFinish = { value: finishes };
     sh.uniforms.uTime = W.uTime; sh.uniforms.uDet = { value: detailTex }; sh.uniforms.uGrass = { value: grassTex }; sh.uniforms.uTurf = { value: touch ? 0.86 : 0.74 };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VARY_V}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VARY_SET}`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${VARY_F}\nuniform sampler2D uGrass; uniform float uTurf;\n${NOISE_FN}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${VARY_F}\n${finishUniform}\nuniform sampler2D uGrass; uniform float uTurf, uCanopyDepth;\n${NOISE_FN}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 dN = normalize(vWN);
-  vec3 dBw = pow(abs(dN), vec3(4.0)); dBw /= (dBw.x + dBw.y + dBw.z);
+  vec3 dBw = dN*dN; dBw *= dBw; dBw /= (dBw.x + dBw.y + dBw.z);
   vec3 dP = vWP * ${S1 ? '0.19' : L3 ? '0.27' : 'vec3(0.17, 0.075, 0.17)'};
-  vec4 dX = texture2D(uDet, dP.zy), dY = texture2D(uDet, dP.xz), dZ = texture2D(uDet, dP.xy);
+  vec4 dX=vec4(.5), dY=vec4(.5), dZ=vec4(.5);
+  bool leaves = vSp < 0.;
+  if (leaves) {
+    // Project along the three face axes to avoid stretching around crowns.
+    vec3 q=vWP*.68;
+    dX=texture(uFinish,vec3(q.zy,${FinishTile.LEAVES}.));
+    dY=texture(uFinish,vec3(q.xz,${FinishTile.LEAVES}.));
+    dZ=texture(uFinish,vec3(q.xy,${FinishTile.LEAVES}.));
+  } else if (vRk>0.) {
+    dX = texture2D(uDet, dP.zy); dY = texture2D(uDet, dP.xz); dZ = texture2D(uDet, dP.xy);
+  }
   vec4 dT = dX * dBw.x + dY * dBw.y + dZ * dBw.z; float bMortar = 1.0;
   float dFine = texture2D(uDet, vWP.xz * 0.61 + vWP.y * 0.37).a;
-  float dBig = vn3(vWP * 0.55);
+  float dBig = leaves ? .5 : .1 + .8*dT.a;
+  if (leaves) {
+    ${clearLeaves}
+    float paint=clamp(dT.b*1.86,.5,1.41);
+    diffuseColor.rgb *= mix(vec3(.82,.74,1.),vec3(1.16,1.1,.91),dT.b)*paint;
+  }
   diffuseColor.rgb *= (0.82 + 0.36 * dBig) * mix(0.8 + 0.4 * dFine, ${L3 ? '0.74 + 0.42 * dFine' : '0.42 + 1.2 * dT.b'}, vRk);
   ${LV === 2 ? 'diffuseColor.rgb *= mix(vec3(1.0), (0.74 + 0.52 * vn3(vec3(vWP.x * 0.12, vWP.y * 1.35, vWP.z * 0.12))) * mix(vec3(1.0), vec3(1.14, 1.02, 0.86), vn3(vWP * 0.21)), vRk * (1.0 - dBw.y));' : ''}
   ${L3 ? `{ // firebrick, laid in courses with sooty mortar
@@ -1113,20 +1150,24 @@ float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
     diffuseColor.rgb *= mix(vec3(1.0), (0.6 + 0.75 * bId) * mix(vec3(0.26, 0.24, 0.24), vec3(1.0), bMortar), vRk);
     diffuseColor.rgb *= mix(1.0, 0.45 + 0.55 * smoothstep(-0.2, 0.7, vn3(vWP * 0.09) + 0.4 * dBig), vRk); }` : ''}
   float gM = smoothstep(0.86, 0.97, vSp) * smoothstep(0.6, 0.9, dN.y);
-  vec4 gT = texture2D(uGrass, vWP.xz * 0.43), gT1 = texture2D(uGrass, vWP.zx * vec2(1.07, -1.07) + 0.37);
-  diffuseColor.rgb *= mix(1.0, (0.3 + 1.0 * gT.r + 0.4 * gT1.r) * uTurf, gM);`)
+  vec4 gT = vec4(.5);
+  if (gM>0.) {
+    gT = texture2D(uGrass, vWP.xz * 0.43);
+    float blades = texture2D(uGrass,vWP.zx*vec2(1.07,-1.07)+.37).r;
+    diffuseColor.rgb *= mix(1.,(.3+gT.r+.4*blades)*uTurf,gM);
+  }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     vec3 gW = dBw.x * vec3(0.0, dX.g - 0.5, dX.r - 0.5) + dBw.y * vec3(dY.r - 0.5, 0.0, dY.g - 0.5) + dBw.z * vec3(dZ.r - 0.5, dZ.g - 0.5, 0.0);
     gW -= dN * dot(gW, dN);
-    normal = normalize((viewMatrix * vec4(normalize(dN - gW * ${L3 ? '0.4' : '3.2'} * vRk - vec3(gT.g - 0.5, 0.0, gT.b - 0.5) * 1.5 * gM), 0.0)).xyz);
+    normal = normalize((viewMatrix * vec4(normalize(dN - gW * (leaves ? .32 : ${L3 ? '0.4' : '3.2'} * vRk) - vec3(gT.g - 0.5, 0.0, gT.b - 0.5) * 1.5 * gM), 0.0)).xyz);
   }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { vec3 sp = vWP * 8.0; float hh = h31(floor(sp)); vec3 fc = fract(sp) - 0.5;
     float tw = 0.5 + 0.5 * sin(uTime * (1.2 + hh * 3.0) + hh * 60.0);
-    totalEmissiveRadiance += ${S1 ? 'mix(vec3(0.3, 1.5, 1.6), vec3(1.6, 0.5, 1.7), fract(hh * 7.0))' : 'mix(vec3(1.5, 1.2, 0.5), vec3(0.6, 1.4, 1.2), fract(hh * 7.0)) * 0.22'} * step(0.86, hh) * (1.-smoothstep(0.,.26,length(fc))) * (1.-smoothstep(.15,.58,length(fwidth(sp)))) * tw * vSp * smoothstep(0.2, 0.8, vWN.y) * 3.0;
+    totalEmissiveRadiance += ${S1 ? 'mix(vec3(0.3, 1.5, 1.6), vec3(1.6, 0.5, 1.7), fract(hh * 7.0))' : 'mix(vec3(1.5, 1.2, 0.5), vec3(0.6, 1.4, 1.2), fract(hh * 7.0)) * 0.22'} * step(0.86, hh) * (1.-smoothstep(0.,.26,length(fc))) * (1.-smoothstep(.15,.58,length(fwidth(sp)))) * tw * abs(vSp) * smoothstep(0.2, 0.8, vWN.y) * 3.0;
     float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-    totalEmissiveRadiance += diffuseColor.rgb * rimF * (0.7 * vSp + 0.25 * vRk) * ${S1 ? '1.0' : '0.25'};
+    totalEmissiveRadiance += diffuseColor.rgb * rimF * (0.7 * abs(vSp) + 0.25 * vRk) * ${S1 ? '1.0' : '0.25'};
     ${L3 ? 'totalEmissiveRadiance += diffuseColor.rgb * vec3(2.6, 0.62, 0.08) * ((1.-smoothstep(-13.,2.,vWP.y)) * 1.1 + 0.025) * (0.6 + 0.4 * (1.0 - dBw.y));' : ''} }`);
   };
   // The two rows of bridge lamps are three units apart. Project their
@@ -1144,47 +1185,73 @@ float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
       totalEmissiveRadiance+=(lamp*.24+vec3(.21,.124,.065))*(.28+spot)*spot*(.72+.57*mFine);
       totalEmissiveRadiance+=vec3(.064,.032,.068)*smoothstep(-3.,8.,vWP.z)*mFine;
     }` : '';
-  // Steel: scuffed plates that pick up the colours of the nebula, with a few star flecks on the walkways.
+  // Keep the local grain tied to moving parts. Only the large surfaces have
+  // an authored finish projection. Their lighting uses the same PBR pass.
   const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.62, roughness: 0.42, envMapIntensity: 1.5 });
-  metalMat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = W.uTime; sh.uniforms.uDet = { value: detailTex };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VARY_V}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VARY_SET}`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${VARY_F}\n${NOISE_FN}`)
+  metalMat.defaultAttributeValues = { finish:[0,0,0] };
+  metalMat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = W.uTime;
+    sh.uniforms.uDet = { value: detailTex };
+    sh.uniforms.uFinish = { value: finishes };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec3 finish;
+        varying vec3 vWP, vWN, vFinish;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vWP = (modelMatrix * vec4(transformed,1.)).xyz;
+        vWN = normalize(mat3(modelMatrix) * normal);
+        vFinish = vec3(finish.xy / ${UV_SCALE}., finish.z);
+        if (finish.z == 0.) vFinish.xy = position.xz*.42 + position.y*vec2(.19,.37);`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        ${finishUniform}
+        uniform sampler2D uDet;
+        varying vec3 vWP, vWN, vFinish;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-  float mFine = texture2D(uDet, vWP.xz * 0.43 + vWP.y * 0.29).a, mBig = vn3(vWP * 0.33), mUp = smoothstep(0.6, 0.95, vWN.y), mTread = 0.0;
-  ${L1 ? 'mFine=mix(mFine,.50,.5*mUp);' : ''}
-  diffuseColor.rgb *= 0.8 + 0.4 * mFine;
-  diffuseColor.rgb *= mix(vec3(1.0), ${S1 ? 'mix(vec3(0.8, 0.62, 1.3), vec3(0.55, 1.08, 1.25), smoothstep(0.3, 0.7, mBig))' : 'mix(vec3(1.08, 1.0, 0.86), vec3(0.9, 1.0, 1.08), smoothstep(0.3, 0.7, mBig))'}, 0.6 * mUp);
-  ${L3 ? `{ // chequer plate on the walkways, and scale and rust everywhere else
-    vec2 cq = vWP.xz * 6.0; vec2 ci = floor(cq), cf = fract(cq) - 0.5; float cd = mod(ci.x + ci.y, 2.0) < 0.5 ? max(abs(cf.x) * 3.2, abs(cf.y)) : max(abs(cf.x), abs(cf.y) * 3.2);
-    float treadWidth = max(.04, .47*fwidth(cd));
-    float groove = 1.-smoothstep(.4-treadWidth,.4+treadWidth,cd);
-    mTread = mix(groove,.2,smoothstep(.12,.58,length(fwidth(cq))))*mUp;
-    diffuseColor.rgb *= 0.92 + 0.5 * mTread;
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.45, 0.66, 0.4), smoothstep(0.55, 0.85, vn3(vWP * 0.7) * 0.6 + mFine * 0.5) * 0.5 * (1.0 - mUp * 0.7)); }` : ''}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n  roughnessFactor *= 0.62 + 0.76 * mFine;${L3 ? '\n  roughnessFactor = clamp(roughnessFactor * (1.0 - 0.4 * mTread), 0.05, 1.0);' : ''}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  { vec3 sp = vWP * 6.0; float hh = h31(floor(sp)); vec3 fc = fract(sp) - 0.5;
-    totalEmissiveRadiance += mix(vec3(0.4, 1.3, 1.6), vec3(1.5, 0.6, 1.6), fract(hh * 7.0)) * step(0.94, hh) * (1.-smoothstep(0.,.2,length(fc))) * (1.-smoothstep(.12,.44,length(fwidth(sp)))) * (0.5 + 0.5 * sin(uTime * (1.0 + hh * 3.0) + hh * 60.0)) * mUp * ${S1 ? '1.6' : '0.0'};
-    ${lampReflections}
-    ${L3 ? 'totalEmissiveRadiance += diffuseColor.rgb * vec3(2.6, 0.62, 0.08) * ((1.-smoothstep(-13.,2.,vWP.y)) * 1.1 + 0.02) * (1.0 - 0.7 * mUp);' : ''} }`);
-  };
-  // Brass: lathe-turned rings in the roughness so the gears catch light like machined metal.
-  brassMat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 gp; varying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = dot(gp, gp) > 0.0 ? gp : position.xzy;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;')
+        vec4 plate = texture(uFinish,vFinish);
+        float stone = float(abs(vFinish.z-${FinishTile.SLATE}.0)<.25);
+        float mUp = smoothstep(.6,.95,vWN.y);
+        float mFine = texture2D(uDet,vWP.xz*.29+vWP.y*.19).a;
+        float cut = clamp(plate.b*2.-1.,-1.,1.);
+        float trim = plate.a;
+        vec3 tint = ${S1 ? 'mix(vec3(.82,.82,1.16),vec3(.59,1.1,1.18),smoothstep(.24,.76,mFine))'
+          : L3 ? 'mix(vec3(1.34,.81,.64),vec3(.91,.98,1.18),smoothstep(.2,.75,mFine))'
+          : 'mix(vec3(.93,1.,1.12),vec3(1.17,1.02,.84),mFine)'};
+        diffuseColor.rgb *= mix(vec3(1.),tint,.62*mUp) * (.81+.38*mFine);
+        diffuseColor.rgb *= 1.+cut*1.08;
+        diffuseColor.rgb = mix(diffuseColor.rgb,${L3?'vec3(.67,.28,.071)':'vec3(.86,.44,.135)'}*(.76+.53*mFine),trim);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  float bR = length(vOP.xy);
-  float bG = 0.5 + 0.5 * sin(bR * 70.0) * (1.-smoothstep(1.,3.,70.*fwidth(bR)));
-  roughnessFactor *= 0.74 + 0.46 * bG;`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  float groove=length(vOP.xy)*70.; diffuseColor.rgb *= .93 + .09*sin(groove)*(1.-smoothstep(1.,3.,fwidth(groove)));');
+        roughnessFactor = clamp(.46-.205*cut-.112*trim+.25*stone+.19*(mFine-.5),.22,.86);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        metalnessFactor = mix(mix(metalnessFactor,.09,stone),.84,trim);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 slope=(plate.rg-vec2(128./255.))*.46;
+        vec3 relief=mUp>.5 ? vec3(slope.x,0.,slope.y) :
+          vec3(vWN.z*slope.x,slope.y,-vWN.x*slope.x);
+        normal=normalize(normal-mat3(viewMatrix)*relief);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(.12,.052,.013)*trim;
+        ${lampReflections}
+        ${L3 ? 'totalEmissiveRadiance += diffuseColor.rgb * vec3(2.6, 0.62, 0.08) * ((1.-smoothstep(-13.,2.,vWP.y)) * 1.1 + 0.02) * (1.0 - 0.7 * mUp);' : ''}`);
+  };
+  // Etch the chime makers' rose into the bells and exposed gear faces.
+  // gp is the position before an axle is turned. Local UVs rotate with it.
+  brassMat.defaultAttributeValues={ gp:[0,0,0] };
+  brassMat.onBeforeCompile = sh => {
+    sh.uniforms.uFinish={ value:finishes };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 gp; varying vec3 vOP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = dot(gp, gp) > 0.0 ? gp : position.xzy;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${finishUniform}\nvarying vec3 vOP;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec4 lathe=texture(uFinish, vec3(.5+vOP.xy*.49,${FinishTile.DIAL}.));
+        float groove=length(vOP.xy)*70.;
+        float rings=sin(groove)*(1.-smoothstep(1.,3.,fwidth(groove)));
+        diffuseColor.rgb *= (.55+.9*lathe.b+.065*rings)*mix(vec3(1.),vec3(.45,.23,.09),lathe.a);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor *= 1.23 - .49*lathe.b + .46*lathe.a + .14*rings;`);
   };
   const gemMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.08, envMapIntensity: 2.4, flatShading: true });
-  gemMat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  { float gF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0);
-    totalEmissiveRadiance += vColor.rgb * (0.34 + 0.85 * gF); }`);
-  };
+  facetCrystal(gemMat,detailTex);
   // Static scenery is merged per map cell rather than into one mesh for the whole sector, so the view, the shadow
   // pass and the reflection probe each draw only the cells they can actually see.
   const CELL = 26;
@@ -1193,7 +1260,8 @@ float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
     const attributes = ['position'];
     if (!mat.isMeshBasicMaterial) attributes.push('normal');
     if (mat.vertexColors) attributes.push('color');
-    if (mat === matteMat || mat === metalMat) attributes.push('sparkle','rock');
+    if (mat === matteMat) attributes.push('sparkle','rock');
+    if (mat === metalMat) attributes.push('finish');
     const cells = new Map();
     for (const g of list) {
       g.computeBoundingBox(); const b = g.boundingBox, k = Math.floor((b.min.x + b.max.x) / 2 / CELL) + ',' + Math.floor((b.min.z + b.max.z) / 2 / CELL);
@@ -1210,6 +1278,18 @@ float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
   mk(G.matte, matteMat); mk(G.metal, metalMat);
   const brass2 = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.27, envMapIntensity: 1.25, emissive: new THREE.Color(0.05, 0.026, 0.004) });
   if (!S1) { brassMat.color.set(0xf2a73a); brassMat.metalness = 1; brassMat.roughness = 0.24; brassMat.envMapIntensity = 1.25; brassMat.emissive.setRGB(0.05, 0.026, 0.004); }
+  brass2.onBeforeCompile = sh => {
+    sh.uniforms.uFinish = { value: finishes };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vBrush;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBrush=position.xz*vec2(.32,.7)+position.y*vec2(.1,.68);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${finishUniform}\nvarying vec2 vBrush;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float patina=texture(uFinish,vec3(vBrush,${FinishTile.BRUSH}.)).b;
+        diffuseColor.rgb*=mix(vec3(.51,.28,.13),vec3(1.45,1.68,1.83),patina);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(.55-.5*patina,.13,.5);');
+  };
   mk(G.brass, brass2);
   mk(G.glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false);
   mk(G.gem, gemMat, false);
@@ -1232,6 +1312,14 @@ float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
     for (let i = 0; i < n; i++) { p.set(halos.slice(i * 6, i * 6 + 3), i * 3); c.set(halos.slice(i * 6 + 3, i * 6 + 6), i * 3); }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: haloTex, size: 3.2, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
+    // The follow camera can pass right through a lamp. Fade its halo at
+    // the vertex so a single magnified point never covers the whole frame.
+    pts.material.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>
+        float haloFade = smoothstep(.8, 2.7, -mvPosition.z);
+        vColor.rgb *= haloFade;
+        gl_PointSize = max(1., min(gl_PointSize, 1.2*scale)*haloFade);`);
+    };
     pts.frustumCulled = false; scene.add(pts);
   }
 
@@ -1560,6 +1648,7 @@ void main(){
   const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), eul = new THREE.Euler(), sv = new V3(), pv = new V3(), bx = new V3(), by = new V3(), bz = new V3();
   W.update = (dt, t, focus, eye = focus, pickupScale = 1) => {
     W.uTime.value = t;
+    if (clearLeaves) canopyDepth.value = eye.distanceTo(focus) - 1.05;
     for (const g of W.gears) g.mesh.rotation[g.axis] = t * g.speed + g.phase;
     if (L1) W.blades.rotation.z = t * 0.9;
     for(const im of dropMeshes) im.count=0;

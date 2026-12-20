@@ -1,6 +1,7 @@
 // The Resonant Chime-Spires, Sector 2: rock spires over a misty river, hung with bells, gongs, wind chimes and giant tuning forks.
 // The level runs along -Z. This file only describes the place; the rules for magnets, enemies and ringing live in combat.js.
 import * as THREE from 'three';
+import { facetCrystal } from './surfaces.js';
 import { createCritters } from './critters.js';
 
 export function buildLevel2(K) {
@@ -198,6 +199,8 @@ void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p); if (r > 1.0) discard
   const shardMat = new THREE.MeshStandardMaterial({ color: 0xc86bff, metalness: 0.15, roughness: 0.08, envMapIntensity: 2.4, flatShading: true, emissive: new THREE.Color(0.42, 0.12, 0.6), transparent: true, opacity: 0.93 });
   // a wall of crystal across the path; the right note shatters it
   const toughMat = shardMat.clone(); toughMat.color.set(0xffa83a); toughMat.emissive.setRGB(0.55, 0.26, 0.04);
+  facetCrystal(shardMat,W.detailTex);
+  facetCrystal(toughMat,W.detailTex);
   const barrier = (x, y, z, w, hgt, tough = false) => {
     const parts = [];
     const n = Math.round(w / 0.42);

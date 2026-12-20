@@ -60,6 +60,16 @@ export const REEL_STRIDE = 7*28/60;
 export const strideLength = run => 1.12 + (REEL_STRIDE*KILN_SCALE*1.135-1.12)*run;
 export const strideAngle = (distance,run) => 2*Math.PI*distance/strideLength(run);
 
+// Match the rendered runner along the viewing direction. A conventional
+// follow delay of 7 / 15 metres makes a stop or reversal look like a zoom.
+// Keep the lateral and vertical easing, even while steering around a bend.
+export function steadyDepth(target, runner, yaw) {
+  const x = Math.sin(yaw), z = Math.cos(yaw);
+  const lag = (runner.x - target.x)*x + (runner.z - target.z)*z;
+  target.x += x*lag;
+  target.z += z*lag;
+}
+
 // Swept camera boom. Find how much the padded obstacle would have to
 // grow for the segment to graze it. At a corner, use this clearance to
 // pull in continuously instead of switching from a miss to a close hit.

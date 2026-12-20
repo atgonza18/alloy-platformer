@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { mergeCell } from '../src/cells.mjs';
+import { FinishTile, UV_SCALE, topFinish, flutes } from '../src/surfaces.js';
 import { Character, FORM } from '../src/character.js';
 import { K, CHANNELS } from '../src/sculpt.js';
 import { KILN_SCALE, strideAngle, strideLength } from '../src/motion.mjs';
@@ -34,6 +35,35 @@ large.setAttribute('position',new THREE.BufferAttribute(new Float32Array(65538*3
 const indexed=mergeCell([large,shapes[0]],['position'],stats);
 assert.ok(indexed.index.array instanceof Uint32Array);
 assert.equal(indexed.index.getX(65538),65538+shapes[0].index.getX(0));
+
+// The bridge uses negative repeats and a hard seam between top and side.
+// Bake before moving each part and keep the coordinates in 16 bits per axis.
+const deck=topFinish(new THREE.BoxGeometry(4,1,9).translate(2,0,-6),
+  FinishTile.OBSERVATORY,2,-6,4,3);
+const drum=flutes(new THREE.CylinderGeometry(2,2,4,12),4);
+const finish=deck.attributes.finish;
+const corners=[];
+for(let i=0;i<finish.count;i++){
+  if(deck.attributes.normal.getY(i)===1){
+    assert.equal(finish.getZ(i),FinishTile.OBSERVATORY);
+    corners.push([finish.getX(i)/UV_SCALE,finish.getY(i)/UV_SCALE]);
+  } else assert.equal(finish.getZ(i),FinishTile.BRUSH);
+}
+assert.deepEqual(corners.sort(),[[0,-1],[0,2],[1,-1],[1,2]]);
+const wrapped=drum.attributes.finish;
+assert.equal(wrapped.getX(12),4*UV_SCALE);
+assert.equal(wrapped.getZ(12),FinishTile.FLUTING);
+const before=[...finish.array,...wrapped.array];
+const batch=mergeCell([deck.rotateY(.7),drum.translate(-3,0,12)],['position','finish'],stats);
+const after=batch.attributes.finish;
+assert.ok(after.array instanceof Int16Array && !after.normalized);
+assert.deepEqual([...after.array],before);
+for(let i=0;i<batch.index.count;i+=3) {
+  const tile=j=>after.getZ(batch.index.getX(i+j));
+  assert.equal(tile(0),tile(1));
+  assert.equal(tile(0),tile(2));
+}
+console.log('Passed textured deck seams, cylindrical wrapping and packed surface batching.');
 
 const person=new Character(null);
 const B=person.mesh.geometry;

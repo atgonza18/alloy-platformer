@@ -1,13 +1,17 @@
 // Handmade details for the three routes. Send every fixed part through the
 // world's material/cell batches so they share draws with the surrounding set.
 import * as T from 'three';
+import { FinishTile, topFinish, flutes } from './surfaces.js';
 
 export function addLandmarks({W, put, halo, C, tube, TAU, touch}) {
   const ink=C(.022,.034,.082), gun=C(.068,.125,.20), bronze=C(.52,.19,.031);
   const gold=C(1,.52,.105), pearl=C(.97,.865,.59), ice=C(.065,1.64,2.24);
   const flame=C(3.2,.45,.04), rose=C(1.85,.055,.36), jade=C(.015,.168,.164);
   const box=(kind,c,x,y,z,w,h,d,rz=0,ry=0)=>put(kind,new T.BoxGeometry(w,h,d).rotateZ(rz).rotateY(ry).translate(x,y,z),c);
-  const drum=(kind,c,x,y,z,rt,rb,h,n=12)=>put(kind,new T.CylinderGeometry(rt,rb,h,n).translate(x,y,z),c);
+  const drum=(kind,c,x,y,z,rt,rb,h,n=12,wraps=0,rows=1)=>{
+    const g=new T.CylinderGeometry(rt,rb,h,n).translate(x,y,z);
+    put(kind,wraps ? flutes(g,wraps,rows) : g,c);
+  };
   const hoop=(kind,c,x,y,z,r,b,arc=TAU,a=0,rx=0)=>put(kind,new T.TorusGeometry(r,b,6,Math.ceil(38*arc/TAU),arc).rotateZ(a).rotateX(rx).translate(x,y,z),c);
   const gem=(kind,c,x,y,z,w,h,d)=>put(kind,new T.OctahedronGeometry().scale(w,h,d).translate(x,y,z),c);
   const sides=[-1,1];
@@ -31,7 +35,10 @@ export function addLandmarks({W, put, halo, C, tube, TAU, touch}) {
     for(let i=0;i<count;i++){
       const t=(i+.5)/count, z=az+(bz-az)*t, x=ax+(bx-ax)*t+.13*Math.sin(i*2.8);
       const size=.82+.11*Math.cos(i*5);
-      put('matte',new T.CylinderGeometry(size,size+.12,.082,7).scale(1.22,1,.66).rotateY(.22*Math.cos(i*3)).translate(x,y-.016,z),colour);
+      const stone=new T.CylinderGeometry(size,size+.12,.082,7);
+      topFinish(stone,FinishTile.SLATE,0,0,2*size,2*size);
+      stone.scale(1.22,1,.66).rotateY(.22*Math.cos(i*3)).translate(x,y-.016,z);
+      put('metal',stone,colour.clone().multiplyScalar(.96+.13*Math.sin(i*7)));
       if(i%3===1) for(const side of sides) gem('glow',ice,x+side*.91,y+.04,z,.046,.034,.098);
     }
   }
@@ -109,7 +116,8 @@ export function addLandmarks({W, put, halo, C, tube, TAU, touch}) {
   } else if(W.level===2) {
     // Dark lacquer and gilt frets separate the hero from the brass base.
     for (const [r,c] of [[2.36,ink],[2.22,gold],[2.15,jade],[1.28,ink],[1.18,gun]]) {
-      drum('metal',c,0,.077+(2.4-r)*.012,4.4,r,r,.011,48);
+      const plate=new T.CylinderGeometry(r,r,.011,48).translate(0,.077+(2.4-r)*.012,4.4);
+      put('metal',topFinish(plate,FinishTile.DIAL,0,4.4,4.44,4.44),c);
     }
     for(let i=0;i<24;i++){
       const a=i*TAU/24;
@@ -124,7 +132,7 @@ export function addLandmarks({W, put, halo, C, tube, TAU, touch}) {
         const h=y+j*3.03*s,r=(3.2-.47*j)*s;
         drum('metal',ink,x,h,z,r,r*.96,.49*s,8);
         drum('brass',gold,x,h+.22*s,z,r*1.01,r*1.01,.124*s,8);
-        drum('metal',jade,x,h+.87*s,z,r*.43,r,1.22*s,8);
+        drum('metal',jade,x,h+.87*s,z,r*.43,r,1.22*s,8,4);
         for(const side of sides) {
           drum('metal',bronze,x+side*r*.47,h+2.13*s,z,.155*s,.215*s,2.64*s,8);
           if(j===0){
@@ -146,9 +154,9 @@ export function addLandmarks({W, put, halo, C, tube, TAU, touch}) {
     for(const [z,h] of [[-9,0],[-39,0],[-84,-2],[-134,-2],[-190,-5],[-240,23],[-305,24]]){
       for(const s of sides){
         const x=s*9;
-        drum('metal',ink,x,h+1,z,2.38,2.98,13,12);
-        drum('metal',gun,x,h+8.7,z,1.2,2.43,3.6);
-        drum('metal',ink,x,h+21,z,1.15,1.25,23);
+        drum('metal',ink,x,h+1,z,2.38,2.98,13,12,3,4);
+        drum('metal',gun,x,h+8.7,z,1.2,2.43,3.6,12,3);
+        drum('metal',ink,x,h+21,z,1.15,1.25,23,12,2,6);
         drum('glow',flame,x,(h-18.67)/2,z,1.03,.67,h+7.67);
         for(let i=0;i<5;i++){
           drum('metal',bronze,x,h-4.8+i*3,z,3.02,3.02,.46);

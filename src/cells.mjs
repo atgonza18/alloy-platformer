@@ -15,10 +15,12 @@ export function mergeCell(pieces, attributes, stats) {
   const geometry = new BufferGeometry();
   let bytes = idx.byteLength;
   for (const name of attributes) {
-    const size = pieces[0].attributes[name].itemSize;
-    const array = new Float32Array(vertices*size);
+    // Preserve packed texture coordinates when combining scenery.
+    const first = pieces[0].attributes[name], size = first.itemSize;
+    const ArrayType = first.array.constructor;
+    const array = new ArrayType(vertices*size);
     bytes += array.byteLength;
-    geometry.setAttribute(name,new BufferAttribute(array,size));
+    geometry.setAttribute(name,new BufferAttribute(array,size,first.normalized));
   }
   let offset = 0, k = 0;
   for (const g of pieces) {

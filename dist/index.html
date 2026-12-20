@@ -636,7 +636,8 @@ h1 {background:none;filter:drop-shadow(0 7px 17px #021832);width:100%;line-heigh
 }
 #touch #btn-jump{border-color:#ffc86c;color:#fff0d9}
 #touch button:is(.down,:active){background:#e67e2dcc;border-color:#ffda82}
-#touch #knob{background:radial-gradient(circle at 33% 16%,#fff,#969ed2 26%,#41486a 59%,#152643 69%,#ffd2a6);border:none;opacity:.85}
+#touch,#touch #knob,.touch #forms{touch-action:none}
+#touch #knob{pointer-events:none;background:radial-gradient(circle at 33% 16%,#fff,#969ed2 26%,#41486a 59%,#152643 69%,#ffd2a6);border:none;opacity:.85}
 @media(max-width:700px),(max-height:490px){
   #hud{padding:max(12px,env(safe-area-inset-top)) max(11px,env(safe-area-inset-right)) max(11px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
   #hud #hud-top{--top-size:30px;gap:4px}#mass-stat{gap:7px}
@@ -915,7 +916,7 @@ h1 {background:none;filter:drop-shadow(0 7px 17px #021832);width:100%;line-heigh
 <div id="nogl" hidden><p>This game needs WebGL 2, which this browser or device has switched off.</p></div>
 <script type="module">
 // let the loader paint before the heavy bundle starts
-requestAnimationFrame(() => requestAnimationFrame(() => { import('./game.js?v=fd0596e38a71').catch((e) => { console.error(e); document.getElementById('load-label').textContent = 'Could not start: ' + (e && e.message ? e.message : e); }); }));
+requestAnimationFrame(() => requestAnimationFrame(() => { import('./game.js?v=f32ccd1eeb28').catch((e) => { console.error(e); document.getElementById('load-label').textContent = 'Could not start: ' + (e && e.message ? e.message : e); }); }));
 </script>
 </body>
 </html>

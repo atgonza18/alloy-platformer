@@ -4,6 +4,7 @@
 // A sector you have not earned yet is frozen over with black iron and barred; finishing the one before it melts the seal.
 // This file only builds the place. Who may enter what, and what happens when you step in, is decided in main.js.
 import * as THREE from 'three';
+import { FinishTile, topFinish } from './surfaces.js';
 import { PREVIEWS } from './previews.js';
 
 const NOISE2 = `float rh(vec2 p){ p = fract(p * vec2(0.3183, 0.3678)); p += dot(p, p + 19.19); return fract(p.x * p.y * 43.7); }
@@ -100,11 +101,11 @@ export function buildHub(K) {
   const ni = (g) => { const n = g.index ? g.toNonIndexed() : g; if (n.attributes.uv) n.deleteAttribute('uv'); return n; };
   const flatRing = (r0, r1, y, seg = 96, a0 = 0, da = TAU) => new THREE.RingGeometry(r0, r1, seg, 1, a0, da).rotateX(-Math.PI / 2).translate(0, y, 0);
   const later = [], MATS = {};
-  const part = (parent, kind, g, col) => { const m = new THREE.Mesh(g, undefined); m.castShadow = true; m.receiveShadow = true; parent.add(m); later.push(() => { m.geometry = prep(g, col); m.material = MATS[kind]; }); return m; };
+  const part = (parent, kind, g, col) => { const m = new THREE.Mesh(g, undefined); m.castShadow = true; m.receiveShadow = true; parent.add(m); later.push(() => { m.geometry = prep(g, col, 0, 0, kind); m.material = MATS[kind]; }); return m; };
 
   // ---------------------------------------------------------------- the floor: an inlaid chrome dial
   cyl(0, 0, RH, 0, 0.6);
-  put('metal', flatRing(0.01, 3.66, 0), DARK);
+  put('metal', topFinish(flatRing(0.01, 3.66, 0),FinishTile.DIAL,0,0,7.32,7.32), DARK);
   put('brass', flatRing(3.66, 4.02, 0), BR);
   for (let i = 0; i < 20; i++) put('metal', flatRing(4.02, 9.2, 0, 5, i / 20 * TAU, TAU / 20), i % 2 ? MID : IRON);
   put('brass', flatRing(9.2, 9.4, 0), BR);

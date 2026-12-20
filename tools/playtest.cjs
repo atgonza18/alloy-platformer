@@ -180,6 +180,37 @@ async function portrait(page,touch){
  // The media query change event follows layout on the next refresh.
  await page.waitForFunction(()=>document.getElementById('help-touch').textContent.includes('Tap Melt'),null,{polling:50,timeout:1500});
  const left=await point('#stick',1,.075),right=await point('#form-1',2);
+ // Cross the edge of the pad, reverse and stop on the flat bridge. Use the
+ // rendered pose, since physics is one fractional step ahead of the view.
+ await run(88);
+ const track=()=>page.evaluate(()=>{
+   const a=__alloy, depth=[];
+   for(let i=0;i<29;i++){
+     a.frameUpdate(1/60);
+     const aim=a.char.group.position.clone(); aim.y+=1.25;
+     depth.push(aim.sub(a.camera.position).dot(a.camera.getWorldDirection(aim.clone())));
+   }
+   return {depth,z:a.P.pos.z,scale:visualViewport.scale};
+ });
+ // The browser can acknowledge a move before delivering its coalesced
+ // pointer event. Wait for the frame that actually consumed the sample.
+ const slide=async (y,sign)=>{
+   await send('touchMove',await point('#stick',1,y));
+   await page.waitForFunction(s=>s*__alloy.ctl.wz>.99,sign,{polling:30,timeout:1500});
+   return track();
+ };
+ const initial=await track();
+ await send('touchStart',left);
+ const forward=await slide(-.16,-1);
+ const reverse=await slide(1.06,1);
+ await send('touchEnd');
+ const stop=await track();
+ assert.ok(forward.z<initial.z-1 && reverse.z>forward.z+.5,'continuous movement across stick bounds');
+ const samples=[initial,forward,reverse,stop],depths=samples.flatMap(s=>s.depth);
+ assert.ok(Math.max(...depths)-Math.min(...depths)<.012,'steady touch camera on reversal');
+ assert.ok(samples.every(s=>s.scale===initial.scale),'steady page zoom');
+ assert.equal(await page.evaluate(()=>Math.abs(__alloy.ctl.wz)),0);
+ console.log('portrait stick reversal, camera depth and page scale');
  await send('touchStart',left);
  await send('touchStart',left,right);
  const z=await run(15);
