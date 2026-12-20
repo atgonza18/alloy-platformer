@@ -292,7 +292,7 @@ export function buildLevel3(K) {
   drop(0, 0.9, -17.1, true);
   deck(0, 0, -24, -40, 3.2);
   press(0, 0, -27, -30.4, 3.2);
-  sign(3.4, 2.4, -24.6, ['THE PRESS', touch ? 'Hold MELT and flow underneath' : 'Hold SHIFT and flow underneath', 'Nothing solid fits'], '#5fe0ff', -0.6);
+  sign(3.4, 2.4, -24.6, ['THE PRESS', touch ? 'Use MELT to flow underneath' : 'Hold SHIFT and flow underneath', 'Nothing solid fits'], '#5fe0ff', -0.6);
   line(0, 0.3, -27.6, 0, 0.3, -29.8, 3);
 
   // =====================================================================

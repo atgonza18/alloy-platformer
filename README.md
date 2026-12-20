@@ -32,7 +32,7 @@ The [interactive comparison](comparison/index.html) works from disk with the acc
 | Center camera behind Kiln | `C` | drag the scene |
 | Jump | `Space`, hold to jump higher | Jump |
 | Float or glide after unlocking the Forge | Jump, release, press and hold `Space` again in the air | Tap Jump again in the air, then Let go to land |
-| Melt | hold `Shift` or toggle with `1` | hold Melt |
+| Melt | hold `Shift` or toggle with `1` | Tap Melt, then Stand in portrait. Hold Melt in landscape. |
 | Spring | `Z` or `2` | Spring |
 | Ball | `X` or `3` | Ball |
 | Slam / boost while inflated | `Shift` / `E` | Slam / Boost |
@@ -41,6 +41,8 @@ The [interactive comparison](comparison/index.html) works from disk with the acc
 | Tip for the nearest `?` marker | `H` | ? button |
 | Pause | `Esc` or `P` | pause button |
 | Return to checkpoint | double-tap `R` | Pause → Back to checkpoint |
+
+On an upright phone, keep your left thumb on the stick and use your right thumb for Melt and Jump. If you tap Stand in a low gap or while pouring through a grate, Kiln waits for clearance. Tap Stay to cancel. Jump also brings him upright when there's room.
 
 Choose **Options** on the title screen or **Controls & options** while paused. **Arrows move** swaps the hands. **Classic** keeps movement on both sets of keys and leaves camera control to the mouse. The browser saves the layout. Press the same shape key again to stand. New players unlock forms along the route.
 

@@ -906,7 +906,7 @@ void main(){
   checkpoint(5.9, 7, -61.2);
   mold(FORM.PUDDLE, 3.5, 7, -62.5, PINK);
   line(1.8, 7.75, -60.6, 1.8, 7.75, -62.8, 3);
-  sign(-0.6, 9.2, -63.4, touch ? ['LIQUID SLIDE · HOLD MELT', 'Flow under the crystal', 'and the plasma gates'] : ['LIQUID SLIDE · HOLD SHIFT', 'Flow under the crystal', 'and the plasma gates'], '#ff7ad9', 0.25);
+  sign(-0.6, 9.2, -63.4, touch ? ['LIQUID SLIDE · MELT', 'Flow under the crystal', 'and the plasma gates'] : ['LIQUID SLIDE · HOLD SHIFT', 'Flow under the crystal', 'and the plasma gates'], '#ff7ad9', 0.25);
   {
     const c = addBox(3.5, 10.6, -65.9, 16, 4, 3.15, { noMesh: true, noCam: true }); void c;
     const g = new THREE.BoxGeometry(16, 3.15, 4), p = g.attributes.position;

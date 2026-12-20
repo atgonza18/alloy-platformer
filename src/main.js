@@ -19,6 +19,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const params = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches;
+const portraitPhone = matchMedia('(orientation: portrait) and (max-width: 540px)');
+const tapMelt = () => isTouch && portraitPhone.matches;
 if (isTouch) document.body.classList.add('touch');
 const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
 const setLoad = (k, label) => { const b = $('load-bar'); if (b) b.style.transform = `scaleX(${k})`; if (label && $('load-label')) $('load-label').textContent = label; };
@@ -161,7 +163,13 @@ const FORMS = {
   [FORM.INFLATE]: { r: 0.6, h: 1.9, speed: 8.5, accG: 14, accA: 14, jump: 0, step: 0.2 },
 };
 const FORM_INFO = {
-  [FORM.PUDDLE]: { name: 'Liquid slide', short: isTouch ? 'Melt' : 'Slide', key: isTouch ? '' : 'SHIFT', tip: isTouch ? 'Hold MELT to flow under low gaps and drip through grates.' : 'Hold SHIFT (or press 1) to flow under low gaps and drip through grates.' },
+  [FORM.PUDDLE]: {
+    name: 'Liquid slide', short: isTouch ? 'Melt' : 'Slide', key: isTouch ? '' : 'SHIFT',
+    get tip() {
+      if (tapMelt()) return 'Tap Melt to slide under gaps and through grates. Tap Stand to change back.';
+      return isTouch ? 'Hold MELT to flow under low gaps and drip through grates.' : 'Hold SHIFT (or press 1) to flow under low gaps and drip through grates.';
+    },
+  },
   [FORM.SPRING]: { name: 'Spring', short: 'Spring', key: isTouch ? '' : 'Z', tip: isTouch ? 'Tap SPRING, then jump to launch sky-high.' : 'Press Z or 2, then jump to launch sky-high.' },
   [FORM.BALL]: { name: 'Ball', short: 'Ball', key: isTouch ? '' : 'X', tip: isTouch ? 'Tap BALL and roll downhill to build speed.' : 'Press X or 3 and roll downhill to build speed.' },
   [FORM.INFLATE]: { name: 'Forge inflation', short: 'Forge', key: isTouch ? '' : 'SPACE ×2', tip: isTouch ? `Jump, then tap JUMP again in mid-air. Costs ${FORGE_COST} mass and burns more while you float. Tap JUMP to let go.` : `Jump, then hold SPACE in mid-air. Costs ${FORGE_COST} mass and burns more while you float. SHIFT slams, E boosts.` },
@@ -1134,7 +1142,8 @@ function updateCamera(dt) {
 
 // ------------------------------------------------------------------ input
 const keys = {};
-const stick = { x: 0, y: 0 };
+const stick = { x: 0, y: 0, pointer: null };
+let heldMelt = null;
 const axes={};
 let layout=layoutFor(store.get('alloy-keys'));
 function setLayout(value,save=false) {
@@ -1168,6 +1177,21 @@ function updateInput(dt) {
 }
 function meltDown() { if (state !== 'play' || P.dead > 0) return; if (combat.drop()) return; if (P.form === FORM.INFLATE) { slam(); return; } if (P.slam) return; if (unlocked[FORM.PUDDLE]) { if (!setForm(FORM.PUDDLE)) sfx.deny(); } else hint('Liquid slide is still locked'); }
 function meltUp() { if (P.form === FORM.PUDDLE) P.wantSolid = true; }
+// In portrait, use Kiln's actual form as the toggle. Jumping, attacking,
+// changing forms and respawning can all bring him upright independently.
+function toggleMelt() {
+  if (state !== 'play' || P.dead > 0) return;
+  if (P.form !== FORM.PUDDLE) { meltDown(); return; }
+  if (P.wantSolid) {
+    P.wantSolid = false;
+    hint('Staying liquid');
+  } else {
+    if (setForm(FORM.SOLID)) return;
+    meltUp(); // The usual release waits for clearance or the end of a pour.
+    hint('Standing when clear · tap Stay to cancel', 1.6);
+  }
+  refreshForms();
+}
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA']; let konamiI = 0;
 function konami(code) { konamiI = code === KONAMI[konamiI] ? konamiI + 1 : code === KONAMI[0] ? 1 : 0; if (konamiI === KONAMI.length) { konamiI = 0; party(); } }
 function party() {
@@ -1227,7 +1251,8 @@ window.addEventListener('keyup', (e) => {
 });
 function clearInput(){
   ctl.launchQueued=false; ctl.followup=null;
-  if(keys.ShiftLeft || keys.ShiftRight)meltUp();
+  if(keys.ShiftLeft || keys.ShiftRight || heldMelt !== null)meltUp();
+  stick.pointer = heldMelt = null;
   for (const k in keys) keys[k] = false;
   resetLook(cam);resetUntil=0;
   cam.dragX = cam.dragY = stick.x = stick.y = 0;lookId = null;
@@ -1284,7 +1309,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // touch stick + buttons
 {
-  const base = $('stick'), knob = $('knob'); let id = null;
+  const base = $('stick'), knob = $('knob');
   const move = (e) => {
     const r = base.getBoundingClientRect(), R = r.width / 2;
     let dx = (e.clientX - (r.left + R)) / R, dy = (e.clientY - (r.top + R)) / R; const l = Math.hypot(dx, dy);
@@ -1292,10 +1317,21 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     const dead = 0.12, m = Math.hypot(dx, dy), k = m < dead ? 0 : (m - dead) / (1 - dead) / (m || 1);
     stick.x = dx * k; stick.y = -dy * k; knob.style.transform = `translate(${dx * R * 0.6}px, ${dy * R * 0.6}px)`;
   };
-  base.addEventListener('pointerdown', (e) => { id = e.pointerId; base.setPointerCapture(id); move(e); e.preventDefault(); });
-  base.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
-  const end = (e) => { if (e.pointerId === id) { id = null; stick.x = stick.y = 0; knob.style.transform = ''; } };
-  base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
+  base.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (stick.pointer !== null) return;
+    stick.pointer = e.pointerId;
+    base.setPointerCapture(e.pointerId);
+    move(e);
+  });
+  base.addEventListener('pointermove', (e) => { if (e.pointerId === stick.pointer) move(e); });
+  const end = (e) => {
+    if (e.pointerId !== stick.pointer) return;
+    stick.pointer = null;
+    stick.x = stick.y = 0;
+    knob.style.transform = '';
+  };
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) base.addEventListener(event, end);
   const jb = $('btn-jump');
   // On touch the Forge latches: tap JUMP in mid-air to inflate, tap again to let go. That frees a thumb for Slam and Boost.
   jb.addEventListener('pointerdown', (e) => {
@@ -1320,15 +1356,34 @@ for (const f of formOrder) {
   const b = document.createElement('button');
   b.className = 'chip'; b.id = 'form-' + f; b.type = 'button';
   b.innerHTML = `${icon(f)}<span class="chip-name">${FORM_INFO[f].short}</span><span class="chip-key">${FORM_INFO[f].key}</span>`;
-  if (isTouch && f === FORM.PUDDLE) {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} meltDown(); });
-    b.addEventListener('pointerup', meltUp); b.addEventListener('pointercancel', meltUp);
+  const melt = isTouch && f === FORM.PUDDLE;
+  if (melt) {
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (heldMelt !== null) return;
+      if (tapMelt()) { toggleMelt(); return; }
+      // Only the finger that started a hold can end it, even across rotation.
+      heldMelt = e.pointerId;
+      try { b.setPointerCapture(e.pointerId); } catch (_) {}
+      meltDown();
+    });
+    const release = (e) => {
+      if (e.pointerId !== heldMelt) return;
+      heldMelt = null;
+      meltUp();
+    };
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, release);
   } else b.addEventListener('pointerdown', (e) => { e.preventDefault(); requestForm(f); });
-  b.addEventListener('click',e=>{if(e.detail===0)requestForm(f);});
+  b.addEventListener('click', (e) => {
+    if (e.detail === 0) {
+      if (melt && tapMelt()) toggleMelt();
+      else requestForm(f);
+    }
+  });
   formsEl.appendChild(b);
 }
 const powOwned = () => !!(combat && combat.owned) || !!(crucible && crucible.owned);
-let lastInfl = null;
+let lastFormControls = null;
 function refreshForms() {
   const infl = P.form === FORM.INFLATE;
   for (const f of formOrder) {
@@ -1337,12 +1392,14 @@ function refreshForms() {
     b.classList.toggle('dim', infl && (f === FORM.SPRING || f === FORM.BALL));
     b.setAttribute('aria-pressed', P.form === f ? 'true' : 'false');
   }
-  const L3 = world.level === 3, lk = infl + ':' + world.level + ':' + powOwned();
-  if (lk !== lastInfl) {
-    lastInfl = lk;
+  const meltLabel = infl ? 'Slam' : tapMelt() && P.form === FORM.PUDDLE
+    ? (P.wantSolid ? 'Stay' : 'Stand') : FORM_INFO[FORM.PUDDLE].short;
+  const L3 = world.level === 3, controls = meltLabel + ':' + world.level + ':' + powOwned();
+  if (controls !== lastFormControls) {
+    lastFormControls = controls;
     document.body.classList.toggle('mag', powOwned());
     document.body.classList.toggle('inflated', infl);
-    $('form-' + FORM.PUDDLE).querySelector('.chip-name').textContent = infl ? 'Slam' : FORM_INFO[FORM.PUDDLE].short;
+    $('form-' + FORM.PUDDLE).querySelector('.chip-name').textContent = meltLabel;
     $('form-' + FORM.INFLATE).querySelector('.chip-name').textContent = infl ? (L3 ? 'Heat' : 'Boost') : L3 ? 'Glide' : FORM_INFO[FORM.INFLATE].short;
     $('btn-jump').textContent = infl && isTouch ? 'Let go' : 'Jump';
     if (FORM_INFO[FORM.INFLATE].key) $('form-' + FORM.INFLATE).querySelector('.chip-key').textContent = infl ? (L3 ? 'Q' : 'E') : FORM_INFO[FORM.INFLATE].key;
@@ -1851,7 +1908,7 @@ function applyLevel() {
     scene, world, P, FORM, FORMS, ctl, sfx, fx, char, cam, beads, isTouch, hint, banner, secret, groundAt, setForm, addMass, heal,
     hurt: (nx, nz) => hurt(nx, nz), playing: () => state === 'play', startCine: (had, kind) => startCine(had, kind), combat: () => combat, hitStop: (t) => { hitStop = Math.max(hitStop, t); },
   });
-  lastForge = ''; lastInfl = null; lastOwned = -1;
+  lastForge = ''; lastFormControls = null; lastOwned = -1;
   document.body.classList.toggle('l2', L2); document.body.classList.toggle('l3', L3); document.body.classList.toggle('hub', !!world.hub); document.body.classList.remove('mag');
   $('btn-magnet').textContent = L3 ? 'Heat' : 'Magnet';
   if (world.setEmberScale) world.setEmberScale(renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)));
@@ -1869,9 +1926,19 @@ function applyLevel() {
   $('help-pow').textContent = L3 ? 'Spin strike · White Heat' : L2 ? 'Spin strike · Magnet' : 'Spin strike';
   $('help-pow').previousElementSibling.textContent = L2 || L3 ? 'F · Q' : 'F';
   $('keyboard-note').textContent='Press the same form key to stand. 1, 2 and 3 also switch forms. '+(L2?'Hold Q to pull iron.':(L3?'Hold your second jump to glide.':'Hold your second jump to float. E boosts.')+' Shift slams.')+' Double-tap R for the last checkpoint.';
-  $('help-touch').textContent = 'Move with the left stick and drag to look. Hold Melt to slide. Tap Spring or Ball to change shape.'+(L2?' Tap Magnet to pull iron.':' Tap Jump twice to float, then tap Let go to land.');
+  refreshTouchHelp();
   refreshSecrets(); refreshTitle();
 }
+function refreshTouchHelp() {
+  const melt = tapMelt() ? 'Tap Melt to stay liquid. Tap Stand to change back.' : 'Hold Melt to slide.';
+  const power = world.level === 2 ? 'Tap Magnet to pull iron.' : world.level === 3
+    ? 'Tap Jump twice to glide. Tap Heat to ignite.' : 'Tap Jump twice to float, then tap Let go to land.';
+  $('help-touch').textContent = `Steer with the left stick. Drag to look. ${melt} Tap Spring or Ball to change shape. ${power}`;
+}
+if (isTouch) portraitPhone.addEventListener('change', () => {
+  refreshTouchHelp();
+  refreshForms();
+});
 let switching = false;
 // from: the sector you are stepping out of, when the destination is the hall (you arrive in front of its mirror)
 async function switchLevel(n, thenStart, o = {}) {

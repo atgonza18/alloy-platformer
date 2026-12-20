@@ -130,6 +130,92 @@ async function desktop(browser){
  }));
  await page.close();
 }
+// Keep both thumbs independent and leave the middle of the canvas draggable.
+const checkLayout=async(page,expectedPower='form-4')=>{
+ const pads=await page.evaluate(()=>[...document.querySelectorAll('#forms button,#touch button,#stick')].filter(b=>b.offsetWidth).map(b=>{
+   const {x,y,width:w,height:h}=b.getBoundingClientRect();
+   return {id:b.id,x,y,w,h,hit:document.elementFromPoint(x+w/2,y+h/2)?.closest('#stick,button')?.id};
+ }));
+ const {width,height}=page.viewportSize();
+ assert.equal(pads.length,7);
+ const find=id=>pads.find(b=>b.id===id);
+ assert.ok(find(expectedPower));
+ for(const [i,b] of pads.entries()){
+   assert.equal(b.hit,b.id,'unobstructed touch center');
+   assert.ok(b.w>=44&&b.h>=44&&b.x>=0&&b.x+b.w<=width&&b.y>=0&&b.y+b.h<=height-16,b.id+' bounds');
+   for(const c of pads.slice(i+1)){
+     assert.ok(b.x+b.w+5<=c.x||c.x+c.w+5<=b.x||b.y+b.h+5<=c.y||c.y+c.h+5<=b.y,b.id+' overlaps '+c.id);
+   }
+ }
+ const melt=find('form-1'),jump=find('btn-jump'),stick=find('stick');
+ assert.ok(stick.x+stick.w<width/2&&melt.x+melt.w/2>width/2&&melt.x<jump.x);
+ assert.ok(Math.abs(melt.y+melt.h/2-jump.y-jump.h/2)<2);
+ assert.equal(await page.evaluate(()=>document.elementFromPoint(innerWidth/2,innerHeight/2).id),'c');
+};
+async function portrait(page,touch){
+ const send=(type,...touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
+ const point=async(selector,id,dy=.5)=>{
+   const b=await page.locator(selector).boundingBox();
+   return {id,x:b.x+b.width/2,y:b.y+b.height*dy};
+ };
+ const run=n=>page.evaluate(n=>{
+   for(let i=0;i<n;i++)__alloy.frameUpdate(1/60);
+   return __alloy.P.pos.z;
+ },n);
+ const form=()=>page.evaluate(()=>[__alloy.P.form,__alloy.P.wantSolid,document.querySelector('#form-1 .chip-name').textContent]);
+ const place=z=>page.evaluate(z=>{
+   const a=__alloy;
+   a.P.pos.set(3.5,7,z);a.P.vel.set(0,0,0);a.P.ground=null;a.cam.yaw=0;
+   a.step(1/120);
+ },z);
+ // Landscape keeps the original hold-to-slide gesture.
+ await send('touchStart',await point('#form-1',1));
+ assert.deepEqual(await form(),[1,false,'Melt']);
+ await send('touchEnd');await run(2);
+ assert.deepEqual(await form(),[0,false,'Melt']);
+ for(const [width,height] of [[320,568],[375,552],[430,932],[390,844]]){
+   await page.setViewportSize({width,height});
+   await checkLayout(page);
+ }
+ // The media query change event follows layout on the next refresh.
+ await page.waitForFunction(()=>document.getElementById('help-touch').textContent.includes('Tap Melt'),null,{polling:50,timeout:1500});
+ const left=await point('#stick',1,.075),right=await point('#form-1',2);
+ await send('touchStart',left);
+ await send('touchStart',left,right);
+ const z=await run(15);
+ await send('touchEnd',right);
+ assert.ok(await run(20)<z-1,'steering continues after lifting the Melt finger');
+ assert.deepEqual(await form(),[1,false,'Stand']);
+ await send('touchEnd');
+ await page.tap('#form-1');assert.deepEqual(await form(),[0,false,'Melt']);
+ await page.tap('#form-1');await place(-65.9);
+ await page.tap('#form-1');assert.deepEqual(await form(),[1,true,'Stay']);
+ await page.tap('#form-1');assert.deepEqual(await form(),[1,false,'Stand']);
+ await page.tap('#form-1');await send('touchStart',left);
+ assert.ok(await run(48)<-68.5);
+ await send('touchEnd');assert.deepEqual(await form(),[0,false,'Melt']);
+ await run(30);await place(-90.4);
+ await page.tap('#form-1');await run(5);
+ assert.ok(await page.evaluate(()=>!!__alloy.P.pour));
+ await page.tap('#form-1');assert.deepEqual(await form(),[1,true,'Stay']);
+ // Drop five units, then allow the puddle to settle on the lower deck.
+ await run(132);
+ assert.ok(await page.evaluate(()=>!__alloy.P.pour&&__alloy.P.onGround&&Math.abs(__alloy.P.pos.y-2)<.01));
+ assert.deepEqual(await form(),[0,false,'Melt']);
+ await page.tap('#form-2');assert.equal(await page.evaluate(()=>__alloy.P.form),2);
+ console.log('landscape hold, portrait thumb targets, two-finger steering, tap Melt, Stand, crystal and grate');
+ for(const level of [2,3]){
+   checkMemory();await page.evaluate(level=>__alloy.switchLevel(level,true),level);
+   await page.waitForFunction(()=>__alloy.state==='play');
+   await checkLayout(page,'btn-magnet');
+   await page.tap('#btn-magnet');
+   assert.ok(await page.evaluate(()=>__alloy.combat.S.mag||__alloy.crucible.hot));
+   await page.tap('#form-1');assert.deepEqual(await form(),[1,false,'Stand']);
+   await page.tap('#btn-jump');await run(3);
+   assert.deepEqual(await form(),[0,false,'Melt']);
+ }
+ console.log('portrait Magnet, Heat and jumping out of liquid');
+}
 async function mobile(browser){
  const page=await browser.newPage({viewport:{width:812,height:375},hasTouch:true,isMobile:true,deviceScaleFactor:2,serviceWorkers:'block'});
  await setup(page,pathToFileURL('dist/Alloy.html').href+'?level=1&unlock=1');
@@ -162,9 +248,8 @@ async function mobile(browser){
  await page.tap('#btn-jump');
  await page.waitForFunction(()=>__alloy.P.form===0);
  await page.tap('#btn-pause');await page.tap('#btn-resume');
- await page.setViewportSize({width:390,height:844});
- await page.tap('#form-2');assert.equal(await page.evaluate(()=>__alloy.P.form),2);
- console.log('standalone touch, stick, jump, latched inflation, release, pause, portrait');
+ console.log('standalone touch, stick, jump, latched inflation, release and pause');
+ await portrait(page,touch);
  await page.close();
 }
 (async()=>{

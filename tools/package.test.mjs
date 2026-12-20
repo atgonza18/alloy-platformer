@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {Script} from 'node:vm';
+import {createHash} from 'node:crypto';
 
 const read=path=>readFileSync(path,'utf8');
 const web=read('dist/index.html');
 const bundle=read('dist/game.js');
 const single=read('dist/Alloy.html');
-assert.ok(web.includes('./game.js') && web.includes('id="turn"'));
+const version=createHash('sha256').update(bundle).digest('hex').slice(0,12);
+assert.ok(web.includes(`import('./game.js?v=${version}')`) && web.includes('id="turn"'));
 assert.ok(single.includes(bundle.replace(/<\/script/gi,'<\\/script')));
 assert.ok(!single.includes('src="./game.js"'));
 assert.ok(single.includes(read('src/theme.css')));
