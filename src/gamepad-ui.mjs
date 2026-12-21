@@ -24,7 +24,7 @@ export function padSign(lines) {
 }
 
 const $ = id => document.getElementById(id);
-const buttons = 'button:not(#turn,.melt,.warn,[disabled]),summary';
+const buttons = 'button:not(#turn,.melt,.warn,[disabled],[data-rematch]),summary';
 function visibleButtons(panel) {
   return Array.from(panel.querySelectorAll(buttons)).filter(b=>b.getClientRects().length);
 }

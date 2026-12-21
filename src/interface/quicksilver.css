@@ -412,3 +412,32 @@ body.gamepad:not(.touch) #btn-tip:after{content:"LS";padding:1px 3px}
   .gamepad #hud #forms{gap:3px}
   .gamepad #pad-help .bindings{grid-template-columns:auto 1fr;gap:6px 14px}
 }
+
+/* Controller setup can run before the 3D bundle is even requested. */
+#title #wire-title{
+  position:absolute;z-index:2;top:max(14px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));
+  padding:10px 15px;background:#0c10359e;border:1px solid #e9deff61;border-radius:20px;
+  font:italic 650 14px/1.1 var(--display-round);color:var(--cream);text-shadow:var(--ink-shadow)
+}
+#title #wire-title:hover{background:#191735;color:#ffca77}
+#wire-pause{font-size:13px;margin-top:8px;padding:6px 16px}
+[data-rematch][hidden],#wired-screen[hidden],#wired-check[hidden]{display:none!important}
+#wired-screen{
+  position:fixed;inset:0;z-index:9999;display:grid;align-items:safe center;justify-items:center;
+  padding:16px;background:radial-gradient(ellipse at 40% 20%,#3a4e75 0%,#191a37 55%,#0b1025);
+  overflow:auto;color:#f9f7ff;text-align:center;touch-action:pan-y;
+}
+#wired-screen section{width:min(450px,100%);padding:16px}
+#wired-logo{display:block;width:min(290px,90%);height:auto;margin:0 auto 28px;filter:drop-shadow(0 5px 9px #08082099)}
+.wire-tag{margin:0 0 6px;text-transform:uppercase;font-weight:700;font-size:11px;letter-spacing:.17em;color:#ffc488}
+#wired-screen h2{font:italic 750 clamp(26px,6vw,42px)/1.2 var(--display-round);margin:0;letter-spacing:-.02em}
+#wired-text{min-height:3em;line-height:1.5;margin:14px auto 22px;max-width:36ch;text-wrap:pretty;font-size:16px}
+#wired-check{padding:11px;border-radius:18px;background:#102c3c;color:#aaffd2;font-weight:700}
+#wired-screen section>div{display:flex;align-items:center;flex-direction:column;gap:9px}
+#wired-screen .btn{border-radius:28px;font-size:16px;min-height:45px;clip-path:none;min-width:min(260px,100%);max-width:100%;white-space:normal}
+#wired-screen .btn:focus-visible{outline:3px solid #ffd79e;outline-offset:3px}
+#wired-screen .primary{background:linear-gradient(#ffdc81,#ff9c37);border:0;color:#291b35;box-shadow:inset 0 -3px 1px #c45723}
+#wired-screen .btn:disabled{opacity:.5;cursor:default}
+#wired-screen small{display:block;margin:20px auto 0;max-width:38ch;color:#c3c8e0;line-height:1.5;font-size:12px}
+@media(max-height:540px){#wired-logo{width:160px;margin-bottom:12px}#wired-screen section{padding:5px}}
+@media(pointer:coarse){#title #wire-title{display:none}}

@@ -334,6 +334,7 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 
 <div id="title" class="screen hidden">
   <div id="pad-ready">Controller ready · Press A</div>
+  <button type="button" id="wire-title" data-rematch hidden>Wired controller</button>
   <button type="button" id="turn" aria-label="Turn Kiln around" title="Drag or click to turn Kiln">
     <span><svg viewBox="0 0 32 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3C-5 6 2 13 16 13S37 6 24 3M12 9l5 4-5 2"/></svg>Turn Kiln</span>
   </button>
@@ -417,6 +418,7 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
       <button id="btn-resume" class="btn primary" type="button">Resume</button>
       <button id="btn-controls" class="btn" aria-haspopup="dialog" type="button">Controls &amp; options</button>
     </div>
+    <button type="button" id="wire-pause" class="btn" data-rematch hidden>Wired controller</button>
     <details id="secret-list">
       <summary>Secrets <b id="secret-count">0 / 8</b></summary>
       <ul id="secrets"></ul>
@@ -463,8 +465,24 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 <div id="fade"></div>
 <div id="loader"><div class="load-box"><div class="load-word">Alloy</div><div class="load-track"><div id="load-bar"></div></div><div id="load-label">Loading</div></div></div>
 <div id="nogl" hidden><p>This game needs WebGL 2, which this browser or device has switched off.</p></div>
+<div id="wired-screen" hidden>
+  <section role="dialog" aria-labelledby="wired-title" aria-describedby="wired-text" aria-modal="true">
+    <img id="wired-logo" alt="Alloy">
+    <p class="wire-tag">PDP Rematch · Xbox</p>
+    <h2 id="wired-title">Wired controller</h2>
+    <p id="wired-text" role="status"></p>
+    <p id="wired-check" hidden></p>
+    <div>
+      <button id="wired-connect" class="btn primary" type="button">Connect wired controller</button>
+      <button id="wired-play" class="btn" type="button">Continue without USB</button>
+    </div>
+    <small>Only this Rematch model appears in the picker. Button and stick input stays on this device.</small>
+  </section>
+</div>
+<!-- alloy-wired -->
 <script type="module">
 // let the loader paint before the heavy bundle starts
+await window.alloyWire.gate;
 requestAnimationFrame(() => requestAnimationFrame(() => { import('./game.js').catch((e) => { console.error(e); document.getElementById('load-label').textContent = 'Could not start: ' + (e && e.message ? e.message : e); }); }));
 </script>
 </body>

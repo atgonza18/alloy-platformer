@@ -794,6 +794,35 @@ body.gamepad:not(.touch) #btn-tip:after{content:"LS";padding:1px 3px}
   .gamepad #hud #forms{gap:3px}
   .gamepad #pad-help .bindings{grid-template-columns:auto 1fr;gap:6px 14px}
 }
+
+/* Controller setup can run before the 3D bundle is even requested. */
+#title #wire-title{
+  position:absolute;z-index:2;top:max(14px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));
+  padding:10px 15px;background:#0c10359e;border:1px solid #e9deff61;border-radius:20px;
+  font:italic 650 14px/1.1 var(--display-round);color:var(--cream);text-shadow:var(--ink-shadow)
+}
+#title #wire-title:hover{background:#191735;color:#ffca77}
+#wire-pause{font-size:13px;margin-top:8px;padding:6px 16px}
+[data-rematch][hidden],#wired-screen[hidden],#wired-check[hidden]{display:none!important}
+#wired-screen{
+  position:fixed;inset:0;z-index:9999;display:grid;align-items:safe center;justify-items:center;
+  padding:16px;background:radial-gradient(ellipse at 40% 20%,#3a4e75 0%,#191a37 55%,#0b1025);
+  overflow:auto;color:#f9f7ff;text-align:center;touch-action:pan-y;
+}
+#wired-screen section{width:min(450px,100%);padding:16px}
+#wired-logo{display:block;width:min(290px,90%);height:auto;margin:0 auto 28px;filter:drop-shadow(0 5px 9px #08082099)}
+.wire-tag{margin:0 0 6px;text-transform:uppercase;font-weight:700;font-size:11px;letter-spacing:.17em;color:#ffc488}
+#wired-screen h2{font:italic 750 clamp(26px,6vw,42px)/1.2 var(--display-round);margin:0;letter-spacing:-.02em}
+#wired-text{min-height:3em;line-height:1.5;margin:14px auto 22px;max-width:36ch;text-wrap:pretty;font-size:16px}
+#wired-check{padding:11px;border-radius:18px;background:#102c3c;color:#aaffd2;font-weight:700}
+#wired-screen section>div{display:flex;align-items:center;flex-direction:column;gap:9px}
+#wired-screen .btn{border-radius:28px;font-size:16px;min-height:45px;clip-path:none;min-width:min(260px,100%);max-width:100%;white-space:normal}
+#wired-screen .btn:focus-visible{outline:3px solid #ffd79e;outline-offset:3px}
+#wired-screen .primary{background:linear-gradient(#ffdc81,#ff9c37);border:0;color:#291b35;box-shadow:inset 0 -3px 1px #c45723}
+#wired-screen .btn:disabled{opacity:.5;cursor:default}
+#wired-screen small{display:block;margin:20px auto 0;max-width:38ch;color:#c3c8e0;line-height:1.5;font-size:12px}
+@media(max-height:540px){#wired-logo{width:160px;margin-bottom:12px}#wired-screen section{padding:5px}}
+@media(pointer:coarse){#title #wire-title{display:none}}
 </style>
 </head>
 <body>
@@ -865,6 +894,7 @@ body.gamepad:not(.touch) #btn-tip:after{content:"LS";padding:1px 3px}
 
 <div id="title" class="screen hidden">
   <div id="pad-ready">Controller ready · Press A</div>
+  <button type="button" id="wire-title" data-rematch hidden>Wired controller</button>
   <button type="button" id="turn" aria-label="Turn Kiln around" title="Drag or click to turn Kiln">
     <span><svg viewBox="0 0 32 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3C-5 6 2 13 16 13S37 6 24 3M12 9l5 4-5 2"/></svg>Turn Kiln</span>
   </button>
@@ -948,6 +978,7 @@ body.gamepad:not(.touch) #btn-tip:after{content:"LS";padding:1px 3px}
       <button id="btn-resume" class="btn primary" type="button">Resume</button>
       <button id="btn-controls" class="btn" aria-haspopup="dialog" type="button">Controls &amp; options</button>
     </div>
+    <button type="button" id="wire-pause" class="btn" data-rematch hidden>Wired controller</button>
     <details id="secret-list">
       <summary>Secrets <b id="secret-count">0 / 8</b></summary>
       <ul id="secrets"></ul>
@@ -994,9 +1025,26 @@ body.gamepad:not(.touch) #btn-tip:after{content:"LS";padding:1px 3px}
 <div id="fade"></div>
 <div id="loader"><div class="load-box"><div class="load-word">Alloy</div><div class="load-track"><div id="load-bar"></div></div><div id="load-label">Loading</div></div></div>
 <div id="nogl" hidden><p>This game needs WebGL 2, which this browser or device has switched off.</p></div>
+<div id="wired-screen" hidden>
+  <section role="dialog" aria-labelledby="wired-title" aria-describedby="wired-text" aria-modal="true">
+    <img id="wired-logo" alt="Alloy">
+    <p class="wire-tag">PDP Rematch · Xbox</p>
+    <h2 id="wired-title">Wired controller</h2>
+    <p id="wired-text" role="status"></p>
+    <p id="wired-check" hidden></p>
+    <div>
+      <button id="wired-connect" class="btn primary" type="button">Connect wired controller</button>
+      <button id="wired-play" class="btn" type="button">Continue without USB</button>
+    </div>
+    <small>Only this Rematch model appears in the picker. Button and stick input stays on this device.</small>
+  </section>
+</div>
+<script id="alloy-wire">(()=>{var E=[16,32,64,128,4096,8192,0,0,8,4,16384,32768,256,512,1024,2048],U=e=>new Promise(n=>setTimeout(n,e));function B(){return{mapping:"standard",connected:!0,axes:[0,0,0,0],buttons:E.map(()=>({value:0,pressed:!1}))}}function A(e,n){if(!n||n.byteLength<18||n.getUint8(0)!==32||(n.getUint8(1)&15)!==0||n.getUint8(3)<14||n.getUint8(3)+4>n.byteLength)return!1;let s=n.getUint16(4,!0);for(let t=0;t<16;t++){let r=e.buttons[t],d=t===6||t===7;r.value=d?Math.min(1,n.getUint16(6+2*(t-6),!0)/1023):+!!(s&E[t]),r.pressed=r.value>=.5}for(let t=0;t<4;t++){let r=n.getInt16(10+2*t,!0);e.axes[t]=(t%2?-r:r)/(r<0?32768:32767)}return!0}async function D(e,n){if(e.vendorId!==3695||e.productId!==772)throw Error("model");if(await e.open(),!n()){await e.close();return}e.configuration||await e.selectConfiguration(1);let t=e.configuration?.interfaces.find(a=>a.interfaceNumber===0)?.alternate;if(!t||t.alternateSetting!==0||t.interfaceClass!==255||t.interfaceSubclass!==71||t.interfaceProtocol!==208)throw Error("interface");let r=(a,o)=>t.endpoints.some(i=>i.type==="interrupt"&&i.direction===a&&i.endpointNumber===o&&i.packetSize===64);if(!r("in",1)||!r("out",2))throw Error("interface");await e.claimInterface(0);let d=[[5,32,1,1,0],[10,32,2,3,0,1,20],[6,32,3,2,1,0]];for(let a of d){if(!n())return;let o=await e.transferOut(2,new Uint8Array(a));if(o.status!=="ok"||o.bytesWritten!==a.length)throw Error("startup");await U(20)}}function L(e,n,s){let t=null,r=[B()];async function d(o="off"){let i=t;if(i&&(t=null,n(o),i.device?.opened))try{await i.device.close()}catch{}}async function a(){if(t||!e)return;let o=t={device:null,live:!1},i=()=>t===o;n("select");try{let u=await e.requestDevice({filters:[{vendorId:3695,productId:772}]});if(!i()||(o.device=u,n("starting"),await D(u,i),!i()))return;for(n("waiting");i();){let g=await u.transferIn(1,64);if(!i())return;if(g.status!=="ok")throw Error("read");A(r[0],g.data)&&(o.live||(o.live=!0,n("ready")),s(r[0]))}}catch(u){if(!i())return;let g=u.name==="NotFoundError"&&!o.device?"cancelled":o.device?o.live?"lost":u.message==="interface"||u.message==="model"?"unsupported":"busy":"denied";await d(g)}}return e?.addEventListener("disconnect",o=>{t?.device===o.device&&d("lost")}),{connect:a,stop:d,get pads(){return t?.live?r:null},get active(){return!!t}}}var l=e=>document.getElementById(e),h=l("wired-screen"),m=l("wired-connect"),v=l("wired-play"),P=new URLSearchParams(location.search).get("usb")==="1",p;try{window.isSecureContext&&(p=navigator.usb)}catch{}var M={off:"Plug in your PDP Rematch, then choose it in Chrome\u2019s USB window.",select:"Choose the Rematch Xbox Wired Controller, then click Connect.",starting:"Waking your controller\u2026",waiting:"USB open. Move the left stick or press A to check the buttons.",ready:"Input received. Press A to play.",lost:"Controller unplugged. Reconnect the cable and try again.",cancelled:"No controller selected. Plug in the Rematch and try again.",denied:"Open this link directly in Google Chrome and allow USB access.",busy:"USB is busy. Close other controller tabs, reconnect the cable and try again.",unsupported:"This interface does not match the supported PDP Rematch.",unavailable:"Open this link in Google Chrome on your Mac to connect the PDP Rematch."},b,k,c=!1,w=0,x="",q=new Promise(e=>{b=e}),N=["A","B","X","Y","LB","RB","LT","RT","View","Menu","Left click","Right click","Up","Down","Left","Right"],R=document.querySelectorAll("[data-rematch]");function I(e){c=e==="ready";let n=c||e==="waiting";m.disabled=e==="starting"||e==="select"||!p,m.textContent=n?"Disconnect":"Connect wired controller",m.classList.toggle("primary",!n),v.classList.toggle("primary",c),v.textContent=c?"Play Alloy":P&&!k?"Continue without USB":"Back",l("wired-text").textContent=M[e],l("wired-check").textContent=x="",l("wired-check").hidden=!c;for(let s of R)s.textContent=c?"Rematch connected":"Wired controller";window.dispatchEvent(new Event("alloywired"))}function S(e){k=e,h.hidden=!1,(c||!p?v:m).focus({preventScroll:!0}),window.dispatchEvent(new Event("alloywired"))}function C(){h.hidden||(h.hidden=!0,w&&(cancelAnimationFrame(w),w=0),!c&&f.active&&f.stop(),k?.focus({preventScroll:!0}),b(),window.dispatchEvent(new Event("alloywired")))}var y=!1;function T(e){if(!(h.hidden||document.hidden)){if(e.buttons[0].pressed)y=!0;else if(y){y=!1,C();return}w||(w=requestAnimationFrame(()=>{if(w=0,!c||h.hidden)return;let n=[];for(let r=0;r<16;r++)e.buttons[r].pressed&&n.push(N[r]);let s=e.axes;Math.hypot(s[0],s[1])>.2&&n.push("Left stick"),Math.hypot(s[2],s[3])>.2&&n.push("Right stick");let t=n.join(" + ")||"Connected \xB7 Try a stick or button";t!==x&&(l("wired-check").textContent=x=t)}))}}var f=L(p,I,T);window.alloyWire={gate:q,controller:f,get showing(){return!h.hidden}};l("wired-logo").src=document.querySelector(".wordmark").getAttribute("src");for(let e of R)e.hidden=!p,e.addEventListener("click",()=>S(e));m.addEventListener("click",()=>{y=!1,f.active?f.stop():f.connect()});v.addEventListener("click",C);window.addEventListener("keydown",e=>{h.hidden||(e.stopImmediatePropagation(),e.code==="Escape"&&C())},!0);window.addEventListener("pagehide",()=>f.stop());I(p?"off":"unavailable");P?S(null):b();})();
+</script>
 <script type="module">
 // let the loader paint before the heavy bundle starts
-requestAnimationFrame(() => requestAnimationFrame(() => { import('./game.js?v=8d79fb138f16').catch((e) => { console.error(e); document.getElementById('load-label').textContent = 'Could not start: ' + (e && e.message ? e.message : e); }); }));
+await window.alloyWire.gate;
+requestAnimationFrame(() => requestAnimationFrame(() => { import('./game.js?v=2612aa6c3284').catch((e) => { console.error(e); document.getElementById('load-label').textContent = 'Could not start: ' + (e && e.message ? e.message : e); }); }));
 </script>
 </body>
 </html>

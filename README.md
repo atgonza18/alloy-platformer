@@ -28,6 +28,8 @@ The [interactive comparison](comparison/index.html) works from disk with the acc
 
 Connect a compatible controller with a USB-C cable that carries data. Approve any device prompt, open [the game](https://atgonza18.github.io/alloy-platformer/) in a focused browser tab and press **A**. If the first press only wakes the controller, press A again. The game reads the browser’s [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API). USB support depends on the controller, operating system and browser. If a wired connection is unavailable, [pair a supported Xbox controller over Bluetooth](https://support.apple.com/en-us/111101). A click or tap may be needed for browser audio.
 
+**PDP Rematch Purple Fade on Mac** · If macOS sees the USB cable but no gamepad appears, open [the Rematch setup](https://atgonza18.github.io/alloy-platformer/?usb=1) directly in desktop Chrome. Click **Connect wired controller**, choose the Rematch, then **Connect**. Move a stick or tap A. This page waits to load the 3D game until you continue. It uses [WebUSB](https://developer.chrome.com/docs/capabilities/usb) only for the Rematch with USB IDs `0e6f:0304`, with your explicit selection each session. The game claims only the controller input interface. Input stays on your device. The wired connection lasts until you disconnect, reload or leave the page. The **Wired controller** button on the title or pause screen lets you connect again.
+
 Use the left stick or D-pad in menus, **A** to choose and **B** to go back. A new profile can be stamped with the suggested name or a name typed on the keyboard. Turn Kiln on the title screen with the right stick. See **Controls & options** while paused for the current sector’s bindings.
 
 | Xbox input | Action |
@@ -103,6 +105,7 @@ Kiln uses one articulated mesh with a separate draw range for each settled form.
 | `index.html`, `src/theme.css`, `src/interface/` | Page, title, HUD, touch controls, pause and profile screens |
 | `src/landmarks.js` | Sector architecture, approach paths and flowers |
 | `src/main.js` | Game loop, input, player physics, camera, HUD, cutscenes, hall and profile screens |
+| `src/rematch.mjs`, `src/wired-entry.mjs` | Optional PDP USB connection, preflight and live input feedback |
 | `src/gamepad.mjs`, `src/gamepad-ui.mjs` | Analog stick response, button edges, controller hints and menu navigation |
 | `src/motion.mjs`, `src/keyboard.mjs`, `src/stick.mjs` | Frame timing, interpolated pose, camera, keyboard and touch stick |
 | `src/surfaces.js` | Surface patterns, packed texture coordinates and mineral shading |

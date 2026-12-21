@@ -1268,13 +1268,26 @@ function lostPad() {
   $('pad-lost').hidden = !usingPad || state !== 'pause';
   showPad(false);
 }
+const wire=window.alloyWire;
+let wiredLive=!!wire?.controller.pads;
+window.addEventListener('alloywired',()=>{
+  const live=!!wire.controller.pads;
+  if (wiredLive !== live) {
+    pad.read([]);
+    if (wiredLive) lostPad();
+    wiredLive=live;
+    setPadStatus([]);
+  }
+  nextScan=0;
+  wakeDisplay();
+});
 function pollPad(now) {
-  if (padBlurred || (!pad.connected && now < nextScan)) return;
+  if (wire?.showing || padBlurred || (!pad.connected && now < nextScan)) return;
   if (state === 'title' && !profOpen && $('title').classList.contains('hidden')) return;
   const was = pad.connected;
   nextScan = now + 900;
   let pads;
-  try { pads = navigator.getGamepads?.(); }
+  try { pads = wire?.controller.pads || navigator.getGamepads?.(); }
   catch { /* Some embedded browsers block the API. Other controls stay live. */ }
   if (!pads && !was) { setPadStatus(null); return; }
   pad.read(pads || []);
@@ -1329,7 +1342,7 @@ for (const ev of ['gamepadconnected','gamepaddisconnected','focus']) {
   window.addEventListener(ev, event => {
     if (ev === 'focus') padBlurred = false;
     // A replacement can occupy the same slot before the next animation frame.
-    if (ev === 'gamepaddisconnected' && pad.index >= 0 && event.gamepad?.index === pad.index) {
+    if (ev === 'gamepaddisconnected' && !wiredLive && pad.index >= 0 && event.gamepad?.index === pad.index) {
       pad.read([]);
       lostPad();
       setPadStatus([]);
