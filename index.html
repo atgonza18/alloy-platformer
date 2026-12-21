@@ -308,6 +308,13 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
   <div id="hint" class="cut"></div>
   <div id="hud-bottom">
     <div id="forms" role="group" aria-label="Forms"></div>
+    <div id="pad-actions" aria-hidden="true">
+      <span class="jump"><b>A</b> Jump</span>
+      <span class="attack"><b>X</b> Strike</span>
+      <span class="slam"><b>B</b> Slam</span>
+      <span class="boost"><b>RT</b> Boost</span>
+      <span class="power"><b>LT</b> <i>Magnet</i><em>Heat</em></span>
+    </div>
   </div>
 </div>
 
@@ -326,6 +333,7 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
 </div>
 
 <div id="title" class="screen hidden">
+  <div id="pad-ready">Controller ready · Press A</div>
   <button type="button" id="turn" aria-label="Turn Kiln around" title="Drag or click to turn Kiln">
     <span><svg viewBox="0 0 32 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3C-5 6 2 13 16 13S37 6 24 3M12 9l5 4-5 2"/></svg>Turn Kiln</span>
   </button>
@@ -376,12 +384,33 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(72px, 
     <p id="keyboard-note">Press a form key again to stand. The number keys 1, 2 and 3 work too.</p>
   </div>
   <p id="help-touch" class="touch-copy"></p>
+  <p id="pad-status" role="status">Connect an Xbox controller by USB-C and press A.</p>
+  <div id="pad-help">
+    <h3>Controller</h3>
+    <p id="pad-move">Tilt the left stick to walk or run. Use it or the D-pad in menus.</p>
+    <dl class="bindings">
+      <dt>Left stick</dt><dd>Move</dd>
+      <dt>Right stick</dt><dd>Look</dd>
+      <dt>A</dt><dd>Jump · Select</dd>
+      <dt>B</dt><dd>Melt · Stand · Back</dd>
+      <dt>X · RT</dt><dd>Strike or throw</dd>
+      <dt>Y</dt><dd>Spring</dd>
+      <dt>LB</dt><dd>Hold to slide</dd>
+      <dt>RB</dt><dd>Ball</dd>
+      <dt>Click right</dt><dd>Center view</dd>
+      <dt id="pad-trigger">LT</dt><dd id="pad-power">Power</dd>
+      <dt>Click left</dt><dd>Nearby tip</dd>
+      <dt>Menu</dt><dd>Pause · Resume</dd>
+    </dl>
+    <p id="pad-note"></p>
+  </div>
   <button class="btn primary dismiss" type="button">Done</button>
 </dialog>
 
 <div id="pause" class="screen hidden">
   <div class="card cut">
     <h2>Paused</h2>
+    <p id="pad-lost" role="status" hidden>Controller disconnected. Reconnect and press A, or use Resume.</p>
     <div><div class="eyebrow" id="title-eyebrow"></div><p id="title-lede"></p></div>
     <div class="row"><div class="skins" role="group" aria-label="Metal finish"></div><span class="skin-label skin-name">Tempered steel</span></div>
     <div class="row">

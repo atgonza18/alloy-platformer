@@ -11,6 +11,8 @@ import { Sfx } from './audio.js';
 import { Fx } from './fx.js';
 import { createProfiles, MAX_PROFILES, cleanName } from './profiles.js';
 import { HALL } from './hub.js';
+import { Controller, PAD } from './gamepad.mjs';
+import { PadMenu, padSign } from './gamepad-ui.mjs';
 import { bindStick } from './stick.mjs';
 import { FramePacer, RenderPose, follow, strideAngle, cameraReach, followZoom, steadyDepth } from './motion.mjs';
 
@@ -19,6 +21,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const params = new URLSearchParams(location.search);
+let usingPad = false;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const portraitPhone = matchMedia('(orientation: portrait) and (max-width: 540px)');
 const tapMelt = () => isTouch && portraitPhone.matches;
@@ -167,13 +170,14 @@ const FORM_INFO = {
   [FORM.PUDDLE]: {
     name: 'Liquid slide', short: isTouch ? 'Melt' : 'Slide', key: isTouch ? '' : 'SHIFT',
     get tip() {
+      if (usingPad) return 'B switches between liquid and solid. Hold LB for a quick slide.';
       if (tapMelt()) return 'Tap Melt to slide under gaps and through grates. Tap Stand to change back.';
       return isTouch ? 'Hold MELT to flow under low gaps and drip through grates.' : 'Hold SHIFT (or press 1) to flow under low gaps and drip through grates.';
     },
   },
-  [FORM.SPRING]: { name: 'Spring', short: 'Spring', key: isTouch ? '' : 'Z', tip: isTouch ? 'Tap SPRING, then jump to launch sky-high.' : 'Press Z or 2, then jump to launch sky-high.' },
-  [FORM.BALL]: { name: 'Ball', short: 'Ball', key: isTouch ? '' : 'X', tip: isTouch ? 'Tap BALL and roll downhill to build speed.' : 'Press X or 3 and roll downhill to build speed.' },
-  [FORM.INFLATE]: { name: 'Forge inflation', short: 'Forge', key: isTouch ? '' : 'SPACE ×2', tip: isTouch ? `Jump, then tap JUMP again in mid-air. Costs ${FORGE_COST} mass and burns more while you float. Tap JUMP to let go.` : `Jump, then hold SPACE in mid-air. Costs ${FORGE_COST} mass and burns more while you float. SHIFT slams, E boosts.` },
+  [FORM.SPRING]: { name: 'Spring', short: 'Spring', key: isTouch ? '' : 'Z', get tip() { return usingPad ? 'Press Y, then A to launch sky-high.' : isTouch ? 'Tap SPRING, then jump to launch sky-high.' : 'Press Z or 2, then jump to launch sky-high.'; } },
+  [FORM.BALL]: { name: 'Ball', short: 'Ball', key: isTouch ? '' : 'X', get tip() { return usingPad ? 'Press RB to roll downhill. Press RB again to stand.' : isTouch ? 'Tap BALL and roll downhill to build speed.' : 'Press X or 3 and roll downhill to build speed.'; } },
+  [FORM.INFLATE]: { name: 'Forge inflation', short: 'Forge', key: isTouch ? '' : 'SPACE ×2', get tip() { return usingPad ? `Jump with A, then hold A again in the air to float. Costs ${FORGE_COST} mass. B slams, RT boosts.` : isTouch ? `Jump, then tap JUMP again in mid-air. Costs ${FORGE_COST} mass and burns more while you float. Tap JUMP to let go.` : `Jump, then hold SPACE in mid-air. Costs ${FORGE_COST} mass and burns more while you float. SHIFT slams, E boosts.`; } },
 };
 const P = {
   pos: new V3(), vel: new V3(), yaw: Math.PI, form: FORM.SOLID, onGround: false, ground: null, groundVy: 0,
@@ -253,6 +257,7 @@ function recordWin() {
 addEventListener('pagehide', () => { saveRun(); profiles.flush(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    forgetPad();
     if (state === 'play') togglePause();
     saveRun(); profiles.flush(); sfx.rest();
   } else {
@@ -343,7 +348,7 @@ function startUnseal(n) {
   P.vel.set(0, 0, 0); P.jumpBuf = 0; P.jumping = false; ctl.jumpHeld = false; ctl.latched = false;
   show('hud', false); show('touch', false);
   $('cine-kicker').textContent = 'Seal melted'; $('cine-title').textContent = `Sector ${n}`; $('cine-sub').textContent = `${pt.name} is open · step into its mirror`;
-  $('cine-skip').textContent = isTouch ? 'Tap to skip' : 'Space to skip';
+  $('cine-skip').textContent = skipText();
   const el = $('cine'); el.classList.remove('on', 'title', 'skip'); show('cine', true); void el.offsetWidth; el.classList.add('on');
   world.hub.unseal(n); sfx.unseal(); sfx.duck(3.8);
 }
@@ -423,14 +428,14 @@ function renderProfiles() {
     const slot = mk('div', 'slot');
     if (profNew || (!list.length && profiles.cloud.state !== 'wait')) {
       slot.classList.add('new');
-      const inp = mk('input'); inp.id = 'prof-input'; inp.type = 'text'; inp.maxLength = 12; inp.placeholder = 'Name your ingot'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('autocapitalize', 'characters'); inp.setAttribute('aria-label', 'Profile name, up to 12 characters'); inp.value = typed;
+      const inp = mk('input'); inp.id = 'prof-input'; inp.type = 'text'; inp.maxLength = 12; inp.placeholder = usingPad ? suggestedName() : 'Name your ingot'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('autocapitalize', 'characters'); inp.setAttribute('aria-label', 'Profile name, up to 12 characters'); inp.value = typed;
       const ok = mk('button', 'btn primary', 'Stamp it'); ok.addEventListener('click', makeProfile);
       slot.append(inp, ok);
       if (list.length) { const no = mk('button', 'btn', 'Cancel'); no.addEventListener('click', () => { sfx.ui(); profNew = false; renderProfiles(); }); slot.append(no); }
       box.append(slot); if (had) inp.focus();
     } else {
       const b = mk('button', 'ingot empty', '+ New profile');
-      b.addEventListener('click', () => { sfx.unlock(); sfx.ui(); profNew = true; profAsk = ''; renderProfiles(); const i = $('prof-input'); if (i) i.focus(); });
+      b.addEventListener('click', () => { sfx.unlock(); sfx.ui(); profNew = true; profAsk = ''; renderProfiles(); const i = $('prof-input'); if (i && !usingPad) i.focus(); });
       slot.append(b); box.append(slot);
     }
   }
@@ -974,6 +979,13 @@ const CT = { twirl: 1.75, deflate: 4.5, out: 6.0, end: 6.8 };
 const FW_COLS = [[2.6, 1.6, 0.4], [2.4, 0.5, 1.6], [0.4, 1.7, 2.4], [1.5, 0.7, 2.6], [1.0, 2.2, 1.0]];
 const HEAT_COLS = [[3.0, 1.6, 0.4], [3.0, 0.8, 0.15], [2.6, 2.2, 1.3], [3.0, 1.2, 0.2], [1.4, 1.8, 2.4]];
 const C_GOLD = new THREE.Color(2.2, 1.3, 0.3), C_CYAN = new THREE.Color(0.3, 1.0, 1.6);
+function skipText() { return usingPad ? 'A to skip' : isTouch ? 'Tap to skip' : 'Space to skip'; }
+function cineHelp(ht,mg) {
+  $('cine-sub').textContent = ht
+    ? (usingPad ? 'Press LT' : isTouch ? 'Tap HEAT' : 'Press Q') + ' to burn white-hot · it changes what every shape can do'
+    : mg ? (usingPad ? 'Hold LT to pull iron into orbit · RT throws it' : isTouch ? 'MAGNET pulls iron into orbit · ATTACK flings it' : 'Hold Q to pull iron into orbit · F flings it')
+    : usingPad ? 'Jump with A, then hold A again in the air to float' : isTouch ? 'Jump, then tap JUMP again in mid-air to float' : 'Jump, then hold SPACE in mid-air to float';
+}
 function startCine(had, kind = 'forge') {
   const g0 = groundAt(P.pos.x, P.pos.z, P.pos.y + 0.6), gy = g0 > -1e8 ? g0 : P.pos.y;
   if (P.form !== FORM.SOLID) setForm(FORM.SOLID, true);
@@ -986,9 +998,9 @@ function startCine(had, kind = 'forge') {
   show('hud', false); show('touch', false);
   const mg = kind === 'mag', ht = kind === 'heat';
   $('cine-kicker').textContent = mg || ht ? 'New power unlocked' : 'New form unlocked'; $('cine-title').textContent = ht ? 'White Heat' : mg ? 'Mag-Gyro harness' : 'Forge inflation';
-  $('cine-sub').textContent = ht ? (isTouch ? 'Tap HEAT to burn white-hot · it changes what every shape can do' : 'Press Q to burn white-hot · it changes what every shape can do') : mg ? (isTouch ? 'MAGNET pulls iron into orbit · ATTACK flings it' : 'Hold Q to pull iron into orbit · F flings it') : isTouch ? 'Jump, then tap JUMP again in mid-air to float' : 'Jump, then hold SPACE in mid-air to float';
+  cineHelp(ht, mg);
   cineBeam.material.uniforms.uCol.value.setRGB(ht ? 1.3 : mg ? 0.45 : 1.0, ht ? 0.5 : mg ? 0.8 : 0.76, ht ? 0.12 : mg ? 1.25 : 0.38);
-  $('cine-skip').textContent = isTouch ? 'Tap to skip' : 'Space to skip';
+  $('cine-skip').textContent = skipText();
   const el = $('cine'); el.classList.remove('on', 'title', 'skip'); show('cine', true); void el.offsetWidth; el.classList.add('on');
   for (const sg of world.signs) sg.mesh.visible = false; world.signsOff = true;
   sfx.riser(); sfx.duck(4.8); char.flash = 0.6; char.burst(0.5);
@@ -1075,8 +1087,8 @@ function endCine(skipped) {
   show('hud', true); show('touch', true);
   if (skipped && !c.infl) { sfx.unlock2(); if (c.mag) combat.cineGrab(); }
   char.flash = Math.max(char.flash, 0.5);
-  if (c.heat) banner('New power · White Heat', isTouch ? 'HEAT burns 5 mass for six seconds. Fire cannot touch you, and every shape gains a trick.' : 'Q burns 5 mass for six seconds. Fire cannot touch you, and every shape gains a trick.');
-  else if (c.mag) banner('New power · Mag-Gyro harness', isTouch ? 'MAGNET pulls iron into orbit: each piece blocks a hit. ATTACK flings one at a ringed target.' : 'Hold Q to pull iron into orbit: each piece blocks a hit. F flings one at a ringed target.');
+  if (c.heat) banner('New power · White Heat', (usingPad ? 'LT' : isTouch ? 'HEAT' : 'Q') + ' burns 5 mass for six seconds. Fire cannot touch you, and every shape gains a trick.');
+  else if (c.mag) banner('New power · Mag-Gyro harness', usingPad ? 'Hold LT to pull iron into orbit. Each piece blocks a hit. RT throws one at a ringed target.' : isTouch ? 'MAGNET pulls iron into orbit: each piece blocks a hit. ATTACK flings one at a ringed target.' : 'Hold Q to pull iron into orbit: each piece blocks a hit. F flings one at a ringed target.');
   else banner(`New form · ${FORM_INFO[FORM.INFLATE].name}`, FORM_INFO[FORM.INFLATE].tip);
   refreshForms(); updateHud();
 }
@@ -1108,9 +1120,9 @@ function updateCamera(dt) {
   cam.target.y = follow(cam.target.y,cam.lastAim.y,_a.y,7,dt);
   cam.target.z = follow(cam.target.z,cam.lastAim.z,_a.z,15,dt);
   cam.lastAim.copy(_a);
-  if (isTouch) steadyDepth(cam.target, p, cam.yaw);
-  // On a phone, avoid a second push/pull from the ball's speed ramp.
-  const ballDistance = isTouch ? 9.85 : 8.6 + Math.min(3, hs * .14);
+  if (isTouch || usingPad) steadyDepth(cam.target, p, cam.yaw);
+  // Both sticks should keep a steady camera distance while rolling.
+  const ballDistance = isTouch || usingPad ? 9.85 : 8.6 + Math.min(3, hs * .14);
   const wantD = P.form === FORM.BALL ? ballDistance : P.form === FORM.INFLATE ? 9.5 : P.form === FORM.PUDDLE ? 5.8 : 7.12;
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   _d.set(Math.sin(cam.yaw) * cp, sp, Math.cos(cam.yaw) * cp);
@@ -1169,10 +1181,173 @@ for(const b of document.querySelectorAll('[data-layout]'))
   b.addEventListener('click',()=>{setLayout(b.dataset.layout,true);sfx.ui();});
 setLayout(layout);
 
+// Read the standard browser gamepad on the same clock as the game.
+// A dormant menu only samples connected pads. It never redraws to poll.
+const pad = new Controller();
+const padMenu = new PadMenu();
+let padBlurred = false, padWatch = 0, nextScan = 0, padAt = 0;
+let padHold = false, padStatus = '';
+function setPadStatus(pads) {
+  const message = !pads ? 'Controller access is unavailable. Open the game directly in a browser with gamepad support.'
+    : pad.connected ? 'Controller connected · Press A to use'
+    : Array.prototype.some.call(pads,p=>p?.connected) ? 'Unknown controller layout. Use an Xbox controller with standard mapping.'
+    : 'Connect an Xbox controller by USB-C and press A.';
+  if (message !== padStatus) {
+    $('pad-status').textContent = padStatus = message;
+    document.body.classList.toggle('pad-ready',pad.connected);
+  }
+}
+const padKeys = { [FORM.PUDDLE]:'B', [FORM.SPRING]:'Y', [FORM.BALL]:'RB', [FORM.INFLATE]:'A ×2' };
+function suggestedName() {
+  const names = new Set(profiles.list.map(p => p.name.toLowerCase()));
+  let n = 1, name = 'Kiln';
+  while (names.has(name.toLowerCase())) name = 'Kiln ' + (++n);
+  return name;
+}
+function showPad(on) {
+  if (usingPad === on) return;
+  usingPad = on;
+  document.body.classList.toggle('gamepad', on);
+  document.body.classList.toggle('touch', isTouch && !on);
+  if (on) stick.reset();
+  else {
+    if (document.activeElement === padMenu.item) padMenu.item?.blur();
+    padMenu.clear();
+  }
+  if ($('prof-input')) $('prof-input').placeholder = on ? suggestedName() : 'Name your ingot';
+  $('btn-pause').title = on ? 'Pause · Menu' : 'Pause · Esc';
+  $('cine-skip').textContent = skipText();
+  if (cine && !cine.hall) cineHelp(cine.heat, cine.mag);
+  lastFormControls = null;
+  refreshForms();
+}
+function forgetPad() {
+  pad.suspend();
+  padMenu.repeat.reset();
+  clearTimeout(padWatch);
+  padWatch = 0;
+  nextScan = 0;
+}
+function padBack() {
+  if ($('options').open) $('options').close();
+  else if ($('finishes').open) $('finishes').close();
+  else if (profOpen) {
+    if (profAsk || profNew) { profAsk = ''; profNew = false; renderProfiles(); }
+    else closeProfiles();
+  } else if (state === 'pause') togglePause();
+}
+function padActions() {
+  const d = pad.down;
+  if (d & PAD.MENU) { togglePause(); return; }
+  // Keep the hidden party sequence accessible using the D-pad.
+  if (d & PAD.UP) konami('ArrowUp');
+  if (d & PAD.DOWN) konami('ArrowDown');
+  if (d & PAD.LEFT) konami('ArrowLeft');
+  if (d & PAD.RIGHT) konami('ArrowRight');
+  if (d & PAD.B) konami('KeyB');
+  if (d & PAD.A) konami('KeyA');
+  if (d & PAD.RS) centerBehind(cam,P.yaw);
+  if (d & (PAD.VIEW | PAD.LS)) askTip();
+  if (d & PAD.B) { padHold = false; toggleMelt(); }
+  if (d & PAD.LB) {
+    padHold = P.form !== FORM.PUDDLE;
+    if (padHold) meltDown();
+  }
+  if (d & PAD.Y) requestForm(FORM.SPRING);
+  if (d & PAD.RB) requestForm(FORM.BALL);
+  if (d & PAD.A) pressJump();
+  if (d & PAD.LT) {
+    if (world.level === 3) crucible.heatDown();
+    else if (world.level === 2) combat.magDown();
+  }
+  if (d & PAD.RT && P.form === FORM.INFLATE) boost();
+  else if (d & (PAD.X | PAD.RT)) combat.attack();
+}
+function lostPad() {
+  if (usingPad && state === 'play') togglePause();
+  $('pad-lost').hidden = !usingPad || state !== 'pause';
+  showPad(false);
+}
+function pollPad(now) {
+  if (padBlurred || (!pad.connected && now < nextScan)) return;
+  if (state === 'title' && !profOpen && $('title').classList.contains('hidden')) return;
+  const was = pad.connected;
+  nextScan = now + 900;
+  let pads;
+  try { pads = navigator.getGamepads?.(); }
+  catch { /* Some embedded browsers block the API. Other controls stay live. */ }
+  if (!pads && !was) { setPadStatus(null); return; }
+  pad.read(pads || []);
+  if (!pad.connected || !was) setPadStatus(pads);
+  if (pad.lost) { lostPad(); return; }
+  if (!pad.connected) return;
+  const dt = Math.min(.05,Math.max(0,(now-padAt)/1000));
+  padAt = now;
+  if (pad.up & PAD.A && !keys.Space && !ctl.latched) releaseJump();
+  if (pad.up & PAD.LB && padHold) {
+    if (!keys.ShiftLeft && !keys.ShiftRight && heldMelt === null) meltUp();
+    padHold = false;
+  }
+  if (pad.up & PAD.LT && !keys.KeyQ && !keys.KeyK && !keys.KeyE) combat.magUp();
+  if (!usingPad && !pad.active) return;
+  if (pad.active) {
+    showPad(true);
+    if (state === 'pause') $('pad-lost').hidden = true;
+    if ((state === 'title' || state === 'win') && (pad.down || pad.move.x || pad.move.y || pad.look.x)) idleAt = now + 3800;
+  }
+  if (state === 'play' || state === 'cine') {
+    if (padMenu.panel) padMenu.clear();
+    if (state === 'play') {
+      if (pad.down) padActions();
+    } else if (cine && cine.t > .7 && (pad.down & (PAD.A | PAD.B | PAD.MENU))) endCine(true);
+    return;
+  }
+  const panel = $('options').open ? $('options') : $('finishes').open ? $('finishes')
+    : profOpen ? $('profiles') : $(state);
+  if (!panel || panel.classList.contains('hidden')) return;
+  if (panel.id === 'pause' && (pad.down & PAD.MENU)) { togglePause(); return; }
+  if (pad.look.y && panel.id !== 'title') {
+    const scroll = panel.querySelector('.card') || panel;
+    scroll.scrollTop -= pad.look.y * dt * 530;
+  }
+  if (panel.id === 'title') greeting.target += pad.look.x * dt * 3.65;
+  padMenu.update(panel,pad,now,padBack);
+}
+function watchPad() {
+  if (!pad.connected || padBlurred || document.hidden || padWatch) return;
+  padWatch = setTimeout(() => {
+    padWatch = 0;
+    if (queued || padBlurred || document.hidden || state === 'boot') return;
+    const now = performance.now();
+    pollPad(now);
+    if (queued) return;
+    if (state === 'play' || now < idleAt && state !== 'pause') wakeDisplay();
+    else watchPad();
+  }, 32);
+}
+for (const ev of ['gamepadconnected','gamepaddisconnected','focus']) {
+  window.addEventListener(ev, event => {
+    if (ev === 'focus') padBlurred = false;
+    // A replacement can occupy the same slot before the next animation frame.
+    if (ev === 'gamepaddisconnected' && pad.index >= 0 && event.gamepad?.index === pad.index) {
+      pad.read([]);
+      lostPad();
+      setPadStatus([]);
+    }
+    nextScan = 0;
+    wakeDisplay();
+  });
+}
+for (const ev of ['pointerdown','keydown']) {
+  window.addEventListener(ev, () => showPad(false), true);
+}
+
 function updateInput(dt) {
   stick.paint();
   keyboardAxes(axes,keys,layout);
   if (state === 'play') {
+    axes.x = clamp(axes.x + pad.look.x, -1, 1);
+    axes.y = clamp(axes.y + pad.look.y, -1, 1);
     keyboardLook(cam,axes,dt);
     // Distribute coalesced pointer/touch samples over the next few
     // refreshes. The residual is retained so no drag distance is lost.
@@ -1180,7 +1355,7 @@ function updateInput(dt) {
     cam.yaw += cam.dragX*k; cam.dragX *= 1-k;
     cam.pitch = clamp(cam.pitch+cam.dragY*k,-.35,1.25); cam.dragY *= 1-k;
   }
-  let f=axes.forward+stick.y, s=axes.side+stick.x;
+  let f=axes.forward+stick.y+pad.move.y, s=axes.side+stick.x+pad.move.x;
   if (state !== 'play') { f = 0; s = 0; }
   cam.forward = f;
   ctl.wx = -Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * s;
@@ -1199,7 +1374,7 @@ function toggleMelt() {
   } else {
     if (setForm(FORM.SOLID)) return;
     meltUp(); // The usual release waits for clearance or the end of a pour.
-    hint('Standing when clear · tap Stay to cancel', 1.6);
+    hint(usingPad ? 'Standing when clear · B to cancel' : 'Standing when clear · tap Stay to cancel', 1.6);
   }
   refreshForms();
 }
@@ -1256,13 +1431,14 @@ let resetUntil=0;
 window.addEventListener('keyup', (e) => {
   if (!keys[e.code]) return;
   keys[e.code] = false;
-  if (e.code === 'Space') releaseJump();
-  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !keys.ShiftLeft && !keys.ShiftRight) meltUp();
-  if (e.code === 'KeyQ' || e.code === 'KeyK' || e.code === 'KeyE') combat.magUp();
+  if (e.code === 'Space' && !(pad.held & PAD.A)) releaseJump();
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !keys.ShiftLeft && !keys.ShiftRight && !padHold) meltUp();
+  if ((e.code === 'KeyQ' || e.code === 'KeyK' || e.code === 'KeyE') && !(pad.held & PAD.LT)) combat.magUp();
 });
 function clearInput(){
   ctl.launchQueued=false; ctl.followup=null;
-  if(keys.ShiftLeft || keys.ShiftRight || heldMelt !== null)meltUp();
+  if(keys.ShiftLeft || keys.ShiftRight || heldMelt !== null || padHold)meltUp();
+  padHold = false;
   stick.reset();
   heldMelt = null;
   for (const k in keys) keys[k] = false;
@@ -1271,7 +1447,7 @@ function clearInput(){
   if(!ctl.latched)ctl.jumpHeld=false;
   if(combat)combat.magUp();
 }
-window.addEventListener('blur', () => { if (state === 'play') togglePause(); else clearInput(); });
+window.addEventListener('blur', () => { padBlurred = true; forgetPad(); if (state === 'play') togglePause(); else clearInput(); });
 
 // The title uses the live character. Both pointer dragging and a single
 // accessible click turn Kiln to show his copper shoulder line.
@@ -1335,7 +1511,7 @@ if (isTouch) {
     else { pressJump(true); if (P.form === FORM.INFLATE) ctl.latched = true; }
     jb.classList.add('down');
   });
-  const jend = () => { if (!ctl.latched) releaseJump(); jb.classList.remove('down'); };
+  const jend = () => { if (!ctl.latched && !keys.Space && !(pad.held & PAD.A)) releaseJump(); jb.classList.remove('down'); };
   jb.addEventListener('pointerup', jend); jb.addEventListener('pointercancel', jend);
   // ATTACK is a tap; MAGNET latches on and off, so one thumb can still reach JUMP while it pulls
   const ab = $('btn-attack'), mb = $('btn-magnet');
@@ -1387,8 +1563,8 @@ function refreshForms() {
     b.classList.toggle('dim', infl && (f === FORM.SPRING || f === FORM.BALL));
     b.setAttribute('aria-pressed', P.form === f ? 'true' : 'false');
   }
-  const meltLabel = infl ? 'Slam' : tapMelt() && P.form === FORM.PUDDLE
-    ? (P.wantSolid ? 'Stay' : 'Stand') : FORM_INFO[FORM.PUDDLE].short;
+  const meltLabel = infl ? 'Slam' : (usingPad || tapMelt()) && P.form === FORM.PUDDLE
+    ? (P.wantSolid ? 'Stay' : 'Stand') : usingPad ? 'Melt' : FORM_INFO[FORM.PUDDLE].short;
   const L3 = world.level === 3, controls = meltLabel + ':' + world.level + ':' + powOwned();
   if (controls !== lastFormControls) {
     lastFormControls = controls;
@@ -1397,7 +1573,11 @@ function refreshForms() {
     $('form-' + FORM.PUDDLE).querySelector('.chip-name').textContent = meltLabel;
     $('form-' + FORM.INFLATE).querySelector('.chip-name').textContent = infl ? (L3 ? 'Heat' : 'Boost') : L3 ? 'Glide' : FORM_INFO[FORM.INFLATE].short;
     $('btn-jump').textContent = infl && isTouch ? 'Let go' : 'Jump';
-    if (FORM_INFO[FORM.INFLATE].key) $('form-' + FORM.INFLATE).querySelector('.chip-key').textContent = infl ? (L3 ? 'Q' : 'E') : FORM_INFO[FORM.INFLATE].key;
+    for (const f of formOrder) {
+      const key = usingPad ? padKeys[f] : FORM_INFO[f].key;
+      $('form-' + f).querySelector('.chip-key').textContent = f === FORM.INFLATE && infl && key
+        ? (usingPad ? (L3 ? 'LT' : 'RT') : (L3 ? 'Q' : 'E')) : key;
+    }
   }
   for(const f of formOrder){
     const b=$('form-'+f);
@@ -1455,7 +1635,10 @@ function banner(title, sub = '', secs = 0, tip = false) {
   $('banner-title').textContent = title; $('banner-sub').textContent = sub; const el = $('banner'); el.classList.toggle('tip', tip); el.classList.add('show');
   bannerT = secs || clamp(1.9 + 0.034 * (title.length + sub.length), 2.6, 5.6);
 }
-const showTip = (s, secs) => banner(s.lines[0], s.lines.slice(1).join('\n'), secs, true);
+function showTip(s, secs) {
+  const lines = usingPad ? padSign(s.lines) : s.lines;
+  banner(lines[0],lines.slice(1).join('\n'),secs,true);
+}
 // H, or the ? button: the tip for the marker beside you (again for the next one in reach, then to put it away).
 function askTip() {
   if (state !== 'play' || !world.askTip) return;
@@ -1485,14 +1668,14 @@ function startGame(fresh) {
     const r = fresh !== true && keepRuns() && world.level ? prof.runs[world.level] : null;
     if (r) { applyRun(r); if (r.cp > 0 || r.cores.length) hint(r.cp > 0 ? `Picked up at checkpoint ${r.cp} · ${r.cores.length} ${r.cores.length === 1 ? 'core' : 'cores'} in hand` : `Picked up where you left off · ${r.cores.length} ${r.cores.length === 1 ? 'core' : 'cores'} in hand`); }
     if (world.hub) enterHall(); else saveRun();
-    if (!r && world.level===2) banner('Ring the brass bell',isTouch ? 'Tap ATTACK beside the bell on the left to break the crystal.' : 'Press F beside the bell on the left to break the crystal.',4);
+    if (!r && world.level===2) banner('Ring the brass bell',usingPad ? 'Press X beside the bell on the left to break the crystal.' : isTouch ? 'Tap ATTACK beside the bell on the left to break the crystal.' : 'Press F beside the bell on the left to break the crystal.',4);
     if (!r && world.level===3) banner('Cross the burners','Watch the flames ahead. Cross each jet as it fades.',4);
     if (prof && prof.at !== world.level) { prof.at = world.level; profiles.touch(prof); }
   }
   setTimeout(() => { if (!sfx.running && (sfx.sfxOn || sfx.musicOn)) hint(isTouch ? 'No sound? Tap the screen once, and check the silent switch' : 'No sound? Click the game once'); }, 900);
 }
 function togglePause() {
-  if (state === 'play') { clearInput(); $('secret-list').open=false; state = 'pause'; sfx.rest(); show('pause', true); if (document.pointerLockElement) document.exitPointerLock(); }
+  if (state === 'play') { clearInput(); $('pad-lost').hidden = true; $('secret-list').open=false; state = 'pause'; sfx.rest(); show('pause', true); if (document.pointerLockElement) document.exitPointerLock(); }
   else if (state === 'pause') { document.activeElement?.blur(); state = 'play'; sfx.unlock(); wakeDisplay(); show('pause', false); }
 }
 function toggleSound() { sfx.setSfx(!sfx.sfxOn); store.set('alloy-sfx', sfx.sfxOn ? '1' : '0'); labelAudio(); }
@@ -1758,7 +1941,7 @@ function frameUpdate(dt) {
     const on = state === 'play' && !!world.tip.near;
     if (on !== tipShown) {
       tipShown = on; $('btn-tip').classList.toggle('on', on);
-      if (on && prof && !prof.seen.tips) { prof.seen.tips = true; profiles.touch(prof); hint(isTouch ? 'Tap ? for a nearby tip' : 'Press H for a nearby tip', 2.8); }
+      if (on && prof && !prof.seen.tips) { prof.seen.tips = true; profiles.touch(prof); hint(usingPad ? 'Click the left stick for a nearby tip' : isTouch ? 'Tap ? for a nearby tip' : 'Press H for a nearby tip', 2.8); }
     }
   } else if (tipShown) { tipShown = false; $('btn-tip').classList.remove('on'); }
   // Separate the shoulder highlights from the ringed planet on the title, then
@@ -1852,16 +2035,18 @@ for (const ev of ['pointerup', 'keydown', 'click', 'resize', 'pageshow']) {
   window.addEventListener(ev, wakeDisplay, true);
 }
 function tick(now) {
+  if (!document.hidden && state !== 'boot') pollPad(now);
   queued = false;
   if (document.hidden || state === 'boot') return;
   const menu = state === 'title' || state === 'win';
   if (!needResize && (state === 'pause' || (menu && now >= idleAt))) {
     sfx.rest();
+    watchPad();
     return;
   }
   queueTick();
   // Run at full cadence while moving. Save power when standing still.
-  const idle = state === 'play' && P.idleT > 4 && cam.manualT <= 0 && !stick.x && !stick.y
+  const idle = state === 'play' && P.idleT > 4 && cam.manualT <= 0 && !stick.x && !stick.y && !pad.active
     && !(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight||keys.Space);
   const turning = state === 'title' && (greeting.id != null || Math.abs(greeting.angle-greeting.target) > .005);
   const target = (menu && !turning) || idle ? 30 : fpsCap;
@@ -1897,17 +2082,21 @@ function applyLevel() {
   for (const sc of world.secrets) sc.found = foundSecrets.has(sc.id);
   if (combat) combat.dispose();
   combat = createCombat({
-    scene, world, P, FORM, FORMS, ctl, sfx, fx, char, camera, cam, beads, isTouch, hint, banner, secret, groundAt, setForm,
+    scene, world, P, FORM, FORMS, ctl, sfx, fx, char, camera, cam, beads, isTouch, usingPad:()=>usingPad, hint, banner, secret, groundAt, setForm,
     hurt: (nx, nz) => hurt(nx, nz), cols: () => cols, playing: () => state === 'play', onHarness: () => startCine(false, 'mag'),
     hp: () => P.hp, hpMax: world.hpMax || 0, heal, onFinale: () => { checkPortal('finale'); saveRun(); },
   });
   if (crucible) crucible.dispose();
   crucible = createCrucible({
-    scene, world, P, FORM, FORMS, ctl, sfx, fx, char, cam, beads, isTouch, hint, banner, secret, groundAt, setForm, addMass, heal,
+    scene, world, P, FORM, FORMS, ctl, sfx, fx, char, cam, beads, isTouch, usingPad:()=>usingPad, hint, banner, secret, groundAt, setForm, addMass, heal,
     hurt: (nx, nz) => hurt(nx, nz), playing: () => state === 'play', startCine: (had, kind) => startCine(had, kind), combat: () => combat, hitStop: (t) => { hitStop = Math.max(hitStop, t); },
   });
   lastForge = ''; lastFormControls = null; lastOwned = -1;
   document.body.classList.toggle('l2', L2); document.body.classList.toggle('l3', L3); document.body.classList.toggle('hub', !!world.hub); document.body.classList.remove('mag');
+  $('pad-power').textContent = L3 ? 'White Heat' : L2 ? 'Hold for magnet' : 'Boost in air';
+  $('pad-trigger').textContent = L2 || L3 ? 'LT' : 'RT';
+  $('pad-note').textContent = L2 ? 'Hold LT to pull iron. Aim with the right stick and pull RT to throw.'
+    : 'Jump with A, then hold A again in the air to ' + (L3 ? 'glide. LT ignites White Heat.' : 'float. RT boosts.') + ' B slams.';
   $('btn-magnet').textContent = L3 ? 'Heat' : 'Magnet';
   if (world.setEmberScale) world.setEmberScale(renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)));
   $('form-' + FORM.INFLATE).hidden = L2;

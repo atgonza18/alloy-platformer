@@ -24,6 +24,28 @@ The [interactive comparison](comparison/index.html) works from disk with the acc
 - **Profiles** – up to four, each with its own progress, cores, best times, secrets and the last
   checkpoint reached in every sector.
 
+## Xbox controller
+
+Connect a compatible controller with a USB-C cable that carries data. Approve any device prompt, open [the game](https://atgonza18.github.io/alloy-platformer/) in a focused browser tab and press **A**. If the first press only wakes the controller, press A again. The game reads the browser’s [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API). USB support depends on the controller, operating system and browser. If a wired connection is unavailable, [pair a supported Xbox controller over Bluetooth](https://support.apple.com/en-us/111101). A click or tap may be needed for browser audio.
+
+Use the left stick or D-pad in menus, **A** to choose and **B** to go back. A new profile can be stamped with the suggested name or a name typed on the keyboard. Turn Kiln on the title screen with the right stick. See **Controls & options** while paused for the current sector’s bindings.
+
+| Xbox input | Action |
+|---|---|
+| Left stick or D-pad | Move. Tilt the stick partway to walk. |
+| Right stick | Look around. Click to center behind Kiln. |
+| A | Jump. Hold for height. Once unlocked, release and hold A again in midair to float or glide. |
+| B | Toggle liquid form. While inflated, slam down. |
+| LB | Hold for a quick slide. Release to stand when clear. |
+| Y · RB | Spring · Ball. Press again to stand. |
+| X or RT | Strike or throw iron. Aim with the right stick while using RT. |
+| RT while floating | Boost in the first sector and the Hall. |
+| LT | Hold for the magnet in Sector 2. Press for White Heat in Sector 3. |
+| Left stick click or View | Nearby tip |
+| Menu | Pause or resume |
+
+The game pauses if the active controller disconnects. Reconnect and press A to resume, or use the keyboard or touch controls. If you switch away from the game, release held buttons and center both sticks before resuming.
+
 ## Controls
 
 | | Keyboard | Touch |
@@ -81,6 +103,7 @@ Kiln uses one articulated mesh with a separate draw range for each settled form.
 | `index.html`, `src/theme.css`, `src/interface/` | Page, title, HUD, touch controls, pause and profile screens |
 | `src/landmarks.js` | Sector architecture, approach paths and flowers |
 | `src/main.js` | Game loop, input, player physics, camera, HUD, cutscenes, hall and profile screens |
+| `src/gamepad.mjs`, `src/gamepad-ui.mjs` | Analog stick response, button edges, controller hints and menu navigation |
 | `src/motion.mjs`, `src/keyboard.mjs`, `src/stick.mjs` | Frame timing, interpolated pose, camera, keyboard and touch stick |
 | `src/surfaces.js` | Surface patterns, packed texture coordinates and mineral shading |
 | `src/world.js` | The world builder shared by every level, plus Sector 1's layout, sky, water and grass |
@@ -111,4 +134,6 @@ Profiles use the original local storage format. Continue with the same browser a
 
 ### Local checks
 
-`npm test` runs the CPU-only timing, interpolation, keyboard, geometry, animation, package and slider checks. The [short movement check](http://127.0.0.1:4187/?level=1&check=1) runs the opening route for about a second with a throwaway guest and pauses. It reports frame intervals and CPU submission time. Where supported, it samples the GPU timer without a synchronous readback. These figures measure the browser's draw loop. Display presentation and battery consumption need separate measurements. Add `?stats=1` to the normal game address for the same small meter during play.
+`npm test` runs the CPU-only timing, interpolation, keyboard, gamepad, geometry, animation, package and slider checks. With Playwright and its browsers already installed, `node tools/gamepad.cjs chromium desktop 1` exercises controller-only startup and the first sector with simulated standard input. Use `node tools/gamepad.cjs webkit touch 2` or `node tools/gamepad.cjs webkit touch 3` for the magnet, heat and touch fallback. These checks use an isolated profile, stop drawing after the title and do not test USB hardware.
+
+The [short movement check](http://127.0.0.1:4187/?level=1&check=1) runs the opening route for about a second with a throwaway guest and pauses. It reports frame intervals and CPU submission time. Where supported, it samples the GPU timer without a synchronous readback. These figures measure the browser's draw loop. Display presentation and battery consumption need separate measurements. Add `?stats=1` to the normal game address for the same small meter during play.

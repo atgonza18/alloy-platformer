@@ -52,7 +52,7 @@ export function createCombat(A) {
     if (e.helmet && !soft(e)) {
       if (how === 'scrap' || how === 'shard') { popHelmet(e, false); stunEnemy(e, 2.4); e.bonk = 1; return true; }
       sfx.helmetClang(); e.bonk = 1; fx.burst(e.pos.x, e.pos.y + 0.9, e.pos.z, 8, 3, 0.25, 0.12, 2.2, 1.8, 0.9, { drag: 3 });
-      once('helmet', A.isTouch ? 'Iron helmet · MAGNET rips it off, or strike while it is stuck after a slam' : 'Iron helmet · hold Q to rip it off, or strike while it is stuck after a slam');
+      once('helmet', A.usingPad() ? 'Iron helmet · Hold LT to rip it off or strike just after a slam' : A.isTouch ? 'Iron helmet · MAGNET rips it off, or strike while it is stuck after a slam' : 'Iron helmet · hold Q to rip it off, or strike while it is stuck after a slam');
       return false;
     }
     if (e.type === 0 && e.state === 'charge' && how === 'spin' && -(e.dir.x * nx + e.dir.z * nz) > 0.45) {   // met head-on: its bony brow turns the blow
@@ -134,7 +134,7 @@ export function createCombat(A) {
     sh.pos.set(e.pos.x + Math.sin(e.yaw) * 0.7, e.pos.y + 0.85, e.pos.z + Math.cos(e.yaw) * 0.7);
     launch(sh, tx, ty, tz, clamp(Math.hypot(tx - sh.pos.x, tz - sh.pos.z) / 8.5, 0.8, 1.35)); sh.back = false; sh.owner = e;
     sfx.shardSpit(); fx.burst(sh.pos.x, sh.pos.y, sh.pos.z, 8, 2.5, 0.3, 0.14, 2.2, 0.8, 1.8, { drag: 3 });
-    once('shard', A.isTouch ? 'Crystal shard · step out of the ring, or ATTACK to bat it back' : 'Crystal shard · step out of the ring, or spin (F) to bat it back');
+    once('shard', A.usingPad() ? 'Crystal shard · Dodge the ring or press X to bat it back' : A.isTouch ? 'Crystal shard · step out of the ring, or ATTACK to bat it back' : 'Crystal shard · step out of the ring, or spin (F) to bat it back');
   }
   function launch(sh, tx, ty, tz, T) { sh.on = true; sh.t = 0; sh.T = T; sh.tg.set(tx, ty, tz); sh.vel.set((tx - sh.pos.x) / T, (ty - sh.pos.y) / T + 0.5 * sh.g * T, (tz - sh.pos.z) / T); }
   function burstShard(sh) {
@@ -277,7 +277,7 @@ export function createCombat(A) {
     W.clock = (W.clock || 0) + dt;
     for (const b of BARS) {
       b.t += dt;
-      if (b.state === 'idle') { if (ok && P.onGround && Math.abs(p.y - b.pos.y) < 0.08 && Math.abs(p.x - b.pos.x) < b.w / 2 + F.r * 0.7 && Math.abs(p.z - b.pos.z) < b.d / 2 + F.r * 0.7) { b.state = 'shake'; b.t = 0; b.glow = 1; sfx.xylo(b.note); if (W.xyloLine && (b.i === 4 || b.i === 5)) once('line', A.isTouch ? 'The bars end here · jump and hold MAGNET, the coil rings will carry you' : 'The bars end here · jump and hold Q, the coil rings will carry you'); } }
+      if (b.state === 'idle') { if (ok && P.onGround && Math.abs(p.y - b.pos.y) < 0.08 && Math.abs(p.x - b.pos.x) < b.w / 2 + F.r * 0.7 && Math.abs(p.z - b.pos.z) < b.d / 2 + F.r * 0.7) { b.state = 'shake'; b.t = 0; b.glow = 1; sfx.xylo(b.note); if (W.xyloLine && (b.i === 4 || b.i === 5)) once('line', A.usingPad() ? 'Jump and hold LT at the end of the bars to ride the coil rings' : A.isTouch ? 'The bars end here · jump and hold MAGNET, the coil rings will carry you' : 'The bars end here · jump and hold Q, the coil rings will carry you'); } }
       else if (b.state === 'shake') { if (b.t > 0.8) { b.state = 'fall'; b.t = 0; b.vy = 0; b.c.off = true; sfx.barFall(); } }
       else if (b.state === 'fall') { b.vy -= 20 * dt; b.dy += b.vy * dt; if (b.t > 1.2) { b.state = 'wait'; b.t = 0; } }
       else if (b.t > 2.2) { b.state = 'idle'; b.t = 0; b.dy = 0; b.c.off = false; fx.burst(b.pos.x, b.pos.y, b.pos.z, 8, 2, 0.4, 0.16, 2.0, 1.6, 0.8, { drag: 3 }); }
@@ -291,10 +291,10 @@ export function createCombat(A) {
       if (!ok || Math.abs(p.z - m.z) > 0.27 + F.r) continue;
       if ((S.zip && S.zip.a.ride === m) || (S.rideM === m && S.rideT > 0)) continue;
       const rr = Math.min(F.r, F.h / 2), cy = clamp(by, p.y + rr, p.y + F.h - rr);
-      if (Math.hypot(p.x - bx, cy - by) < 0.6 + rr) { A.hurt(0, p.z >= m.z ? 1 : -1); once('metro', A.isTouch ? 'Wait for the swing to pass · or MELT and slide under it' : 'Wait for the swing to pass · or hold SHIFT and slide under it'); }
+      if (Math.hypot(p.x - bx, cy - by) < 0.6 + rr) { A.hurt(0, p.z >= m.z ? 1 : -1); once('metro', A.usingPad() ? 'Wait for the swing to pass or hold LB to slide under' : A.isTouch ? 'Wait for the swing to pass · or MELT and slide under it' : 'Wait for the swing to pass · or hold SHIFT and slide under it'); }
     }
     const plug = PIPES.length ? PIPES[0].plug : null, breath = !plug || plug.out;
-    if (plug && !plug.out && ok && Math.abs(p.y - plug.pos.y) < 4 && Math.hypot(p.x - plug.pos.x, p.z - plug.pos.z) < 6) once('plug', A.isTouch ? 'The organ is silent · an iron stopper chokes the first pipe. Hold MAGNET to pull it out' : 'The organ is silent · an iron stopper chokes the first pipe. Hold Q to pull it out');
+    if (plug && !plug.out && ok && Math.abs(p.y - plug.pos.y) < 4 && Math.hypot(p.x - plug.pos.x, p.z - plug.pos.z) < 6) once('plug', A.usingPad() ? 'The organ is silent · Hold LT to pull the stopper from the first pipe' : A.isTouch ? 'The organ is silent · an iron stopper chokes the first pipe. Hold MAGNET to pull it out' : 'The organ is silent · an iron stopper chokes the first pipe. Hold Q to pull it out');
     for (const q of PIPES) {
       /* each pipe speaks a beat after the one before it: catch the first note and ride the scale */ const on = breath && ((W.clock - (W.pipeT0 || 0) - q.off) % q.period + q.period) % q.period < q.dur, near = Math.hypot(p.x - q.x, p.z - q.z) < 34;
       if (on && !q.on && near) sfx.organ(q.note);
@@ -352,7 +352,7 @@ export function createCombat(A) {
     let acc = -(26 / k.L) * Math.sin(k.th) - 0.2 * k.om;
     if (pull) {
       acc += Math.min(9.5, 22 * (k.max - k.th)) - 5.5 * k.om; k.hot = 1;   // a haul, not a flick: it takes most of a second to bring the ball right back
-      if (!k.held) { k.held = true; sfx.ballHaul(); once('ball', A.isTouch ? 'The iron ball follows your magnet · let go of MAGNET to send it swinging' : 'The iron ball follows your magnet · let go of Q to send it swinging'); }
+      if (!k.held) { k.held = true; sfx.ballHaul(); once('ball', A.usingPad() ? 'Release LT to send the iron ball swinging' : A.isTouch ? 'The iron ball follows your magnet · let go of MAGNET to send it swinging' : 'The iron ball follows your magnet · let go of Q to send it swinging'); }
     } else k.held = false;
     k.om += acc * dt; k.th += k.om * dt;
     if (k.th > 1.3) { k.th = 1.3; k.om = Math.min(0, k.om); }
@@ -515,7 +515,7 @@ export function createCombat(A) {
     for (const s of SCRAP) {
       if (s.state === 'fly') {
         s.t += dt; _v.copy(chest).sub(s.pos); const d = _v.length();
-        if (d < 0.85 || s.t > 3) { if (S.orbit.length < ORBIT_MAX) { s.state = 'orbit'; S.orbit.push(s); sfx.magGrab(S.orbit.length - 1); fx.burst(s.pos.x, s.pos.y, s.pos.z, 8, 2.5, 0.3, 0.12, 0.9, 1.3, 2.4, { drag: 3 }); if (S.orbit.length === 1) once('ammo', A.isTouch ? 'Iron in orbit · aim with the camera, ATTACK flings it at the ringed target' : 'Iron in orbit · aim with the camera, F flings it at the ringed target'); } else sendHome(s, 0.6); continue; }
+        if (d < 0.85 || s.t > 3) { if (S.orbit.length < ORBIT_MAX) { s.state = 'orbit'; S.orbit.push(s); sfx.magGrab(S.orbit.length - 1); fx.burst(s.pos.x, s.pos.y, s.pos.z, 8, 2.5, 0.3, 0.12, 0.9, 1.3, 2.4, { drag: 3 }); if (S.orbit.length === 1) once('ammo', A.usingPad() ? 'Aim with the right stick and pull RT to throw iron at the ringed target' : A.isTouch ? 'Iron in orbit · aim with the camera, ATTACK flings it at the ringed target' : 'Iron in orbit · aim with the camera, F flings it at the ringed target'); } else sendHome(s, 0.6); continue; }
         s.vel.multiplyScalar(Math.exp(-4 * dt)).addScaledVector(_v, (34 + s.t * 30) / d * dt); s.pos.addScaledVector(s.vel, dt);
       } else if (s.state === 'shot') {
         s.t += dt; const u = Math.min(1, s.t / s.dur);
@@ -597,8 +597,8 @@ export function createCombat(A) {
           if (a.line) passRing(z);
           else {
             z.phase = 'hang'; char.kickSquash(-3); cam.shake = Math.max(cam.shake, 0.12);
-            if (a.ride) { sfx.rideOn(); once('ride', A.isTouch ? 'Riding the weight · JUMP to leap off, steer with the stick' : 'Riding the weight · SPACE to leap off, steer as you go'); }
-            else { sfx.magLatch(); once('hang', A.isTouch ? 'Latched on · JUMP to let go and leap' : 'Latched on · SPACE to let go and leap'); }
+            if (a.ride) { sfx.rideOn(); once('ride', A.usingPad() ? 'Riding the weight · Steer with the left stick and press A to leap off' : A.isTouch ? 'Riding the weight · JUMP to leap off, steer with the stick' : 'Riding the weight · SPACE to leap off, steer as you go'); }
+            else { sfx.magLatch(); once('hang', A.usingPad() ? 'Latched on · Press A to let go and leap' : A.isTouch ? 'Latched on · JUMP to let go and leap' : 'Latched on · SPACE to let go and leap'); }
           }
         } else { const sp = Math.min(a.ride ? 30 : 24, 7 + z.t * 46); P.vel.copy(_v).multiplyScalar(sp / d); if (sp * dt > d) P.vel.multiplyScalar(d / (sp * dt)); P.yaw = Math.atan2(_v.x, _v.z); }
       }

@@ -170,7 +170,7 @@ export function createCrucible(A) {
       const inside = Math.hypot(p.x - f.x, p.z - f.z) < f.r && p.y > f.y0 && p.y < f.y1 + 1.5;
       if (inside && isHot && P.form === FORM.INFLATE) { P.inVent = true; P.ventV = clamp((f.y1 - p.y) * 3, 0.05, 10); }
       else if (inside && alive && !P.onGround && P.form === FORM.INFLATE && !isHot) tell('flue', 'Cold metal sinks in the stack · ignite to rise');
-      else if (inside && alive && isHot && P.onGround && P.form !== FORM.INFLATE) tell('flue2', A.isTouch ? 'Now jump, and tap JUMP again in mid-air' : 'Now jump, and hold SPACE in mid-air', 6);
+      else if (inside && alive && isHot && P.onGround && P.form !== FORM.INFLATE) tell('flue2', A.usingPad() ? 'Jump with A, then hold A again in the air' : A.isTouch ? 'Now jump, and tap JUMP again in mid-air' : 'Now jump, and hold SPACE in mid-air', 6);
       f.k += ((inside && isHot ? 1 : 0) - f.k) * Math.min(1, dt * 3);
     }
     // quench pools: plunge in white-hot and the temper mends

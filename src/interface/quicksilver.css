@@ -361,3 +361,54 @@
 }
 @media(prefers-reduced-motion:reduce){#title #btn-play,.title-actions button,#hud #forms .chip{transition:none}}
 
+
+/* Controller prompts follow the active input, independent of render quality. */
+#pad-help,#pad-ready,#pad-actions,.gamepad #pad-status,.gamepad .keyboard-setup{display:none}
+#pad-status,#pad-note,#pad-move,#pad-lost{margin:14px auto 0;font-size:13px;line-height:1.45;color:#d5e9ff;text-wrap:pretty}
+#pad-lost{color:#ffda98}
+.gamepad #pad-help{display:block}
+.pad-ready:not(.gamepad) #pad-ready{
+  display:block;position:absolute;top:max(env(safe-area-inset-top),12px);
+  left:max(env(safe-area-inset-left),18px);padding:6px 12px;border-radius:16px;
+  color:#faffed;background:#0c1035bf;font:italic 600 14px/1.2 var(--display-round)
+}
+.gamepad .pad-focus:not(#btn-play){
+  outline:3px solid #ffe0a1!important;outline-offset:3px;scroll-margin:10px;
+  box-shadow:0 0 0 5px #202249,0 0 20px #ffbd5144
+}
+.gamepad #title #btn-play.pad-focus{
+  outline:none;transform:translateY(-3px) scale(1.05);
+  filter:drop-shadow(0 3px 12px #ff9c35bd) brightness(1.1)
+}
+.gamepad #btn-play.pad-focus:after,.gamepad #pad-actions b{
+  display:inline-grid;place-items:center;min-width:1.55em;height:1.55em;
+  color:#151e34;font:800 1em/1 system-ui,sans-serif;background:#a6f38f;border-radius:50%;
+  border:2px solid #16203e;box-shadow:inset 0 2px 2px #fff9,inset 0 -3px 3px #0f27573d;text-shadow:none
+}
+.gamepad #btn-play.pad-focus:after{content:"A";position:absolute;right:98%;font-size:clamp(15px,2.1vw,33px)}
+.gamepad #turn span:before{content:"Right stick · "}
+body.gamepad:not(.touch) #btn-tip:after{content:"LS";padding:1px 3px}
+.gamepad #pad-actions{
+  display:flex;align-items:center;gap:12px;margin-left:auto;padding:6px 0;
+  color:var(--cream);text-shadow:var(--ink-shadow);font:italic 650 clamp(13px,1.18vw,18px)/1.3 var(--display-round)
+}
+.gamepad #pad-actions span{white-space:nowrap}
+.gamepad #pad-actions b{font-size:.9em;vertical-align:middle}
+.gamepad #pad-actions .attack b{background:#87d8ff}
+.gamepad #pad-actions .slam b{background:#ffa99d}
+.gamepad #pad-actions .boost b,
+.gamepad #pad-actions .power b{border-radius:6px 6px 10px 10px;background:#ffdfa5;padding:0 .35em}
+.gamepad #pad-actions :is(.power,.boost,.slam,i,em),
+.gamepad.inflated #pad-actions :is(.jump,.attack){display:none}
+.gamepad.inflated #pad-actions .slam,.gamepad.inflated:not(.l3) #pad-actions .boost{display:inline}
+.gamepad.mag #pad-actions .power,.gamepad.l2 #pad-actions i,.gamepad.l3 #pad-actions em{display:inline}
+.gamepad #hud #forms .chip:not(.locked) .chip-key{display:block;font-size:13px;letter-spacing:.015em}
+.gamepad #hud #forms .chip.active .chip-name{font-size:12px}
+.gamepad #hud #forms .chip.active .chip-key{display:none}
+.gamepad #hud #forms .chip:not(.locked):hover:not(.active) .chip-name{display:none}
+@media(max-width:560px){
+  .gamepad #pad-actions{flex-direction:column;gap:1px;align-items:start;padding:0}
+  .gamepad #hud #forms .chip{width:clamp(39px,12vw,50px)}
+  .gamepad #hud #forms{gap:3px}
+  .gamepad #pad-help .bindings{grid-template-columns:auto 1fr;gap:6px 14px}
+}
