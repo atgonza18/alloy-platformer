@@ -159,6 +159,9 @@ export function sounds(e, d, p, s) {
     // the festival
     case 'firework': case 'fireworks': bay.fireworks(s, typeof d === 'number' ? d : d?.n ?? 1, d?.v ?? 0.9); return true;
     case 'cheer': case 'passer': bay.cheer(s, typeof d === 'number' ? Math.min(1, d) : d?.v ?? 0.4); return true;
+    case 'bump': { const k = d?.kind; if (k === 'folk' || k === 'dragon' || k === 'silk') { if (soon(s, 'folk', 0.22)) return true; const f = 640 + 420 * R(); folk(s, f, 1.3, 0.8, 0); folk(s, f * 1.15, 1.2, 0.6, 0.13); if (k !== 'folk') s.bell?.(1320 + 300 * R(), 0.5, 0.03, 0.02); return true; } if (k === 'car' || k === 'tram' || k === 'boat') { if (soon(s, 'honk', 0.4)) return true; const f = k === 'car' ? 0.95 + 0.35 * R() : 0.55; beep(s, 1, 0, f); beep(s, 0.9, 0.17, f); return true; } if (soon(s, 'knock', 0.25)) return true; s.noise(0.05, 900, 300, { vol: 0.14, q: 0.8 }); s.tone(210, 120, 0.09, { vol: 0.12, type: 'triangle' }); return true; }
+    case 'bop': { const f = 520 + 200 * R(); s.tone(f, f * 1.9, 0.14, { vol: 0.14, type: 'triangle', attack: 0.01, rev: 0.3 }); folk(s, f * 1.5, 1.3, 0.7, 0.08); return true; }
+    case 'dance': case 'silk': if (soon(s, 'silk', 0.3)) return true; s.noise(0.3, 2600, 700, { vol: 0.10, q: 0.5, rev: 0.2 }); s.tone(150, 230, 0.22, { vol: 0.12, type: 'sine', vib: 9, vibAmt: 12 }); s.bell?.(1568, 0.6, 0.03, 0.03); return true;
     case 'folk': case 'giggle': if (soon(s, 'folk', 0.2)) return true; { const f = 620 + 420 * R(); for (let i = 0; i < 3; i++) folk(s, f * (1 + 0.1 * i), 1.18, 0.6, i * 0.11); } return true;
     case 'roar': bay.roar(s, d?.v ?? 1); return true; case 'sob': bay.sob(s, d?.v ?? 1); return true; case 'sigh': bay.sigh(s); return true; case 'laugh': bay.laugh(s); return true; case 'wave': bay.wave(s, d?.v ?? 1); return true; case 'moon': bay.moon(s); return true;
     case 'bit': bay.bit(s, typeof d === 'string' ? d : d?.kind || 'peep'); return true;
