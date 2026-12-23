@@ -195,7 +195,7 @@ export function arm(Bay) {
     hurt(dx, ds) { if (this.inv > 0 || this.mode !== 'run' || this.riding || this.inner9 || this.lift9 || this.fly9 || this.push9 || this.boss && this.act >= 3) return false; const h = old.hurt.call(this, dx, ds); if (h) { this.lose(); this.react('gasp', 1); } return h; },
     // Grow and shrink: inside somebody small growing is a joke with a bang; on Dumpling he would be too heavy.
     flip(dir = 1) {
-      if (this.mode !== 'run') return old.flip.call(this, dir); if (this.inner9) { if (dir > 0) this.getOut(true); return; } if (this.riding || this.fly9 || this.push9 || this.lift9 || this.held9() && this.dread.state !== 'offer4') { this.event('deny'); return; }
+      if (this.mode !== 'run') return old.flip.call(this, dir); if (this.inner9) { this.getOut(true); return; } if (this.riding || this.fly9 || this.push9 || this.lift9 || this.held9() && this.dread.state !== 'offer4') { this.event('deny'); return; }
       if (this.boss && this.act === 3) { this.event('deny'); if (dir > 0) { this.say('No room to grow in here', 1.6); this.scare(); } return; } if (this.boss && this.act === 2 && dir > 0 && szOf(this) === 1 && this.y > C.y + 4) { this.event('deny'); this.say('Too heavy for him up here', 1.6); return; }
       const f = puf(this); if (f && !this.boss && dir > 0 && szOf(this) === 1 && this.ground?.id === 'puf') { this.event('deny'); this.say('Too heavy for the basket', 1.6); return; } return old.flip.call(this, dir); },
     // --- Inside somebody, as big as a mouse

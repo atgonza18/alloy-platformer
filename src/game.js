@@ -11216,6 +11216,7 @@ vO = normalize(position);`), I$.fragmentShader = I$.fragmentShader.replace("#inc
   } };
 }
 var CUES = { fx: { step_grass0: [0.2, 0.11], step_stone0: [0.36, 0.33], step_metal0: [0.74, 0.396], step_wood0: [1.1857, 0.37], step_grass1: [1.6057, 0.11], step_stone1: [1.7657, 0.33], step_metal1: [2.1456, 0.4], step_wood1: [2.5956, 0.37], step_grass2: [3.0155, 0.11], step_stone2: [3.1755, 0.33], step_metal2: [3.5555, 0.4], step_wood2: [4.0054, 0.37], step_grass3: [4.4254, 0.11], step_stone3: [4.5854, 0.33], step_metal3: [4.9653, 0.4], step_wood3: [5.4153, 0.37], land0: [5.8352, 0.45], land1: [6.3352, 0.534], jump0: [6.9194, 0.2], jump1: [7.1694, 0.2], jump2: [7.4194, 0.2], jump_air: [7.6694, 0.778], dash: [8.4971, 0.919], morph: [9.4658, 0.72], unmorph: [10.2361, 2.78], boing: [13.0659, 0.622], pad: [13.7381, 2.22], splash: [16.0083, 0.538], inflate: [16.5965, 0.597], deflate: [17.2433, 0.383], gem0: [17.6764, 1.3], gem1: [19.0264, 1.3], gem2: [20.3764, 1.3], gembig: [21.7264, 2], ui: [23.7764, 0.35], tick: [24.1764, 0.245], deny: [24.4718, 0.558], hurt: [25.0795, 1.097], cellLost: [26.2262, 1.218], zap: [27.4946, 0.569], die: [28.1135, 3.025], meltdown: [31.1885, 3.577], heal: [34.8151, 1.8], slamDrop: [36.6651, 0.412], slam: [37.1271, 1.594], plate: [38.7707, 1.8], shock: [40.6207, 2.93], wallsmash: [43.6007, 1.796], sealBreak: [45.447, 2.6], clank: [48.097, 1.168], hammer: [49.3152, 1.506], stamp: [50.8711, 1.121], door: [52.0425, 2.942], lever: [55.035, 2], boost: [57.085, 1.015], dive: [58.15, 0.761], swish0: [58.9611, 0.367], swish1: [59.378, 0.365], swish2: [59.7929, 0.384], bonk: [60.2273, 0.5], enemyPop: [60.7773, 1.3], helmet: [62.1273, 1.168], helmetOff: [63.3449, 1.167], stun: [64.5617, 1.113], shield: [65.7248, 0.906], alert: [66.6807, 0.9], shardspit: [67.6307, 0.573], shardhit: [68.2541, 0.861], ram: [69.1648, 1.3], skid: [70.5148, 0.75], screech: [71.3148, 1.369], crash: [72.7339, 1.314], magOn: [74.0983, 0.823], magGrab: [74.9717, 0.459], magFling: [75.4806, 1.007], magZip: [76.538, 0.924], magLatch: [77.5117, 1.125], coil: [78.6868, 0.972], ball: [79.7086, 2.289], shatter: [82.048, 1.013], crumble: [83.1106, 1.528], rattle: [84.6883, 1.2], bell: [85.9383, 3.4], bell74: [89.3883, 2.6], gong: [92.0383, 5], cymbal: [97.0883, 1.66], windchime: [98.7988, 2.411], fork: [101.2596, 2.4], chimes_up: [103.7096, 2.6], chimes_down: [106.3596, 2.2], xylo69: [108.6096, 1.1], xylo: [109.7596, 1.2], ignite: [111.0096, 1.093], flame: [112.1525, 1.01], steam: [113.2121, 1.753], lavaplop: [115.0152, 2.264], gob: [117.329, 0.45], blast: [117.829, 1.086], pop: [118.9646, 1.6], railOn: [120.6146, 1.126], railOff: [121.7905, 0.784], portal: [122.6241, 2.207], arrive: [124.8813, 2], meteor: [126.9313, 1.236], beam: [128.2171, 1.818] }, stings: { s_checkpoint: [0.2, 2.6], s_core: [2.85, 3.6], s_unlock: [6.5, 2.8], s_secret: [9.35, 3], s_solved: [12.4, 3.8], s_bad: [16.25, 1.2], s_gate: [17.5, 4.6], s_fanfare: [22.15, 4.6], s_fanfare2: [26.7999, 4.6], s_fanfare3: [31.4499, 4.6], s_win: [36.0999, 7.2], s_tada: [43.3499, 2], s_riser: [45.3999, 2.6], c_nova: [48.0499, 2.6], c_lode: [50.6999, 2.6], c_comet: [53.3499, 2.6], c_aegis: [55.9999, 2.6], c_end: [58.6499, 1.8], s_boss: [60.4999, 4.492], s_bossdown: [65.0417, 5], s_wave: [70.0917, 2.8], s_unseal: [72.9417, 4.2], s_cast: [77.1917, 2.8] } };
+var MUSIC_VOL = 0.5;
 var MUSIC = { 1: ["reach", 9600 / 116], 2: ["spires", 8640 / 96], 3: ["crucible", 8640 / 112], 4: ["hall", 6240 / 72], 5: ["warden", 9600 / 148], 6: ["gardens", 9600 / 100], 7: ["orchard", 7680 / 84], 8: ["foldworks", 64], 9: ["sunspool", 7680 / 96], 10: ["velvet", 5760 / 64], 11: ["rails", 13440 / 144], 12: ["bay", 96] };
 var AIRS = { 1: "air-reach", 2: "air-spires", 3: "air-crucible", 4: "air-hall", 5: "air-reach", 6: "air-gardens", 7: "air-gardens", 8: "air-reach", 9: "air-canyon", 10: "air-theatre", 11: "air-rails", 12: "air-bay" };
 var N_Q4 = 24;
@@ -11252,7 +11253,7 @@ var Recorder = class {
       let o$ = t$.createGain();
       return o$.gain.value = i$, o$.connect(s$), o$;
     };
-    this.score = A$(e$.musicOn ? 0.84 : 0, e$.out), this.duckG = A$(1, this.score), this.tone = t$.createBiquadFilter(), this.tone.type = "lowpass", this.tone.frequency.value = 2e4, this.tone.connect(this.duckG), this.fx = A$(e$.sfxOn ? 1 : 0, e$.out), this.room = A$(1, this.fx), this.buf = {}, this.off = {}, this.wait = {}, this.live = 0, this.last = {}, this.now = null, this.airNow = null, this.fail = {}, this.boot();
+    this.host = e$, this.score = A$(e$.musicOn ? 0.84 * e$.musicLevel : 0, e$.out), this.duckG = A$(1, this.score), this.tone = t$.createBiquadFilter(), this.tone.type = "lowpass", this.tone.frequency.value = 2e4, this.tone.connect(this.duckG), this.fx = A$(e$.sfxOn ? 1 : 0, e$.out), this.room = A$(1, this.fx), this.buf = {}, this.off = {}, this.wait = {}, this.live = 0, this.last = {}, this.now = null, this.airNow = null, this.fail = {}, this.boot();
   }
   async get(e$) {
     var t$;
@@ -11347,7 +11348,7 @@ var Recorder = class {
     }
   }
   music(e$) {
-    this.score.gain.setTargetAtTime(e$ ? 0.84 : 0, this.c.currentTime, 0.2);
+    this.score.gain.setTargetAtTime(e$ ? 0.84 * this.host.musicLevel : 0, this.c.currentTime, 0.08);
   }
   sound(e$) {
     this.fx.gain.setTargetAtTime(e$ ? 1 : 0, this.c.currentTime, 0.05);
@@ -11425,7 +11426,7 @@ function silentWavUri() {
 }
 var Sfx = class {
   constructor() {
-    this.ctx = null, this.sfxOn = true, this.musicOn = true, this.combo = 0, this.comboT = 0, this.loops = {}, this.musicTimer = null, this.track = 1, this.trackWant = 1, this._pads = [];
+    this.ctx = null, this.sfxOn = true, this.musicOn = true, this.musicVol = MUSIC_VOL, this.combo = 0, this.comboT = 0, this.loops = {}, this.musicTimer = null, this.track = 1, this.trackWant = 1, this._pads = [];
     let un = () => this.unlock();
     for (let ev of ["pointerup", "touchend", "click", "keydown"]) window.addEventListener(ev, un, { capture: true, passive: true });
   }
@@ -11467,7 +11468,7 @@ var Sfx = class {
     let c = this.ctx = new AC({ latencyHint: "interactive" });
     this.comp = c.createDynamicsCompressor(), this.comp.threshold.value = -20, this.comp.knee.value = 14, this.comp.ratio.value = 5, this.comp.attack.value = 4e-3, this.comp.release.value = 0.2, this.master = c.createGain(), this.master.gain.value = 1.7, this.comp.connect(this.master);
     let lim = c.createDynamicsCompressor();
-    lim.threshold.value = -2.5, lim.knee.value = 0, lim.ratio.value = 20, lim.attack.value = 1e-3, lim.release.value = 0.08, this.master.connect(lim), lim.connect(c.destination), this.out = lim, this.sfx = c.createGain(), this.sfx.gain.value = this.sfxOn ? 1 : 0, this.sfx.connect(this.comp), this.music = c.createGain(), this.music.gain.value = this.musicOn ? 0.6 : 0, this.music.connect(this.comp);
+    lim.threshold.value = -2.5, lim.knee.value = 0, lim.ratio.value = 20, lim.attack.value = 1e-3, lim.release.value = 0.08, this.master.connect(lim), lim.connect(c.destination), this.out = lim, this.sfx = c.createGain(), this.sfx.gain.value = this.sfxOn ? 1 : 0, this.sfx.connect(this.comp), this.music = c.createGain(), this.music.gain.value = this.musicOn ? 0.6 * this.musicLevel : 0, this.music.connect(this.comp);
     let len = Math.floor(c.sampleRate * 2.6), ir = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       let d = ir.getChannelData(ch);
@@ -11478,7 +11479,7 @@ var Sfx = class {
     }
     this.rev = c.createConvolver(), this.rev.buffer = ir;
     let rg = c.createGain();
-    rg.gain.value = 0.5, this.rev.connect(rg), rg.connect(this.comp), this.sfxRev = c.createGain(), this.sfxRev.gain.value = this.sfxOn ? 1 : 0, this.sfxRev.connect(this.rev), this.musRev = c.createGain(), this.musRev.gain.value = this.musicOn ? 1 : 0, this.musRev.connect(this.rev), this.delay = c.createDelay(1.5), this.delay.delayTime.value = 0.536;
+    rg.gain.value = 0.5, this.rev.connect(rg), rg.connect(this.comp), this.sfxRev = c.createGain(), this.sfxRev.gain.value = this.sfxOn ? 1 : 0, this.sfxRev.connect(this.rev), this.musRev = c.createGain(), this.musRev.gain.value = this.musicOn ? this.musicLevel : 0, this.musRev.connect(this.rev), this.delay = c.createDelay(1.5), this.delay.delayTime.value = 0.536;
     let fb = c.createGain();
     fb.gain.value = 0.36;
     let dl = c.createBiquadFilter();
@@ -11493,14 +11494,18 @@ var Sfx = class {
   setSfx(on) {
     this.sfxOn = on, this.rec?.sound(on), this.sfx && (this.sfx.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05), this.sfxRev.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05));
   }
+  // the slider runs 0 to 1; 1 is as loud as the music ever was, the middle sounds about half as loud
+  get musicLevel() {
+    return Math.pow(this.musicVol, 1.6);
+  }
   setMusic(on) {
-    this.musicOn = on, this.rec?.music(on), this.music && (this.music.gain.cancelScheduledValues(this.ctx.currentTime), this.music.gain.setTargetAtTime(on ? 0.6 : 0, this.ctx.currentTime, 0.2), this.musRev.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.2));
+    this.musicOn = on, this.rec?.music(on), this.music && (this.music.gain.cancelScheduledValues(this.ctx.currentTime), this.music.gain.setTargetAtTime(on ? 0.6 * this.musicLevel : 0, this.ctx.currentTime, 0.08), this.musRev.gain.setTargetAtTime(on ? this.musicLevel : 0, this.ctx.currentTime, 0.08));
   }
   duck(sec) {
     if (!this.running || !this.musicOn) return;
     this.rec?.duck(sec);
     let t = this.ctx.currentTime, g = this.music.gain;
-    g.cancelScheduledValues(t), g.setTargetAtTime(0.14, t, 0.1), g.setTargetAtTime(0.6, t + sec, 0.5);
+    g.cancelScheduledValues(t), g.setTargetAtTime(0.14 * this.musicLevel, t, 0.1), g.setTargetAtTime(0.6 * this.musicLevel, t + sec, 0.5);
   }
   _env(g, t, a, d, vol) {
     g.gain.setValueAtTime(1e-4, t), g.gain.exponentialRampToValueAtTime(Math.max(vol, 2e-4), t + a), g.gain.setTargetAtTime(1e-4, t + a, d / 3.5);
@@ -12672,7 +12677,7 @@ function padSign(lines) {
   return lines.map((s, i) => i ? s.replace(/\b(?:MAGNET|HEAT|Q)\b/g, "LT").replace(/\b(?:ATTACK|F)\b/g, "X").replace("Tap LT", "Press LT").replace("Tap X", "Press X") : s);
 }
 var $ = (id) => document.getElementById(id);
-var buttons2 = "button:not(#turn,.melt,.warn,[disabled],[data-rematch]),summary";
+var buttons2 = "button:not(#turn,.melt,.warn,[disabled],[data-rematch]),summary,input[type=range]";
 function visibleButtons(panel) {
   let pick = panel.id === "title" || panel.id === "pause" ? Array.from(document.querySelectorAll("#lvl-pick:not([hidden]) button")) : [];
   return Array.from(panel.querySelectorAll(buttons2)).concat(pick).filter((b) => b.getClientRects().length);
@@ -12716,6 +12721,10 @@ var PadMenu = class {
     }
     Math.max(Math.abs(pad2.move.x), Math.abs(pad2.move.y)) < 0.32 && (this.needCenter = false);
     let dir = this.needCenter ? 0 : this.repeat.read(pad2.move, now2);
+    if (dir && this.item.type === "range" && (dir === PAD.LEFT || dir === PAD.RIGHT)) {
+      this.item[dir === PAD.LEFT ? "stepDown" : "stepUp"](), this.item.dispatchEvent(new Event("input"));
+      return;
+    }
     if (dir && this.focus(neighbor(visibleButtons(panel), this.item, dir)), pad2.down & PAD.A) {
       let input = $("prof-input");
       panel.id === "profiles" && this.item.matches(".slot.new .primary") && !input.value.trim() && (input.value = input.placeholder), this.item.click();
@@ -13902,7 +13911,7 @@ function party() {
     taps = now2 - tapT < 700 ? taps + 1 : 1, tapT = now2, taps >= 5 && (taps = 0, party());
   });
 }
-var typing = (e) => !!e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA");
+var typing = (e) => !!e.target && (e.target.tagName === "INPUT" && e.target.type !== "range" || e.target.tagName === "TEXTAREA");
 window.addEventListener("keydown", (e) => {
   if (typing(e)) {
     e.code === "Enter" ? (e.preventDefault(), makeProfile()) : e.code === "Escape" && e.target.blur();
@@ -14206,11 +14215,22 @@ function toggleSound() {
 function toggleMusic(force) {
   sfx.setMusic(typeof force == "boolean" ? force : !sfx.musicOn), store.set("alloy-music", sfx.musicOn ? "1" : "0"), labelAudio();
 }
+var previewT = 0;
+function setMusicVol(v) {
+  sfx.musicVol = Math.min(1, Math.max(0, v)), store.set("alloy-music-vol", String(Math.round(sfx.musicVol * 100))), sfx.setMusic(sfx.musicOn || v > 0), store.set("alloy-music", sfx.musicOn ? "1" : "0"), labelAudio(), sfx.unlock(), clearTimeout(previewT), previewT = setTimeout(() => {
+    (orchard ? orchard.paused : state === "pause") && sfx.rest();
+  }, 4e3);
+}
 function labelAudio() {
+  let vol = Math.round(sfx.musicVol * 100);
+  for (let el of document.querySelectorAll(".music-vol")) {
+    let r = el.querySelector("input"), text = sfx.musicOn && vol ? vol + "%" : "Off";
+    r.value = vol, r.style.setProperty("--v", (sfx.musicOn ? vol : 0) + "%"), r.setAttribute("aria-valuetext", text), el.querySelector("output").textContent = text;
+  }
   for (let el of document.querySelectorAll(".btn-sfx")) el.textContent = sfx.sfxOn ? "Sound: on" : "Sound: off";
   for (let el of document.querySelectorAll(".btn-music")) el.textContent = sfx.musicOn ? "Music: on" : "Music: off";
 }
-store.get("alloy-sfx") === "0" && (sfx.sfxOn = false), store.get("alloy-music") === "0" && (sfx.musicOn = false), labelAudio();
+store.get("alloy-sfx") === "0" && (sfx.sfxOn = false), store.get("alloy-music") === "0" && (sfx.musicOn = false), store.get("alloy-music-vol") && (sfx.musicVol = Math.min(1, Math.max(0, +store.get("alloy-music-vol") / 100 || 0))), labelAudio();
 function labelGfx() {
   for (let b of document.querySelectorAll(".btn-gfx")) b.textContent = "Graphics \xB7 " + quality.mode;
 }
@@ -14285,6 +14305,12 @@ $2("btn-play").addEventListener("click", pressPlay), $2("btn-again").addEventLis
 for (let el of document.querySelectorAll(".btn-sfx")) el.addEventListener("click", () => {
   toggleSound(), sfx.ui();
 });
+for (let r of document.querySelectorAll(".music-vol input")) {
+  r.addEventListener("input", () => setMusicVol(r.value / 100)), r.addEventListener("pointerup", () => r.blur());
+  r.addEventListener("keydown", (e) => {
+    /^(Arrow|Home|End|Page)/.test(e.code) && e.stopPropagation();
+  });
+}
 for (let el of document.querySelectorAll(".btn-music")) el.addEventListener("click", () => {
   toggleMusic(), sfx.ui();
 });

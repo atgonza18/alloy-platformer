@@ -16361,6 +16361,12 @@ var envMapBlendingDefines = { [MultiplyOperation]: "ENVMAP_BLENDING_MULTIPLY", [
 function generateEnvMapBlendingDefine(parameters) {
   return parameters.envMap === !1 ? "ENVMAP_BLENDING_NONE" : envMapBlendingDefines[parameters.combine] || "ENVMAP_BLENDING_NONE";
 }
+// Alloy: on some graphics chips (Apple Metal) 0/0, atan(0, 0) or pow of a negative leave "not a number" in a pixel, and the glow then spreads it over the whole picture.
+// Every fragment shader of the game ends here: such a pixel becomes black instead.
+function wholePixels(src) {
+  const m = /\bvoid\s+main\s*\(\s*(?:void)?\s*\)/g; let last = null, k; while (k = m.exec(src)) last = k; if (!last || !/gl_FragColor/.test(src)) return src;
+  return src.slice(0, last.index) + "void alloyMain()" + src.slice(last.index + last[0].length) + "\nvoid main() { alloyMain(); uvec4 alloyB = floatBitsToUint(pc_fragColor) & uvec4(0x7f800000u); if (alloyB.x == 0x7f800000u || alloyB.y == 0x7f800000u || alloyB.z == 0x7f800000u || alloyB.w == 0x7f800000u) pc_fragColor = vec4(0.); }\n";
+}
 function WebGLProgram(renderer2, cacheKey, parameters, bindingStates) {
   let gl = renderer2.getContext(), defines = parameters.defines, vertexShader2 = parameters.vertexShader, fragmentShader = parameters.fragmentShader, shadowMapTypeDefine = generateShadowMapTypeDefine(parameters), envMapTypeDefine = parameters.envMapPMREM === !0 ? "ENVMAP_TYPE_PMREM" : "ENVMAP_TYPE_CUBE", envMapModeDefine = generateEnvMapModeDefine(parameters), envMapBlendingDefine = generateEnvMapBlendingDefine(parameters), customVertexExtensions = generateVertexExtensions(parameters), customDefines = generateDefines(defines), program = gl.createProgram(), prefixVertex, prefixFragment, versionString = parameters.glslVersion ? "#version " + parameters.glslVersion + `
 ` : "";
@@ -16378,7 +16384,7 @@ function WebGLProgram(renderer2, cacheKey, parameters, bindingStates) {
 ` + prefixVertex, prefixFragment = ["#define varying in", parameters.glslVersion === GLSL3 ? "" : "layout(location = 0) out highp vec4 pc_fragColor;", parameters.glslVersion === GLSL3 ? "" : "#define gl_FragColor pc_fragColor", "#define gl_FragDepthEXT gl_FragDepth", "#define texture2D texture", "#define textureCube texture", "#define texture2DProj textureProj", "#define texture2DLodEXT textureLod", "#define texture2DProjLodEXT textureProjLod", "#define textureCubeLodEXT textureLod", "#define texture2DGradEXT textureGrad", "#define texture2DProjGradEXT textureProjGrad", "#define textureCubeGradEXT textureGrad"].join(`
 `) + `
 ` + prefixFragment);
-  let vertexGlsl = versionString + prefixVertex + vertexShader2, fragmentGlsl = versionString + prefixFragment + fragmentShader, glVertexShader = WebGLShader(gl, gl.VERTEX_SHADER, vertexGlsl), glFragmentShader = WebGLShader(gl, gl.FRAGMENT_SHADER, fragmentGlsl);
+  let vertexGlsl = versionString + prefixVertex + vertexShader2, fragmentGlsl = versionString + prefixFragment + (parameters.glslVersion === GLSL3 ? fragmentShader : wholePixels(fragmentShader)), glVertexShader = WebGLShader(gl, gl.VERTEX_SHADER, vertexGlsl), glFragmentShader = WebGLShader(gl, gl.FRAGMENT_SHADER, fragmentGlsl);
   gl.attachShader(program, glVertexShader), gl.attachShader(program, glFragmentShader), parameters.index0AttributeName !== void 0 ? gl.bindAttribLocation(program, 0, parameters.index0AttributeName) : parameters.hasPositionAttribute === !0 && gl.bindAttribLocation(program, 0, "position"), gl.linkProgram(program);
   function onFirstUse(self2) {
     if (renderer2.debug.checkShaderErrors) {

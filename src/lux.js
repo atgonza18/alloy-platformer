@@ -86,7 +86,8 @@ export class Lux {
   }
   draw(m, from, to) { m.uniforms.frame.value = from.texture; m.uniforms.pixel.value.set(1 / from.width, 1 / from.height); this.renderer.setRenderTarget(to); this.quad.material = m; this.quad.render(this.renderer); }
   // Call once a frame with real seconds. True when it changed the level.
-  step(dt, goal = 1 / 50) { if (dt > 0.12) return false; this.sum += dt; if (++this.count < 70) return false; const a = this.sum / this.count; this.sum = this.count = 0; if (a > goal) { this.fast = 0; if (++this.slow >= 2 && this.level < 3) { this.level++; this.slow = 0; return true; } } else this.slow = 0; return false; }
+  step(dt, goal = 1 / 50) { if (dt > 0.12) return false; this.sum += dt; if (++this.count < 70) return false; const a = this.sum / this.count; this.sum = this.count = 0; if (this.was) { const no = a > this.was * 0.93; this.was = 0; if (no) { this.level = this.from; this.held = 20; return true; } } // it did not help (a screen or battery that holds it at 30): back to full beauty
+    if (this.held > 0) { this.held--; return false; } if (a > goal) { if (++this.slow >= 2 && this.level < 3) { this.from = this.level++; this.was = a; this.slow = 0; return true; } } else this.slow = 0; return false; }
   render() {
     const r = this.renderer, A = this.camera, u = this.present.uniforms, e = A.projectionMatrix.elements, lv = this.level, clear = r.autoClear; r.setRenderTarget(this.readBuffer); r.render(this.scene, A); r.autoClear = false;
     this.lens.value.set(1 / e[0], 1 / e[5], A.near, A.far); this.shift.value.set(e[8], e[9]); this.turn.value.setFromMatrix4(A.matrixWorld); this.eye.value.setFromMatrixPosition(A.matrixWorld);
