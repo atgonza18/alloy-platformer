@@ -315,6 +315,7 @@ import { VELVET_VIEWS } from './velvet/views.js';
 import { openRails } from './rails/main.js';
 import { RAIL_VIEWS } from './rails/views.js';
 import { openBay } from './bay/main.js';
+import { openBench } from './bench/main.js';
 import { BAY_VIEWS } from './bay/views.js';
 import { FLAME_FRAG, MOLTEN_FRAG, fireFilms } from './fire.js';
 import { FIRE_WALL, FIRE_JET } from './firefilm.js';
@@ -14196,6 +14197,7 @@ function show(id, on) {
 }
 function startGame(fresh) {
   if (motionCheck || (sfx.unlock(), sfx.ui()), state === "boot" || profOpen) return;
+  if (world.hub && !oldHall && !motionCheck && (state === "title" || state === "win")) return benchFrom = 0, void enterOrchard(0);
   document.activeElement?.blur();
   let begin = state === "win" || state === "title";
   if (begin && (greeting.from = P.yaw, greeting.time = state === "title" ? 0.43 : 0, resetGame(), greeting.from = wrapPi(greeting.from - P.yaw), greeting.angle = greeting.target = 0), state = "play", wakeDisplay(), show("title", false), show("win", false), show("pause", false), show("hud", true), show("touch", true), cam.manualT = 0, begin) {
@@ -14557,7 +14559,23 @@ function paceQuality(n36$) {
   }
   paceX.slow = e$ > 1 / 51 ? paceX.slow + 1 : 0, !(paceX.slow < 2 || quality.step >= 3) && (paceX.slow = 0, paceX.was = e$, quality.step++, applyQualityMode(), needResize = true);
 }
-var orchard = null;
+var orchard = null, benchFrom = 0;
+// The Workbench is the hall between the levels; the old hall of mirrors is still there at ?hall=old
+var oldHall = params.get("hall") === "old";
+function benchHall() {
+  let test = !!params.get("unlock") && !prof, info = (n) => {
+    let open = hallOpen(n), got = prof && prof.cores[n] ? prof.cores[n].length : 0;
+    return { open, done: test ? (params.get("done") || "").split(",").includes(String(n)) : !!(prof && prof.done[n]), best: prof && prof.best[n] > 0 ? fmtTime(prof.best[n]) : "", got, total: CORES_OF[n], why: open ? "" : `Finish ${LEVELS[n - 1].name} first`, img: PREVIEWS[n]?.[0] };
+  }, queue = [];
+  for (let n = 2; n <= 10; n++) hallOpen(n) && prof && !prof.seen[n] && prof.done[n - 1] && !prof.done[n] && !params.get("unlock") && queue.push(n);
+  params.get("cast") && queue.push(+params.get("cast"));
+  for (let n of queue.splice(0, Math.max(0, queue.length - 1))) prof && (prof.seen[n] = true);
+  for (let n of queue) prof && (prof.seen[n] = true, profiles.touch(prof));
+  return { info, from: benchFrom, queue, seen: () => {
+  }, go: (n) => {
+    $2("fade").classList.add("on"), setTimeout(() => switchLevel(n, true), 320);
+  } };
+}
 async function enterOrchard(n = 5) {
   if (switching || state === "boot") return;
   if (orchard?.active) orchard.close();
@@ -14565,11 +14583,11 @@ async function enterOrchard(n = 5) {
   let ld = $2("loader");
   ld.classList.remove("done"), ld.classList.remove("gardens"), setLoad(0.15, `Travelling to ${LEVELS[n].name}`), cine = null, show("cine", false), cineBeam.visible = false, cineRays.visible = false, saveRun();
   for (let id of ["title", "win", "pause", "hud", "touch"]) show(id, false);
-  $2("hint").classList.remove("show"), $2("banner").classList.remove("show"), hintT = bannerT = 0, clearInput(), sfx.unlock(), await new Promise((r) => setTimeout(r, 420)), $2("fade").classList.remove("on"), setLoad(0.4, n === 10 ? "Lighting the lanterns" : n === 9 ? "All aboard" : n === 8 ? "Raising the curtain" : n === 7 ? "Winding the wires" : n === 6 ? "Folding the sheets" : "Growing the forest"), await nextFrame();
+  $2("hint").classList.remove("show"), $2("banner").classList.remove("show"), hintT = bannerT = 0, clearInput(), sfx.unlock(), await new Promise((r) => setTimeout(r, 420)), $2("fade").classList.remove("on"), setLoad(0.4, n === 0 ? "Lighting the lamp" : n === 10 ? "Lighting the lanterns" : n === 9 ? "All aboard" : n === 8 ? "Raising the curtain" : n === 7 ? "Winding the wires" : n === 6 ? "Folding the sheets" : "Growing the forest"), await nextFrame();
   try {
-    orchard = await (n === 10 ? openBay : n === 9 ? openRails : n === 8 ? openVelvet : n === 7 ? openSunspool : n === 6 ? openFoldworks : openOrchard)({ renderer, composer, canvas, sfx, touch: isTouch, calm: calmMotion, pad, PAD, padMenu, Character, Fx, halo: world.haloTex, skin: () => char.skin, fixed: !!params.get("pr"), cam, stick: stick2, axes, keyboardAxes, keyboardLook, centerBehind, follow, followZoom, coarse: () => isTouch || usingPad, layout: () => layout, tapMelt, show, hint, banner, sectorCard, coreRow, fmtTime, usingPad: () => usingPad, onExit: () => leaveOrchard(), onHall: () => switchLevel(0, true, { from: n }), pads: () => wire?.showing || padBlurred ? null : wire?.controller.pads || navigator.getGamepads?.() || [], onPad: (on) => showPad(on), toggleSound, toggleMusic: () => toggleMusic(sfx.sfxOn), redress: () => {
+    orchard = await (n === 0 ? openBench : n === 10 ? openBay : n === 9 ? openRails : n === 8 ? openVelvet : n === 7 ? openSunspool : n === 6 ? openFoldworks : openOrchard)({ renderer, composer, canvas, sfx, touch: isTouch, calm: calmMotion, pad, PAD, padMenu, Character, Fx, halo: world.haloTex, skin: () => char.skin, fixed: !!params.get("pr"), cam, stick: stick2, axes, keyboardAxes, keyboardLook, centerBehind, follow, followZoom, coarse: () => isTouch || usingPad, layout: () => layout, tapMelt, show, hint, banner, sectorCard, coreRow, fmtTime, usingPad: () => usingPad, onExit: () => leaveOrchard(), onHall: () => switchLevel(0, true, { from: n }), pads: () => wire?.showing || padBlurred ? null : wire?.controller.pads || navigator.getGamepads?.() || [], onPad: (on) => showPad(on), toggleSound, toggleMusic: () => toggleMusic(sfx.sfxOn), redress: () => {
       lastFormControls = null, lastForge = "", lastOwned = -1, refreshForms(), updateHud(), refreshSecrets();
-    }, fadeNotes: (dt) => {
+    }, hall: n === 0 ? benchHall() : null, fadeNotes: (dt) => {
       hintT > 0 && (hintT -= dt) <= 0 && $2("hint").classList.remove("show"), bannerT > 0 && (bannerT -= dt) <= 0 && $2("banner").classList.remove("show");
     }, onWin: (time, got) => {
       if (!prof) return time;
@@ -14682,10 +14700,11 @@ isTouch && portraitPhone.addEventListener("change", () => {
 var switching = false;
 async function switchLevel(n, thenStart, o = {}) {
   if (switching || state === "boot") return;
+  if (n === 0 && thenStart && !oldHall) return benchFrom = o.from | 0, enterOrchard(0);
   if (n >= 5) return enterOrchard(n);
   leaveOrchard(true);
   if (arriveFrom = n === 0 ? o.from | 0 : 0, n === world.level) {
-    thenStart && (state = "title", startGame(o.fresh));
+    $2("fade").classList.remove("on"), thenStart && (state = "title", startGame(o.fresh));
     return;
   }
   switching = true, state = "boot", document.pointerLockElement && document.exitPointerLock();
