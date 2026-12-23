@@ -314,6 +314,7 @@ import { openVelvet } from './velvet/main.js';
 import { VELVET_VIEWS } from './velvet/views.js';
 import { openRails } from './rails/main.js';
 import { RAIL_VIEWS } from './rails/views.js';
+import { installDisplay } from './display.js';
 import { openBay } from './bay/main.js';
 import { openBench } from './bench/main.js';
 import { BAY_VIEWS } from './bay/views.js';
@@ -12783,6 +12784,7 @@ var wrapPi = (a) => {
   return a;
 };
 var params = new URLSearchParams(location.search);
+installDisplay();
 var usingPad = false;
 var isTouch = matchMedia("(pointer: coarse)").matches;
 var portraitPhone = matchMedia("(orientation: portrait) and (max-width: 540px)");
@@ -14237,7 +14239,7 @@ function labelGfx() {
   for (let b of document.querySelectorAll(".btn-gfx")) b.textContent = "Graphics \xB7 " + quality.mode;
 }
 for (let b of document.querySelectorAll(".btn-gfx")) b.addEventListener("click", () => {
-  quality.mode = quality.mode === "auto" ? "sharp" : quality.mode === "sharp" ? "fast" : "auto", store.set("alloy-gfx", quality.mode), applyQualityMode(), needResize = true, labelGfx(), sfx.ui();
+  quality.mode = quality.mode === "auto" ? "sharp" : quality.mode === "sharp" ? "fast" : "auto", store.set("alloy-gfx", quality.mode), applyQualityMode(), needResize = true, orchard?.refreshSettings?.(), labelGfx(), sfx.ui();
 });
 labelGfx();
 function labelFps() {
@@ -14245,7 +14247,7 @@ function labelFps() {
 }
 labelFps();
 for (let b of document.querySelectorAll(".btn-fps")) b.addEventListener("click", () => {
-  fpsCap = fpsCap === 30 ? 60 : 30, store.set("alloy-fps", String(fpsCap)), labelFps(), sfx.ui();
+  fpsCap = fpsCap === 30 ? 60 : 30, store.set("alloy-fps", String(fpsCap)), orchard?.refreshSettings?.(), labelFps(), sfx.ui();
 });
 for (let [key, sheet] of [["btn-finishes", "finishes"], ["btn-options", "options"], ["btn-controls", "options"]]) $2(key).addEventListener("click", () => {
   clearInput(), $2(sheet).showModal(), sfx.ui();
@@ -14578,16 +14580,20 @@ function benchHall() {
 }
 async function enterOrchard(n = 5) {
   if (switching || state === "boot") return;
-  if (orchard?.active) orchard.close();
+  if (orchard?.active) { orchard.close(); orchard = null; }
   switching = true, state = "boot", document.pointerLockElement && document.exitPointerLock();
   let ld = $2("loader");
-  ld.classList.remove("done"), ld.classList.remove("gardens"), setLoad(0.15, `Travelling to ${LEVELS[n].name}`), cine = null, show("cine", false), cineBeam.visible = false, cineRays.visible = false, saveRun();
+  ld.classList.toggle("bay", n === 10), ld.classList.remove("done"), ld.classList.remove("gardens"), setLoad(0.15, `Travelling to ${LEVELS[n].name}`), cine = null, show("cine", false), cineBeam.visible = false, cineRays.visible = false, saveRun();
   for (let id of ["title", "win", "pause", "hud", "touch"]) show(id, false);
   $2("hint").classList.remove("show"), $2("banner").classList.remove("show"), hintT = bannerT = 0, clearInput(), sfx.unlock(), await new Promise((r) => setTimeout(r, 420)), $2("fade").classList.remove("on"), setLoad(0.4, n === 0 ? "Lighting the lamp" : n === 10 ? "Lighting the lanterns" : n === 9 ? "All aboard" : n === 8 ? "Raising the curtain" : n === 7 ? "Winding the wires" : n === 6 ? "Folding the sheets" : "Growing the forest"), await nextFrame();
   try {
+    // Release the inactive title targets before allocating the Bay's buffers.
+    if (n === 10) composer.setSize(2, 2, 0);
     orchard = await (n === 0 ? openBench : n === 10 ? openBay : n === 9 ? openRails : n === 8 ? openVelvet : n === 7 ? openSunspool : n === 6 ? openFoldworks : openOrchard)({ renderer, composer, canvas, sfx, touch: isTouch, calm: calmMotion, pad, PAD, padMenu, Character, Fx, halo: world.haloTex, skin: () => char.skin, fixed: !!params.get("pr"), cam, stick: stick2, axes, keyboardAxes, keyboardLook, centerBehind, follow, followZoom, coarse: () => isTouch || usingPad, layout: () => layout, tapMelt, show, hint, banner, sectorCard, coreRow, fmtTime, usingPad: () => usingPad, onExit: () => leaveOrchard(), onHall: () => switchLevel(0, true, { from: n }), pads: () => wire?.showing || padBlurred ? null : wire?.controller.pads || navigator.getGamepads?.() || [], onPad: (on) => showPad(on), toggleSound, toggleMusic: () => toggleMusic(sfx.sfxOn), redress: () => {
       lastFormControls = null, lastForge = "", lastOwned = -1, refreshForms(), updateHud(), refreshSecrets();
-    }, hall: n === 0 ? benchHall() : null, fadeNotes: (dt) => {
+    }, hall: n === 0 ? benchHall() : null,
+    getGraphics: () => quality.mode, getLimit: () => fpsCap, makePacer: () => new FramePacer(), setLoad,
+    fadeNotes: (dt) => {
       hintT > 0 && (hintT -= dt) <= 0 && $2("hint").classList.remove("show"), bannerT > 0 && (bannerT -= dt) <= 0 && $2("banner").classList.remove("show");
     }, onWin: (time, got) => {
       if (!prof) return time;
@@ -14709,7 +14715,7 @@ async function switchLevel(n, thenStart, o = {}) {
   }
   switching = true, state = "boot", document.pointerLockElement && document.exitPointerLock();
   let ld = $2("loader");
-  ld.classList.toggle("gardens", n === 4), ld.classList.remove("done"), setLoad(0.15, `Travelling to ${LEVELS[n].name}`), show("title", false), show("win", false), show("pause", false), show("hud", false), show("touch", false), $2("hint").classList.remove("show"), hintT = 0, $2("banner").classList.remove("show"), bannerT = 0, await new Promise((r) => setTimeout(r, 520)), $2("fade").classList.remove("on"), cine && (cine = null, show("cine", false), cineBeam.visible = false, cineRays.visible = false), garden?.dispose(), scene.remove(worldRoot), world.dispose(), worldRoot = new Group(), scene.add(worldRoot), world = buildWorld(worldRoot, { touch: isTouch, lowShadow: isTouch, level: n }), world.setGrass(quality.grass), levelNo = n, bakeEnv(), applyLevel(), resetGame(), state = "boot", setLoad(0.6, "Forging shaders"), await nextFrame(), await warmPrograms(), setLoad(0.85, "Polishing chrome"), await nextFrame(), frameUpdate(1 / 60), render(), await nextFrame(), setLoad(1), world.redrawSigns(), state = "title", switching = false, wakeDisplay(), ld.classList.add("done"), thenStart ? startGame(o.fresh) : prof ? show("title", true) : openProfiles();
+  ld.classList.remove("bay"), ld.classList.toggle("gardens", n === 4), ld.classList.remove("done"), setLoad(0.15, `Travelling to ${LEVELS[n].name}`), show("title", false), show("win", false), show("pause", false), show("hud", false), show("touch", false), $2("hint").classList.remove("show"), hintT = 0, $2("banner").classList.remove("show"), bannerT = 0, await new Promise((r) => setTimeout(r, 520)), $2("fade").classList.remove("on"), cine && (cine = null, show("cine", false), cineBeam.visible = false, cineRays.visible = false), garden?.dispose(), scene.remove(worldRoot), world.dispose(), worldRoot = new Group(), scene.add(worldRoot), world = buildWorld(worldRoot, { touch: isTouch, lowShadow: isTouch, level: n }), world.setGrass(quality.grass), levelNo = n, bakeEnv(), applyLevel(), resetGame(), state = "boot", setLoad(0.6, "Forging shaders"), await nextFrame(), await warmPrograms(), setLoad(0.85, "Polishing chrome"), await nextFrame(), frameUpdate(1 / 60), render(), await nextFrame(), setLoad(1), world.redrawSigns(), state = "title", switching = false, wakeDisplay(), ld.classList.add("done"), thenStart ? startGame(o.fresh) : prof ? show("title", true) : openProfiles();
 }
 async function warmPrograms() {
   renderer.setRenderTarget(composer.readBuffer);

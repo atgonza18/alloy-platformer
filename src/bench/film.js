@@ -32,6 +32,8 @@ export const film = {
   shut(S, x, y, u) { const size = 0.13, k = u < 0.55 ? 1 + (size - 1) * (1 - (1 - u / 0.55) ** 3) : u < 0.76 ? size * (1 + 0.12 * sin((u - 0.55) / 0.21 * PI)) : size * max(0, 1 - ((u - 0.76) / 0.2) ** 2); draw(S, x, y, k, ['star', 'sun', 'fold'].includes(S.shape) ? (1 - k) * 1.2 : 0); },
   // and in the next world, as soon as it stands there, the same shape opens
   open(S) {
+    // The Lens goes straight here without starting a ring cutscene first.
+    make();
     const me = ++busy, t0 = performance.now(), ld = document.getElementById('loader'); let seen = false, from = 0, was = 0, run = 0; draw(S, innerWidth / 2, innerHeight / 2, 0); root.classList.remove('on'); white.style.opacity = 0;
     const step = now => { if (me !== busy) return; const done = !ld || ld.classList.contains('done'); if (!done) seen = true; if (!from && (seen && done || !seen && now - t0 > 1500 || now - t0 > 45000)) { from = was = now; document.body.classList.remove('film'); } if (from) { run += min(34, now - was); was = now; const u = max(0, min(1, (run - 60) / 950)), k = u < 0.4 ? 0.16 * (1 - (1 - u / 0.4) ** 3) : 0.16 + 0.84 * ((u - 0.4) / 0.6) ** 2.4; draw(S, innerWidth / 2, innerHeight * 0.55, k, ['star', 'sun', 'fold'].includes(S.shape) ? (k - 1) * 0.9 : 0); if (u >= 1) { this.stop(); return; } } requestAnimationFrame(step); }; requestAnimationFrame(step);
   }

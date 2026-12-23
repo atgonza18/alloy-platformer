@@ -142,7 +142,7 @@ void main(){ vL = position / ${big}; vFin = fin; vC = color; ${inst ? `vI = vec2
 #endif` : 'vI = inl; int i = int(bone + .5) * 3; vec4 a = uB[i], b = uB[i + 1], c = uB[i + 2], q = vec4(position, 1.); vec3 p = vec3(dot(a, q), dot(b, q), dot(c, q)), n = vec3(dot(a.xyz, normal), dot(b.xyz, normal), dot(c.xyz, normal)); { vec3 k = vec3(dot(a.xyz, a.xyz), dot(b.xyz, b.xyz), dot(c.xyz, c.xyz)); n /= max(k, 1e-8); } mat4 M = modelMatrix;'}
  ${o.warp ? `n = normalize(n); turnBy(p, n, .02 * ${big}); p = warp(p);` : ''} vec4 w = M * vec4(p, 1.); vW = w.xyz; vN = mat3(M) * n; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `varying vec4 vFin; varying vec3 vL, vW, vN, vC; varying vec2 vI; uniform float uFlash, uSelf, uSeed, uDew, uCast, uKeep, uPat; uniform vec4 uGl; uniform vec3 uTint; ${AIR} ${NOISE}
-void main(){ vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.), V = cameraPosition - vW; float dist = length(V); V /= dist; float kind = floor(vFin.z + .02), ao = vFin.w, rough = vFin.y, metal = vFin.x, h = 0., sss = 0., soft = 0., coat = 0.; vec3 q = vL + uSeed * 3.7, c = vC, sheen = vec3(0.); float px = length(fwidth(vL)), far = smoothstep(.02, .003, px), fk = vFin.z - kind, eg = fk > .01 ? clamp((fk - .45) / .42, -1., 1.) : 0., wetb = 0.;
+void main(){ vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.), V = cameraPosition - vW; float dist = length(V); V /= dist; float kind = floor(vFin.z + .02), ao = vFin.w, rough = vFin.y, metal = vFin.x, h = 0., sss = 0., soft = 0., coat = 0.; vec3 q = vL + uSeed * 3.7, c = vC, sheen = vec3(0.); float px = length(fwidth(vL)), far = 1. - smoothstep(.003, .02, px), fk = vFin.z - kind, eg = fk > .01 ? clamp((fk - .45) / .42, -1., 1.) : 0., wetb = 0.;
  if (kind == 7.) { float g = metal < .5 ? uGl.x : metal < 1.5 ? uGl.y : metal < 2.5 ? uGl.z : uGl.w; g *= rough > .01 ? .30 + .9 * step(.0, sin(uTime * (1. + rough * 5.) + rough * 40.)) : 1.; vec3 l = vC * g * (.42 + .42 * pow(max(0., dot(N, V)), 1.5)); l += mirror(vW, reflect(-V, N), .1) * .12; gl_FragColor = vec4(air3(mix(l, vec3(3., 2.7, 2.2), uFlash), vW, dist), 1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -156,9 +156,9 @@ void main(){ vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.), V = cameraPos
 #include <colorspace_fragment>
  return; }
  float n0 = fbm3(q * 2.6), curve = clamp(length(fwidth(N)) / max(length(fwidth(vL)), 1e-5) * .045 - .25, 0., 1.) * far;
- if (kind == 0.) { c *= .84 + .28 * n0; c = mix(c, c * .35 + vec3(.03, .012, .008), smoothstep(.55, .15, ao + (n0 - .5) * .6) * .55); coat = 1.; rough += (n0 - .5) * .10; float cr = max(-eg, 0.); c *= 1. - .55 * cr; h += (fbm3(q * 34.) - .5) * .0016 * far * uCast;
-  if (fk > .01) { float ch = max(eg, 0.) * .80 + (fbm3(q * 15.) - .5) * 1.25 + (vn(q * 4.3 + 9.) - .5) * .7 - uKeep, w1 = .02 + px * 9., c1 = smoothstep(.62 - w1, .62 + w1, ch), c2 = smoothstep(.74 - w1, .74 + w1, ch); c = mix(c, vec3(.50, .40, .33) * (.8 + .4 * n0), c1); c = mix(c, mix(vec3(.34, .31, .33), vec3(.30, .11, .035), smoothstep(.45, .62, vn(q * 23.)) * .6), c2); metal = c2 * .75; rough = mix(rough, .50, c1); coat *= 1. - .85 * c1; h -= .0022 * c1 * far; }
-  if (uDew > .01) { float b1 = 0.; for (int i = 0; i < 2; i++) { float sc = i == 0 ? 21. : 37.; vec3 g = q * sc + float(i) * 5.3; g.y += i == 0 ? floor(h13(vec3(floor(g.xz), 2.)) * 9.) + uTime * .22 * step(.72, h13(vec3(floor(g.xz), 7.))) : 0.; vec3 gi = floor(g), gf = fract(g) - .5; float r0 = h13(gi + 1.7), r = (.16 + .26 * h13(gi + 9.1)) * step(.55, r0); gf -= (vec3(h13(gi), r0, h13(gi + 4.)) - .5) * .22; gf.y *= .8; float d2 = 1. - dot(gf, gf) / max(r * r, 1e-4); if (d2 > 0.) { b1 = max(b1, smoothstep(0., .35, d2)); h += sqrt(d2) * r / sc * .55 * uDew * far; } } wetb = b1 * uDew * far; c *= 1. - .22 * wetb; rough = mix(rough, .05, wetb); coat = max(coat, wetb); } }
+ if (kind == 0.) { c *= .84 + .28 * n0; c = mix(c, c * .35 + vec3(.03, .012, .008), smoothstep(.55, .15, ao + (n0 - .5) * .6) * .55); coat = 1.; rough += (n0 - .5) * .10; float cr = max(-eg, 0.); c *= 1. - .55 * cr; if (far > .001) h += (fbm3(q * 34.) - .5) * .0016 * far * uCast;
+  if (fk > .01 && px < .065) { float ch = max(eg, 0.) * .80 + (fbm3(q * 15.) - .5) * 1.25 + (vn(q * 4.3 + 9.) - .5) * .7 - uKeep, w1 = .02 + px * 9., resolve = 1. - smoothstep(.022, .065, px), c1 = smoothstep(.62 - w1, .62 + w1, ch) * resolve, c2 = smoothstep(.74 - w1, .74 + w1, ch) * resolve; c = mix(c, vec3(.50, .40, .33) * (.8 + .4 * n0), c1); c = mix(c, mix(vec3(.34, .31, .33), vec3(.30, .11, .035), smoothstep(.45, .62, vn(q * 23.)) * .6), c2); metal = c2 * .75; rough = mix(rough, .50, c1); coat *= 1. - .85 * c1; h -= .0022 * c1 * far; }
+  if (uDew > .01 && far > .001) { float b1 = 0.; for (int i = 0; i < 2; i++) { float sc = i == 0 ? 21. : 37.; vec3 g = q * sc + float(i) * 5.3; g.y += i == 0 ? floor(h13(vec3(floor(g.xz), 2.)) * 9.) + uTime * .22 * step(.72, h13(vec3(floor(g.xz), 7.))) : 0.; vec3 gi = floor(g), gf = fract(g) - .5; float r0 = h13(gi + 1.7), r = (.16 + .26 * h13(gi + 9.1)) * step(.55, r0); gf -= (vec3(h13(gi), r0, h13(gi + 4.)) - .5) * .22; gf.y *= .8; float d2 = 1. - dot(gf, gf) / max(r * r, 1e-4); if (d2 > 0.) { b1 = max(b1, smoothstep(0., .35, d2)); h += sqrt(d2) * r / sc * .55 * uDew * far; } } wetb = b1 * uDew * far; c *= 1. - .22 * wetb; rough = mix(rough, .05, wetb); coat = max(coat, wetb); } }
  else if (kind == 1.) { c *= .82 + .34 * n0; c = mix(c, c * vec3(.30, .22, .22), smoothstep(.75, .2, ao + (n0 - .5) * .4) * .8); c = mix(c, c * 1.5 + .04, curve * .5); rough += (n0 - .5) * .14; if (fk > .01) { float cr = max(-eg, 0.), warm = smoothstep(.10, .45, vC.r - vC.b), pat = clamp(cr * 1.1 + smoothstep(.75, .25, ao) * .7 + (fbm3(q * 13.) - .5) * 1.1 - .25, 0., 1.) * uPat; c = mix(c, mix(c * vec3(.30, .26, .30), vec3(.060, .26, .20), warm * smoothstep(.35, .8, pat)), pat * .85); rough += .35 * pat; metal *= 1. - .6 * pat * warm; c = mix(c, c * 1.35 + .05, max(eg, 0.) * .7); h += (fbm3(q * 60.) - .5) * .0010 * far * smoothstep(.25, .45, rough); } }
  else if (kind == 3.) { float f1 = vn(q * 60.); c *= .74 + .36 * n0 + (f1 - .5) * .35 * far; h = f1 * .0009 * far; soft = 1.; sheen = c * 1.2 + .02; }
  else if (kind == 4.) { c *= .95 + .08 * n0; sss = .5; coat = 1.2; }
@@ -189,9 +189,14 @@ function eyeMaterial(paint, N, own, o = {}) {
   return new ShaderMaterial({ uniforms: { ...shared(paint), ...own }, vertexShader: `attribute vec3 lp; attribute vec2 bone; ${BONES(N)} varying vec3 vP, vW; varying float vS; varying vec3 vN; ${o.warp || NOWARP} void main(){ int i = int(bone.x + .5) * 3; vec4 a = uB[i], b = uB[i + 1], c = uB[i + 2], q = vec4(position, 1.); vec3 p = vec3(dot(a, q), dot(b, q), dot(c, q)); vec4 e = vec4(position - lp * 1e-2, 1.); p = warp(p); vec3 n = p - warp(vec3(dot(a, e), dot(b, e), dot(c, e))); vP = lp; vS = bone.y; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vN = mat3(modelMatrix) * n; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `varying vec3 vP, vW, vN; varying float vS; uniform vec3 uIris, uWhite, uSkin, uTint; uniform vec2 uLook; uniform vec4 uLid; uniform float uPupil, uIr, uSpin, uFlash, uBeam, uBowl; ${AIR} ${NOISE}
 void main(){ vec3 p = normalize(vP), V = normalize(cameraPosition - vW), N = normalize(vN); float ax = p.x * vS; vec2 q = p.xy - uLook * .42; if (p.z < 0.) q = normalize(q + 1e-4) * 2.; float r = length(q), nv = max(0., dot(N, V)); vec3 iris = uIris, c, E = town(vW, N, 1.) + studio(N, .3, 1., .6); float lu = dot(E, vec3(.3, .5, .2)); vec3 Eq = mix(E, vec3(lu), .5) * (.60 + .5 / (.4 + lu));
- float an = atan(q.y, q.x), sw = vn(vec3(an * 4., r * 3., 1.)) * .5 + vn(vec3(an * 11., r * 2., 4.)) * .5; c = uWhite * (Eq * (1. - .42 * smoothstep(.6, 1., length(p.xy))) * (.80 + .2 * p.y) + uBeam * vec3(1.35, 1.05, .62) * (1.1 - .5 * r)); if (uBowl > .5) { float ra = length(p.xy), fl = .5 + .5 * cos(atan(p.y, p.x) * 40.), st = .5 + .5 * cos(ra * 34.); vec3 rf = mirror(vW, reflect(-V, normalize(N - .55 * vec3(p.x, p.y, 0.))), .22); c = mix(c, c * mix(.62, 1.10, fl * smoothstep(.40, .75, ra)) * (.92 + .10 * st) + rf * .16, .85); c += uBeam * vec3(1.5, 1.0, .42) * exp(-r * r * 2.6) * .55; c *= 1. - .55 * smoothstep(.90, 1., ra); } vec3 ir = iris * (.45 + 1.1 * sw) * (1.7 - .85 * smoothstep(-.4, .4, q.y / uIr)) * (.50 + .5 * lu + uBeam * .6); c = mix(c, ir, smoothstep(uIr, uIr - .05, r)); c = mix(c, iris * .10, smoothstep(.08, 0., abs(r - uIr)) * .85); c = mix(c, vec3(.008, .007, .013), smoothstep(uPupil + .03, uPupil - .02, r));
+ float an = atan(q.y, q.x + .00001), sw = vn(vec3(an * 4., r * 3., 1.)) * .5 + vn(vec3(an * 11., r * 2., 4.)) * .5; c = uWhite * (Eq * (1. - .42 * smoothstep(.6, 1., length(p.xy))) * (.80 + .2 * p.y) + uBeam * vec3(1.35, 1.05, .62) * (1.1 - .5 * r)); if (uBowl > .5) { float ra = length(p.xy), fl = .5 + .5 * cos(atan(p.y, p.x) * 40.), st = .5 + .5 * cos(ra * 34.); vec3 rf = mirror(vW, reflect(-V, normalize(N - .55 * vec3(p.x, p.y, 0.))), .22); c = mix(c, c * mix(.62, 1.10, fl * smoothstep(.40, .75, ra)) * (.92 + .10 * st) + rf * .16, .85); c += uBeam * vec3(1.5, 1.0, .42) * exp(-r * r * 2.6) * .55; c *= 1. - .55 * smoothstep(.90, 1., ra); } vec3 ir = iris * (.45 + 1.1 * sw) * (1.7 - .85 * smoothstep(-.4, .4, q.y / uIr)) * (.50 + .5 * lu + uBeam * .6); float rimWidth = clamp(.68 * fwidth(r), .023, .10);
+ c = mix(ir, c, smoothstep(uIr - rimWidth, uIr + rimWidth, r));
+ c = mix(c, iris * .08, (1. - smoothstep(.0, .052 + rimWidth, abs(r - uIr))) * .86);
+ c = mix(vec3(.005, .006, .013), c, smoothstep(uPupil - rimWidth, uPupil + rimWidth, r));
  if (uSpin > .01) { float sp = sin(an + r * 14. - uTime * 9.); c = mix(c, mix(uWhite * .9, vec3(.03, .03, .05), smoothstep(-.1, .1, sp)), uSpin * smoothstep(.9, .8, r)); }
- c += iris * 1.6 * smoothstep(uIr, uIr * .5, r) * smoothstep(uPupil, uPupil + .12, r) * pow(max(0., dot(normalize(q + 1e-4), vec2(.45, -.9))), 2.) * (.35 + .5 * lu); vec2 g = p.xy - vec2(.26, .36), g2 = p.xy - vec2(-.26, -.28); float spec = smoothstep(.20, .13, length(g)) * 1.9 + smoothstep(.09, .05, length(g2)) * .8; c += mirror(vW, reflect(-V, N), .25) * (.03 + .4 * pow(1. - nv, 4.)); c += vec3(1., .98, .94) * spec * (.5 + .5 * lu);
+ c += iris * 1.6 * smoothstep(uIr, uIr * .5, r) * smoothstep(uPupil, uPupil + .12, r) * pow(max(0., dot(normalize(q + 1e-4), vec2(.45, -.9))), 2.) * (.35 + .5 * lu); vec2 g = p.xy - vec2(.26, .36), g2 = p.xy - vec2(-.26, -.28);
+ float spec = (1. - smoothstep(.10, .16 + rimWidth, length(g))) * 1.9
+            + (1. - smoothstep(.035, .066 + rimWidth, length(g2))) * .8; c += mirror(vW, reflect(-V, N), .25) * (.03 + .4 * pow(1. - nv, 4.)); c += vec3(1., .98, .94) * spec * (.5 + .5 * lu);
  float top = mix(1.12, -1.05, uLid.x) + uLid.y * ax * .75 + uLid.w * (1. - p.x * p.x) * .3, bot = mix(-1.12, .62, uLid.z) - (uLid.z > .02 ? .55 * p.x * p.x : 0.); float d = min(top - p.y, p.y - bot), fw = fwidth(p.y) * 1.2 + .004; vec3 lid = uSkin * uTint * (E + .1); lid *= .55 + .45 * smoothstep(.0, .09, -d); lid *= 1. + .5 * smoothstep(.05, .015, abs(d + .035)); lid += mirror(vW, reflect(-V, N), .3) * .06; c *= .42 + .58 * smoothstep(0., .30, d); c = mix(lid, c, smoothstep(-fw, fw, d));
  c = mix(c, vec3(3.), uFlash); c = air3(c, vW, length(vW - cameraPosition)); gl_FragColor = vec4(c, 1.);
 ${END3}` });
@@ -437,10 +442,20 @@ export function creatures(paint = {}, opt = {}) {
     const P = POSES[kind](st, T, f, t), h = f.hot || 0, c0 = clang(f, t), n = S.p?.inner9; if (st === 'flung' || st === 'shot') Object.assign(P, { spin: f.spin || T * 11, awe: 1, dz: 1, air: 1, mad: 0, sad: 0.5, mouth: 1, fly: 0.6, kick: 1, caw: 1, flap: 0.5 + 0.5 * sin(T * 21), wave: 0.8, fold: 0, rattle: 1, ear: 1.6 + 0.4 * sin(T * 25), stamp: 0 });
     if (st === 'dead') Object.assign(P, { sq: 0.5 * pulse(T, 0, 0.3), awe: 1, mouth: 1, fold: 0, wave: 1, caw: 1 }, st === 'dead' && kind === 'spritz' ? { spin: T * 24 } : {}); if (c0) P.sq = (P.sq || 0) + c0 * 0.16; if (f.lost > 0.05 && !['friend', 'dead'].includes(st)) { P.puzzled = f.lost; P.awe = max(P.awe || 0, 0.35 * f.lost); P.mad = (P.mad ?? 0.3) * (1 - f.lost); P.roll = (P.roll || 0) + 0.10 * f.lost * sin(t * 2.3); P.sad = max(P.sad || 0, 0.3 * f.lost); }
     if (n?.f === f && kind !== 'puffington') { const w = n.n || 0, hi9 = pulse((t * 1.3) % 1, 0, 0.18); P.awe = max(P.awe || 0, 0.7); P.mad = 0; P.sq = (P.sq || 0) - 0.16 * hi9; P.hat = 0.8 * hi9; P.cap = hi9; P.mouth = 0.2 + 0.7 * hi9; P.caw = hi9; P.rattle = 0.3 + 0.3 * w; P.crank = 0.4; P.dz = w > 1 ? 0.7 : 0; P.fold = 0; P.hood = 0.3 * hi9; } return P; };
+  // Each tell lands just before its existing release in foes.js. The cues
+  // move rig channels only, so they work on both the fine and simple actors.
   const POSES = {
     spritz(st, T, f, t) { const h = f.hot || 0, P = { swell: min(1.4, f.swell || 0), wag: 0.25 + 0.75 * (f.wag ?? 0), capUp: 0 }, g = (t * 0.17 + (f.seed || 0)) % 1; if (f.cap > 0.02) { P.capUp = 0.34 * f.cap; } switch (st) {
       case 'idle': P.tongue = 0.5; P.mad = 0.12; if (g > 0.35 && g < 0.55) { P.tip = 0.30; P.ear = 0.4 + 0.3 * sin(t * 13); P.gulp = 0.4 * abs(sin(t * 13)); P.tongue = 0; } if (g > 0.66 && g < 0.84) { P.legUp = 1; P.roll = -0.10; P.joy = 0.8; P.awe = 0.2; } P.bark = pulse(g, 0.90, 0.022) + pulse(g, 0.935, 0.022); break;
-      case 'wind': P.mad = 1; P.sq = 0.16 * ease(T / 0.4) + 0.03 * sin(T * 55); P.tip = 0.16; P.brace = 1; P.tongue = 0; P.ear = -0.1; P.gulp = 1; P.swell = max(P.swell, 0.5 * h); P.wag = 0; P.cap = 0.3 * h * sin(T * 40); break;
+      case 'wind': { // Spritz perks both ears, gulps, then crouches on his paws.
+        const inhale = pulse(T, 0, .34), brace = ease((T - .13) / .39);
+        P.awe = .89 * inhale; P.mad = .45 + .55 * brace;
+        P.sq = -.085 * inhale + .18 * brace + .012 * sin(T * 41);
+        P.tip = -.14 * inhale + .19 * brace; P.brace = .3 + .7 * brace;
+        P.ear = .54 * inhale - .17 * brace; P.tongue = 0;
+        P.gulp = 1; P.swell = max(P.swell, .5 * h); P.wag = .5 * inhale;
+        P.capUp += .075 * inhale; P.cap = .23 * h * sin(T * 33); break;
+      }
       case 'spray': P.mad = 0.9; P.brace = 1; P.spray = 1; P.bark = 0.55; P.tip = -0.10 + 0.02 * sin(T * 50); P.ear = 1.5 + 0.25 * sin(T * 30); P.tongue = 0; P.wag = 0.1; P.cap = 0.4 + 0.3 * sin(T * 33); break;
       case 'pant': P.joy = 0.25; P.sad = 0.5; P.tongue = 1.25; P.sq = 0.07 * sin(T * 13); P.tip = 0.10; P.capUp = max(P.capUp, 0.24 + 0.05 * abs(sin(T * 8))); P.wag = 0.1; P.awe = pulse(T, 0, 0.5); P.dz = T > 0.3 ? 0.35 : 0; P.ear = -0.1; break;
       case 'hose': P.awe = 1; P.swell = max(P.swell, 0.6); P.air = 1; P.ear = 1.9 + 0.2 * sin(T * 40); P.capUp = 0.2 * abs(sin(T * 23)); P.sq = 0.06 * sin(T * 37); P.lift = 0.05 * abs(sin(T * 20)); P.tongue = 0; P.brace = 1; P.dz = T > 0.5 ? 1 : 0; break;
@@ -449,7 +464,14 @@ export function creatures(paint = {}, opt = {}) {
       case 'friend': P.joy = 1; P.wag = 1; P.tongue = 1.1; P.bark = pulse(T % 3.7, 1, 0.12) + pulse(T % 3.7, 1.25, 0.12); P.sq = 0.05 * sin(T * 7) - 0.12 * pulse(T % 3.7, 2.2, 0.3); P.lift = 0.18 * pulse(T % 3.7, 2.2, 0.4); break; } return P; },
     honk(st, T, f, t) { const h = f.hot || 0, g = (t * 0.23 + (f.seed || 0)) % 1, P = { mad: 0.45, mouth: 0.10, flip: 0 }; P.sq = 0; switch (st) {
       case 'idle': P.sq = 0.02 * sin(t * 19); P.rev = 0.15; P.mouth = 0.10 + 0.5 * pulse(g, 0.4, 0.05) + 0.5 * pulse(g, 0.47, 0.05); P.stamp = g > 0.6 && g < 0.75 ? 0.7 : 0; P.hat = 0.05 * pulse(g, 0.4, 0.12); break;
-      case 'rev': P.mad = 1; P.rev = 1; P.stamp = 0.9; P.tip = 0.13 * ease(T / 0.5); P.sq = 0.10 * ease(T / 0.4); P.beam = 1 + 0.7 * h * (sin(T * 30) > 0 ? 1 : 0.4); P.mouth = 0.3 + 0.3 * h; P.wheels = T * 1.5; P.brake = 2.2; break;
+      case 'rev': { // Honk rocks on his axles and gives two distinct headlight signals.
+        const toot = pulse(T, .015, .22) + pulse(T, .335, .225), crouch = ease((T - .3) / .35);
+        P.mad = .64 + .36 * crouch; P.rev = 1; P.stamp = .8 * (1 - crouch);
+        P.tip = .17 * crouch - .04 * toot; P.sq = .13 * crouch + .045 * toot;
+        P.beam = .75 + .93 * toot + .48 * crouch;
+        P.hat = .066 * toot; P.mouth = .25 + .44 * toot + .14 * h;
+        P.wheels = T * 1.5; P.brake = 2.2; break;
+      }
       case 'charge': P.mad = 1; P.rev = 0.8; P.tip = -0.16; P.sq = -0.08 + 0.02 * sin(T * 40); P.mouth = 0.85; P.beam = 1.8; break;
       case 'stall': P.mad = 0; P.awe = pulse(T, 0, 0.5); P.dz = 1; P.hood = 0.75 + 0.2 * sin(T * 11); P.wheels = 0.6 * (1 - T / 2.4); P.mouth = 0.55; P.sq = 0.35 * boing(T, 22, 5); P.beam = 0.25 + 0.5 * step9(T * 3, 1); P.lamp = step9(T * 4, 2); P.splay = 1; P.tip = 0.04; break;
       case 'flat': P.sq = 0.55 * (f.flat ?? 1) + 0.03 * sin(T * 15); P.mad = 0; P.awe = 0.6; P.dz = 1; P.splay = 2.4; P.mouth = 0.6; P.beam = 0.2; P.lamp = 0.3; P.hat = 0.10 * abs(sin(T * 6)); break;
@@ -460,7 +482,14 @@ export function creatures(paint = {}, opt = {}) {
       if (f.roll > 0.01 && st !== 'lifted') { P.sq = (P.sq || 0) - 0.05; P.spin = 0; P.splay = 0; P.air = 1; } if (f.over || f.flip) { P.flip = 1; P.awe = 0.8; P.mad = 0; } return P; },
     vend(st, T, f, t) { const h = f.hot || 0, g = (t * 0.2 + (f.seed || 0)) % 1, P = { mad: 0.35, fold: 1 }; switch (st) {
       case 'idle': P.stamp = g > 0.55 && g < 0.8 ? 0.8 : 0; P.keys = 1; P.flap = 0.18 * pulse(g, 0.2, 0.06) + 0.12 * pulse(g, 0.27, 0.05); P.rattle = 0.15; break;
-      case 'wind': P.mad = 1; P.sq = 0.18 * ease(T / 0.5) + 0.02 * sin(T * 55); P.rattle = 1; P.lean = -0.14 * ease(T / 0.6); P.fold = 0.2; P.keys = 1.8; P.neon = 0.6 + 0.8 * (sin(T * 34) > 0 ? 1 : 0); P.flap = 0.10 * h; break;
+      case 'wind': { // Vend draws his arms apart, clunks twice, and locks the chute.
+        const load = ease(T / .60), click = pulse(T, .06, .16) + pulse(T, .39, .16);
+        P.mad = .55 + .45 * load; P.sq = .16 * load + .053 * click;
+        P.rattle = .35 + .6 * click; P.lean = -.17 * load;
+        P.roll = .064 * sin(T * 10) * (1 - load); P.fold = 1 - .90 * load;
+        P.keys = 1 + .85 * click; P.neon = .72 + .72 * load;
+        P.flap = .10 * h + .22 * click; break;
+      }
       case 'spit': { const b = (T % 0.3) / 0.3; P.mad = 0.8; P.lean = 0.16 * (1 - b); P.sq = -0.16 * (1 - b) + 0.06; P.flap = 1 - 0.6 * b; P.fold = 0; P.rattle = 1; break; }
       case 'open': P.mad = 0; P.awe = 0.7 * pulse(T, 0, 0.6); P.flap = 1; P.lean = 0.10; P.fold = 0; P.dz = 0.8; P.sq = 0.04 * sin(T * 8); P.roll = 0.06 * sin(T * 4); P.neon = 0.4; break;
       case 'hop': P.air = 1; P.sq = T < 0.15 ? 0.25 : -0.18; P.mad = 1; P.fold = 0; P.wave = 0.8; P.rattle = 1; break;
@@ -471,7 +500,13 @@ export function creatures(paint = {}, opt = {}) {
       case 'friend': P.mad = 0; P.joy = 1; P.fold = 0; P.wave = pulse(T % 4, 0.5, 1.4); P.glow = 1; P.neon = 1.1; P.sq = 0.03 * sin(T * 6); P.flap = 0.35 * pulse(T % 4, 2.4, 0.6); break; } return P; },
     admiral(st, T, f, t) { const g = (t * 0.27 + (f.seed || 0)) % 1, up = (f.u || 0) > 0.25, P = { mad: 0.3, fly: up ? 1 : 0, beat: 8, amp: 0.5 }; switch (st) {
       case 'idle': P.caw = pulse(g, 0.2, 0.05) + pulse(g, 0.28, 0.05); if (up) { P.amp = g > 0.5 && g < 0.8 ? 0.06 : 0.5; P.tip = 0.45; P.roll = 0.10; } else P.shrug = pulse(g, 0.6, 0.1); break;
-      case 'wind': P.mad = 1; P.fly = 1; P.beat = 24; P.amp = 0.45; P.caw = 1; P.tip = -0.35; P.sq = -0.08; P.hat = 0.6 * abs(sin(T * 20)); P.mate = { caw: 1 }; break;
+      case 'wind': { // A last wingbeat and a quiet, readable hang before the dive.
+        const hang = ease((T - .32) / .30), cry = pulse(T, 0, .46);
+        P.mad = .7 + .3 * hang; P.fly = 1; P.beat = 19;
+        P.amp = .65 - .58 * hang; P.sweep = .67 * hang;
+        P.caw = .23 + .77 * cry; P.tip = -.36 + .53 * hang; P.sq = -.10 * cry;
+        P.hat = .84 * cry; P.mate = { caw: pulse(T, .18, .40) }; break;
+      }
       case 'dive': P.mad = 1; P.fly = 1; P.sweep = 1; P.amp = 0.03; P.tip = 1.35; P.sq = -0.20; P.caw = 0.4; break;
       case 'beak': P.fly = 0.55; P.beat = 19; P.amp = 0.5; P.kick = 1; P.tip = 2.35; P.beakin = 1; P.lift = 0.42; P.awe = 1; P.mad = 0; P.dz = 0.6; P.sq = 0.22 * boing(T, 24, 5); P.roll = 0.10 * sin(T * 9); P.mate = { caw: 0.8, joy: 0.6 }; break;
       case 'climb': P.fly = 1; P.beat = 20; P.amp = 0.75; P.tip = 0.1; P.caw = 0.5; P.hat = 0.4; break;

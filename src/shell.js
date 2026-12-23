@@ -3,6 +3,7 @@
 import { freeCam } from './freecam.js';
 import * as lib from './lib.js';
 import { Lux } from './lux.js';
+import { BayBudget, readyToPresent } from './bay/budget.js';
 import { createQuest, createThread } from './quest.js';
 import { createMap } from './map.js';
 export async function openShell(host, cfg) {
@@ -13,6 +14,9 @@ export async function openShell(host, cfg) {
   const O = { active: true, paused: false, view, rig }, keys = {}, cleanup = []; let last = 0, acc = 0, stop = 0, usePad = !!host.usingPad(), budget = 1, sum = 0, cnt = 0, slowN = 0, winT = 0, ended = false, stamp = '', wantUp = false, lookId = null, lx = 0, ly = 0, forward = 0, clock = '', cineOn = false, again = 0, resumed = false;
   const on = (t, e, f, o = true) => { t.addEventListener(e, f, o); cleanup.push(() => t.removeEventListener(e, f, o)); }, own = (id, ev, f) => on($(id), ev, e => { if (!O.active) return; e.preventDefault(); e.stopImmediatePropagation(); f(e); });
   let quest = null, map = null; const p = O.trail = new cfg.Trail((e, d, f) => event(e, d, f)), composer = O.lux = new Lux(renderer, view.scene, view.cam, { touch }), thread = createThread(view.scene, lib, { touch }), SAVE = 'alloy-world-' + cfg.n;
+  const bay = cfg.n === 10 ? new BayBudget(touch, host.fixed) : null;
+  const pacer = bay && host.makePacer();
+  if (bay) bay.configure(host.getGraphics(), host.getLimit());
   const none = () => {}, bare = { marks: [], isDone: () => false, show: none, track: none, event: none, update: none, homing: () => null, tracked: () => null, progress: () => ({ done: 0, total: 0, areas: [] }), way: () => null, next: () => null };
   if (cfg.hub) { cfg.start(p, O); quest = O.quest = bare; map = O.map = cfg.createLens({ view, last: () => p.last || 1, onGo: n => { cfg.feel('enter', n, help, p); }, onClose: () => { if (!O.active) return; O.paused = false; clear(); last = 0; O.dirty = true; sfx.unlock(); }, onOpen: () => { O.paused = true; clear(); } }); }
   else { quest = O.quest = createQuest(P, p, { strayName: cfg.strayName }); map = O.map = createMap({ host, parts: P, p, quest, cfg, onWarp: id => p.warp(id), onTrack: () => quest.show(6), onClose: () => { if (!O.active) return; O.paused = false; clear(); last = 0; sfx.unlock(); }, onOpen: () => { O.paused = true; clear(); }, onTrail: () => act.trail() }); }
@@ -28,7 +32,7 @@ export async function openShell(host, cfg) {
   const flash = () => { const f = $('cine-flash'); if (calm) return; f.classList.remove('go'); f.offsetWidth; f.classList.add('go'); };
   const help = { hitStop: t => { stop = calm ? 0 : t; }, flash, sfx, say: (t, s) => p.say(t, s), banner, get lens() { return map; } };
   function event(e, d, f) {
-    if (!quest) return; view.effect(e, p, d); quest.event(e, d, f); map.event(e, d, f); if (['mark', 'anvil', 'light', 'checkpoint', 'worn', 'unlock', 'stray', 'core'].includes(e)) setTimeout(store, 0); cfg.feel?.(e, d, help, p);
+    if (!quest) return; view.effect(e, p, d); quest.event(e, d, f); map.event(e, d, f); if (['mark', 'anvil', 'light', 'checkpoint', 'worn', 'unlock', 'stray', 'core', 'oven', 'first-batch'].includes(e)) setTimeout(store, 0); cfg.feel?.(e, d, help, p);
     if (e === 'gift') { show('hud', false); show('touch', false); cine('New power', cfg.power.name, cfg.power.line, usePad ? 'Press A to skip' : touch ? 'Tap to skip' : 'Press Space to skip'); }
     if (e === 'born') { $('cine').classList.add('title'); flash(); } if (e === 'stir') $('cine').classList.add('skip'); if (e === 'worn') { cineEnd(); banner(cfg.power.name, cfg.power.how(usePad ? 'LT' : touch ? cfg.power.verb : 'Q')); body.add('mag', 'rippling'); }
     if (e === 'boss') { banner(cfg.boss, cfg.bossLine); $('boss-bar').hidden = false; body.add('bossing'); } if (e === 'won') { banner(cfg.winTitle, cfg.winLine); winT = cfg.winHold || 5.2; } if (e === 'reunion') banner(cfg.reunion[0], cfg.reunion[1]);
@@ -39,9 +43,53 @@ export async function openShell(host, cfg) {
       case 'light': sfx.riser(); sfx.fanfare(); for (let i = 0; i < 6; i++) sfx.bell([392, 523, 659, 784, 1047, 1319][i], 2.4, 0.07, i * 0.1); break; case 'unlock': sfx.unseal(); sfx.gongHit(); break; }
     if (sfx.running) cfg.sound(e, d, p, sfx);
   }
-  function size() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, pr = Math.min(devicePixelRatio || 1, touch ? 1.7 : 1.8, Math.sqrt((touch ? 1.05e6 : 1.9e6) / (w * h))) * budget; renderer.setDrawingBufferSize(w, h, pr); composer.setSize(canvas.width, canvas.height, 0); view.resize(w, h); stamp = ''; }
+  function size() {
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+    if (w < 2 || h < 2) return;
+    const pr = bay ? bay.ratio(w, h, devicePixelRatio || 1)
+      : Math.min(devicePixelRatio || 1, touch ? 1.7 : 1.8, Math.sqrt((touch ? 1.05e6 : 1.9e6) / (w * h))) * budget;
+    if (bay) {
+      view.scene.userData.bayTier = bay.tier;
+      composer.level = bay.detail;
+    }
+    if (!bay || canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr) ||
+      renderer.getPixelRatio() !== pr) renderer.setDrawingBufferSize(w, h, pr);
+    composer.setSize(canvas.width, canvas.height, 0);
+    view.resize(w, h);
+    stamp = '';
+  }
+  if (bay) {
+    O.budget = bay;
+    O.refreshSettings = () => {
+      if (!bay.configure(host.getGraphics(), host.getLimit())) return;
+      pacer.reset();
+      last = 0;
+      size();
+      O.dirty = true;
+    };
+  }
   // A level with two power buttons (grow and shrink): the second sits right above the first
-  let seatN = 0; function seat() { const b = $('btn-second'); if (!b) return; const a = $('btn-magnet'), on = touch && p.owned && getComputedStyle(a).display !== 'none'; b.style.display = on ? 'block' : 'none'; if (!on) return; const r = a.getBoundingClientRect(), q = a.offsetParent?.getBoundingClientRect() || { right: innerWidth, bottom: innerHeight }; if (!r.width) return; b.style.right = q.right - r.right + 'px'; b.style.bottom = q.bottom - r.top + 9 + 'px'; b.style.width = r.width + 'px'; b.style.height = r.height + 'px'; b.style.borderColor = '#ffc27a'; b.style.fontSize = getComputedStyle(a).fontSize; }
+  // Place Shrink after the Grow button becomes visible, including the first
+  // frame after obtaining the Bellows Heart. Follow rotation and safe-area
+  // changes without polling the layout on every 24th frame.
+  const growButton = $('btn-magnet');
+  let seatN = 0;
+  let buttonWatch = null;
+  if (touch && cfg.power.second && typeof ResizeObserver !== 'undefined') {
+    buttonWatch = new ResizeObserver(() => { if (O.active) seat(); });
+    buttonWatch.observe(growButton);
+    cleanup.push(() => buttonWatch.disconnect());
+  }
+  function seat() { const b = $('btn-second'); if (!b) return; const a = growButton;
+    if (!touch || !p.owned || !a.offsetWidth) { b.style.display = 'none'; return; }
+    const parent = a.offsetParent;
+    const w = a.offsetWidth, h = a.offsetHeight;
+    const right = (parent?.clientWidth || innerWidth) - a.offsetLeft - w;
+    const bottom = (parent?.clientHeight || innerHeight) - a.offsetTop + 9;
+    const fontSize = getComputedStyle(a).fontSize;
+    Object.assign(b.style, { right: right+'px', bottom: bottom+'px', width: w+'px',
+      height: h+'px', borderColor: '#ffc27a', fontSize, display: 'block' });
+  }
   function take() { composer.strength = cfg.look.strength; composer.threshold = cfg.look.threshold; composer.grade(cfg.look.grade); O.dusk = false; renderer.toneMappingExposure = cfg.look.exposure; size(); }
   function listMarks() { const n = marks.filter(quest.isDone).length; put('secret-count', `${n} / ${marks.length}`); $('secrets').innerHTML = marks.map(m => { const f = quest.isDone(m); return `<li class="${f ? 'found' : ''}"><b>${f || m.kind !== 'find' ? m.name : '???'}</b><span>${f ? 'Stamped' : m.hint || ''}</span></li>`; }).join(''); }
   const act = {
@@ -90,9 +138,9 @@ export async function openShell(host, cfg) {
     if (wantUp) p.form === 1 ? p.shape(1) : wantUp = false; if (p.form !== 1) wantUp = false; view.push = forward;
   }
   function hud() {
-    const k = [p.caught.size, p.found.size, p.hp, p.lit, p.boss, p.owned, p.form, usePad, p.saved?.size].join(); if (k !== stamp) { stamp = k; seat(); put('mass-num', String(p.caught.size)); $('vial-fill').style.transform = $('vial-fill').style.transform = `scaleY(${p.caught.size / total})`; $('forge-fill').style.transform = `scaleX(${p.owned ? 1 : 0})`; $('power-status').hidden = !p.owned; put('pow-name', cfg.power.name); put('forge', p.owned ? usePad ? cfg.power.second ? 'RT / LT' : 'LT' : touch ? 'READY' : cfg.power.second ? 'E / Q' : 'Q' : ''); $('core-stars').innerHTML = coreRow(p.found.size, P.cores.length); put('core-count', `${p.found.size}/${P.cores.length}`); $('cells').querySelectorAll('i').forEach((c, i) => c.classList.toggle('on', i < p.hp)); $('cells').classList.toggle('low', p.hp === 1); $('boss-bar').querySelectorAll('i').forEach((c, i) => c.classList.toggle('gone', i >= 3 - p.lit)); forms.forEach((b, i) => { b.classList.remove('locked'); b.classList.toggle('active', p.form === i + 1); b.setAttribute('aria-pressed', String(p.form === i + 1)); }); body.toggle('mag', p.owned); body.toggle('rippling', p.owned); body.toggle('inflated', false); dress(); }
+    const k = [p.caught.size, p.found.size, p.hp, p.lit, p.boss, p.owned, p.form, usePad, p.saved?.size].join(); if (k !== stamp) { stamp = k; put('mass-num', String(p.caught.size)); $('vial-fill').style.transform = $('vial-fill').style.transform = `scaleY(${p.caught.size / total})`; $('forge-fill').style.transform = `scaleX(${p.owned ? 1 : 0})`; $('power-status').hidden = !p.owned; put('pow-name', cfg.power.name); put('forge', p.owned ? usePad ? cfg.power.second ? 'RT / LT' : 'LT' : touch ? 'READY' : cfg.power.second ? 'E / Q' : 'Q' : ''); $('core-stars').innerHTML = coreRow(p.found.size, P.cores.length); put('core-count', `${p.found.size}/${P.cores.length}`); $('cells').querySelectorAll('i').forEach((c, i) => c.classList.toggle('on', i < p.hp)); $('cells').classList.toggle('low', p.hp === 1); $('boss-bar').querySelectorAll('i').forEach((c, i) => c.classList.toggle('gone', i >= 3 - p.lit)); forms.forEach((b, i) => { b.classList.remove('locked'); b.classList.toggle('active', p.form === i + 1); b.setAttribute('aria-pressed', String(p.form === i + 1)); }); body.toggle('mag', p.owned); body.toggle('rippling', p.owned); body.toggle('inflated', false); dress(); seat(); }
     const c = Math.floor(p.runTime), t = Math.floor(c / 60) + ':' + String(c % 60).padStart(2, '0'); if (t !== clock) put('timer', clock = t);
-    if (touch && cfg.power.second && (seatN = (seatN + 1) % 24) === 0) seat();
+    if (!buttonWatch && touch && cfg.power.second && (seatN = (seatN + 1) % 24) === 0) seat();
     const g = $('garden-guide'), hide = p.mode !== 'run' && p.mode !== 'ride' || p.won, o = hide ? '' : p.objective(), hot = !hide && cfg.hot.includes(o), msg = hide ? '' : p.noticeT > 0 && !hot ? p.notice : o, key = !msg || msg !== o ? '' : cfg.key(o, usePad, touch); if (g.hidden !== !msg) g.hidden = !msg; if (msg) { put('garden-action', msg); put('garden-key', key); g.classList.toggle('duel', hot); g.classList.toggle('urgent', hot); } if (touch) $('btn-magnet').classList.toggle('flash', hot && cfg.powerHot.test(o));
   }
   // --- The next thing to do, shown right on the picture: a lamp over the spot, or an arrow at the edge when it is out of sight
@@ -107,12 +155,76 @@ export async function openShell(host, cfg) {
   // Everything in the level is drawn once behind the loading screen: a graphics card gets each thing ready the first time it is drawn, and in play that would be a stutter
   function firstLook() {
     const s = view.scene, keep = [], seen = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; }; s.traverse(o => { if (o.isLight) keep.push([o, o.visible, o.frustumCulled, seen(o)]); }); for (const k of keep) k[0].visible = k[3];
-    s.traverse(o => { if (o.isLight) return; keep.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); try { renderer.setRenderTarget(composer.readBuffer); renderer.render(s, view.cam); } catch (e) { console.warn('first look', e); } finally { for (const [o, v, c] of keep) { o.visible = v; o.frustumCulled = c; } renderer.setRenderTarget(null); }
+    s.traverse(o => { if (o.isLight) return; keep.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); try {
+      // Compile each material with the real lighting and target format. A tiny
+      // scissor keeps hidden overdraw out of the full-size buffer during warmup.
+      const rt = composer.readBuffer;
+      if (bay) { rt.scissor.set(0, 0, 4, 4); rt.scissorTest = true; }
+      renderer.setRenderTarget(rt);
+      renderer.render(s, view.cam);
+    } catch (e) { console.warn('first look', e); } finally {
+      if (bay) {
+        const rt = composer.readBuffer;
+        rt.scissor.set(0, 0, rt.width, rt.height); rt.scissorTest = false;
+      }
+      for (const [o, v, c] of keep) { o.visible = v; o.frustumCulled = c; } renderer.setRenderTarget(null); }
   }
   // --- The clock
   O.advance = (dt, now = performance.now()) => { gamepad(now); if (O.paused) return; steer(dt); if (stop > 0) stop -= dt; else { acc = Math.min(acc + dt, 0.09); while (acc >= cfg.STEP) { view.remember(p); p.step(cfg.STEP, input); acc -= cfg.STEP; } } view.frame(p, stop > 0 ? dt * 0.1 : dt, acc / cfg.STEP, rig); quest.update(dt); if (!cfg.hub) thread.update(p, dt, quest); hud(); beaconHud(dt); map.hud(dt); map.show(!cineOn && !ended); host.fadeNotes(dt); if (winT > 0 && (winT -= dt) <= 0) finish(); };
   O.draw = () => { composer.time = p.t; if (cfg.look2) { const k = (p.drain || 0) > 0.5; if (k !== O.dusk) { O.dusk = k; composer.grade(k ? cfg.look2.grade : cfg.look.grade); } } composer.beams = 1 - (view.deep?.() || 0); composer.render(); };
-  O.tick = now => { if (cfg.hub && map.isOpen) { map.frame?.(1 / 60); O.dirty = false; last = now; gamepad(now); return; }  const raw = last ? Math.min((now - last) / 1000, 0.3) : 1 / 60; last = now; O.advance(Math.min(raw, 0.065), now); if (O.paused && !O.dirty) return; O.dirty = false; O.draw(); if (!host.fixed && composer.step(raw)) size(); if (raw < 0.12 && !host.fixed && composer.level > 2) { sum += raw; if (++cnt >= 90) { const a = sum / cnt; sum = cnt = 0; slowN = a > 1 / 50 ? slowN + 1 : 0; if (slowN > 1 && budget > 0.55) { budget *= 0.86; slowN = 0; size(); } } } };
+  O.tick = now => {
+    if (cfg.hub && map.isOpen) { map.frame?.(1 / 60); O.dirty = false; last = now; gamepad(now); return; }
+    if (bay) {
+      // Paused menus still read gamepads. Only redraw the scene after a change.
+      if (!O.paused && !pacer.due(now, bay.limit)) return;
+      const dt = last && !O.paused ? Math.min((now - last) / 1000, .3) : 1 / 60;
+      last = now;
+      O.advance(Math.min(dt, .065), now);
+      if (!O.active) return;
+      if (O.paused) {
+        if (O.dirty) { O.dirty = false; O.draw(); }
+        return;
+      }
+      if (bay.sample(dt)) {
+        // Only the pixel-budget tiers resize and invalidate the drawing buffer.
+        if (view.scene.userData.bayTier >= 3 || bay.tier >= 3) size();
+        else { view.scene.userData.bayTier = bay.tier; composer.level = bay.detail; }
+      }
+      O.dirty = false;
+      O.draw();
+      return;
+    }
+    const raw = last ? Math.min((now - last) / 1000, 0.3) : 1 / 60; last = now; O.advance(Math.min(raw, 0.065), now); if (O.paused && !O.dirty) return; O.dirty = false; O.draw(); if (!host.fixed && composer.step(raw)) size(); if (raw < 0.12 && !host.fixed && composer.level > 2) { sum += raw; if (++cnt >= 90) { const a = sum / cnt; sum = cnt = 0; slowN = a > 1 / 50 ? slowN + 1 : 0; if (slowN > 1 && budget > 0.55) { budget *= 0.86; slowN = 0; size(); } } } };
   O.act = act; O.input = input;
-  take(); try { await view.warm(); } catch {} if (cfg.warmOwned) p.owned = true; view.frame(p, 1 / 60, 1, rig); O.draw(); if (!touch) { try { await view.settle?.(); view.frame(p, 1 / 60, 1, rig); } catch (e) { console.warn('settle', e); } firstLook(); } p.owned = false; view.effect('reset', p); rig.reset(); if (cfg.hub) { cfg.start(p, O); body.add('bench'); cam.yaw = Math.PI - p.yaw; if (p.queue.length) p.modeAge = 0; } try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (o && p.load && !host.fixed) { p.load(o); view.remember(p); rig.snap(); resumed = !cfg.hub; } } catch {} view.frame(p, 1 / 60, 1, rig); O.draw(); sfx.setTrack(cfg.track); sfx.unlock(); show('hud', true); show('touch', true); hud(); host.sectorCard(cfg.sector, cfg.name); if (resumed) hint('Picked up where you left off. Restart is in the pause menu.', 4); return O;
+  take();
+  if (bay) host.setLoad(.61, 'Lighting the waterfront');
+  try { await view.warm(); } catch {}
+  if (cfg.warmOwned) p.owned = true;
+  view.frame(p, 1 / 60, 1, rig);
+  O.draw();
+  if (!touch) {
+    if (bay) host.setLoad(.76, 'Opening the night market');
+    try {
+      if (bay) await view.settle?.(bay.mode === 'sharp');
+      else await view.settle?.();
+      view.frame(p, 1 / 60, 1, rig);
+    } catch (e) { console.warn('settle', e); }
+    // Other modes let the Bay warm interior detail on approach.
+    if (!bay || bay.mode === 'sharp') firstLook();
+  }
+  p.owned = false; view.effect('reset', p); rig.reset();
+  if (cfg.hub) { cfg.start(p, O); body.add('bench'); cam.yaw = Math.PI - p.yaw; if (p.queue.length) p.modeAge = 0; } try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (o && p.load && !host.fixed) { p.load(o); view.remember(p); rig.snap(); resumed = !cfg.hub; } } catch {} view.frame(p, 1 / 60, 1, rig); O.draw();
+  if (bay) {
+    // The Bay has its own loading title. Revealing the HUD would replay
+    // the previous world's card, e.g. "The Workbench" across the ferry.
+    $('sector-card').classList.remove('go');
+    host.setLoad(.95, 'Boarding the ferry');
+    await readyToPresent(renderer);
+    if (document.hidden) act.pause(true);
+    host.setLoad(1, 'Thimble Bay');
+  }
+  sfx.setTrack(cfg.track); sfx.unlock(); show('hud', true); show('touch', true); hud();
+  if (!bay) host.sectorCard(cfg.sector, cfg.name);
+  if (resumed) hint('Picked up where you left off. Restart is in the pause menu.', 4);
+  return O;
 }

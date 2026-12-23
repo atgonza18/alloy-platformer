@@ -62,7 +62,33 @@ const bedAt = (x, s) => { const c = hypot(x, s - 292), edge = max(sm(150, 330, a
 function seabed(paint, touch, parts) {
   const g = new Group(), n = touch ? 40 : 84, m = touch ? 26 : 52, P = [], I = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const x = mix(-1, 1, i / n), X = 420 * Math.sign(x) * abs(x) ** 1.35, s = mix(203, 620, (j / m) ** 1.25); P.push(X, bedAt(X, s) - 0.04, -s); } const w = n + 1; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * w + i; I.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); } { const a = P.length / 3; P.push(-420, -10, 5, 420, -10, 5, 420, -10, 300, -420, -10, 300); I.push(a, a + 2, a + 1, a, a + 3, a + 2); }
   const G = new BufferGeometry(); G.setAttribute('position', new Float32BufferAttribute(P, 3)); G.setIndex(I); G.computeVertexNormals(); tint(G, T.sand);
-  const sand = wetMaterial(paint), was = sand.onBeforeCompile; sand.onBeforeCompile = s => { was(s); s.fragmentShader = s.fragmentShader.replace('soak(vWP.xz);', `soak(vWP.xz); { vec2 q = vWP.xz; vec4 a = texture2D(uGrain, mat2(.8, .6, -.6, .8) * q * .0113 + .2), b = texture2D(uGrain, q * .13), c = texture2D(uGrain, q * .9 + uTime * .004); float rip = .5 + .5 * sin(q.y * 1.9 + q.x * .5 + a.r * 22. + b.r * 7.); alb *= .72 + .45 * rip * (1. - puddle); float vein = smoothstep(.030, .0, abs(a.r - .5 + (b.r - .5) * .16)); float dots_ = smoothstep(.66, .74, c.r) * smoothstep(.45, .62, b.a); float beat = .6 + .4 * sin(uTime * .9 + a.a * 30. + length(q - vec2(0., -292.)) * .09); float on = (1. - alive(vWP)) * smoothstep(-206., -214., vWP.z); glow += (vec3(.02, .62, .66) * vein * .85 + mix(vec3(.05, .9, .75), vec3(.55, .16, .95), step(.55, a.a)) * dots_ * .75 + vec3(.0, .17, .20) * smoothstep(.46, .56, puddle * .6 + b.a * .3)) * beat * on; }`); }; sand.customProgramCacheKey = () => 'bay10bed';
+  const sand = wetMaterial(paint), was = sand.onBeforeCompile;
+  sand.onBeforeCompile = s => {
+    was(s);
+    // When the sea drains it leaves broad pools of bioluminescence. Keep the
+    // center of the arena quieter than the tell rings and the boss's face.
+    s.fragmentShader = s.fragmentShader.replace('soak(vWP.xz);', `soak(vWP.xz); {
+      vec2 q = vWP.xz;
+      vec4 a = texture2D(uGrain,mat2(.8,.6,-.6,.8)*q*.0084+.2);
+      vec4 b = texture2D(uGrain,q*.062+uTime*vec2(.001,-.002));
+      float r = length(q-vec2(0.,-292.));
+      float rip = .5+.5*sin(q.y*1.7+q.x*.45+a.r*18.+b.r*4.);
+      alb *= .76+.33*rip*(1.-puddle);
+      float height = a.r-.51+(b.r-.5)*.095;
+      float vein = 1.-smoothstep(.007,.036,abs(height));
+      float fleck = smoothstep(.64,.76,g2.r)*smoothstep(.50,.73,b.a);
+      float pool = smoothstep(.34,.73,a.a*.76+b.a*.24+.18*puddle);
+      float beat = .77+.23*sin(uTime*.77+a.a*23.+r*.068);
+      float on = (1.-alive(vWP))*smoothstep(206.,214.,-vWP.z);
+      float edge = smoothstep(34.,90.,r);
+      float detail = 1.-smoothstep(42.,170.,dist);
+      vec3 phosphor = vec3(.004,.131,.161)*pool
+                    + vec3(.012,.226,.259)*vein*(.28+.72*detail)
+                    + mix(vec3(.041,.46,.41),vec3(.32,.15,.84),a.a)*fleck*detail;
+      glow += phosphor*beat*on*(.72+.38*edge);
+    }`);
+  };
+  sand.customProgramCacheKey = () => 'bay10bed';
   const bed = new Mesh(G, sand); bed.frustumCulled = false; bed.receiveShadow = true; bed.name = 'sea bed'; g.add(bed);
   // sea stars, weed, coral: light of their own when the town is dark
   const glowT = c => ({ tone: c, metal: 2, rough: 1.5, kind: 7 }), star = new BufferGeometry(); { const p = []; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, b = (i + 1) / 10 * TAU, r = i % 2 ? 0.42 : 1, q = i % 2 ? 1 : 0.42; p.push(0, 0.30, 0, sin(a) * r, 0.05, cos(a) * r, sin(b) * q, 0.05, cos(b) * q); } star.setAttribute('position', new Float32BufferAttribute(p, 3)); star.computeVertexNormals(); }
@@ -101,15 +127,66 @@ function mist(paint, touch) { const n = touch ? 12 : 34, g = new PlaneGeometry(1
 
 // ---------------------------------------------------------------- the mirror under everything wet
 function looking(scene, paint, renderer, touch) {
-  const part = touch ? 0.25 : 0.42, rt = new WebGLRenderTarget(512, 288, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true }), C = new PerspectiveCamera(), n = new Vector3(0, 1, 0), c = new Vector3(), v = new Vector3(), tgt = new Vector3(), q4 = new Vector4(), size = new Vector2(), dummy = paint.u.uMir.value, u = paint.u; let nextScan = 0, seen9 = false; C.layers.set(5);
-  const wants = o => { if (o.userData.mirror !== undefined) return o.userData.mirror; if (/^(small|fine|ground|green)$/.test(o.userData.kind || '')) return false; const m = [].concat(o.material)[0], k = m?.userData?.mirror; if (k !== undefined) return k; const key = m?.customProgramCacheKey ? m.customProgramCacheKey() : ''; if (/rooms|lantern/.test(key)) return 2; if (/true$/.test(key) && /bay10/.test(key)) return false; if (m?.own?.uPower) return 2; if (o.isSkinnedMesh || m?.transparent) return false; const g = o.geometry; if (!g?.attributes?.position) return false; if (o.isInstancedMesh) return false; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius > 9; };
-  return { rt, draw(cam, y, t) { if (t > nextScan || t < nextScan - 3) { nextScan = t + 1.7; scene.traverse(o => { if (o.isLight) { o.layers.enable(5); o.layers.enable(6); } else if (o.isMesh || o.isPoints || o.isLine) { const w = wants(o); w ? o.layers.enable(5) : o.layers.disable(5); w === 2 || o.name === 'sky' || o.name === 'fireworks' ? o.layers.enable(6) : o.layers.disable(6); } }); }
-    C.layers.set(touch || cam.position.y - y > 15 ? 6 : 5); // from high up only houses, neon and sky: the rest is a few points wide
-    renderer.getSize(size); const W = max(64, round(size.x * part)), H = max(64, round(size.y * part)); if (rt.width !== W || rt.height !== H) rt.setSize(W, H); c.setFromMatrixPosition(cam.matrixWorld); u.uMirY.value.x = y; if (c.y < y + 0.005) { u.uMirOn.value = 0; return; }
-    v.set(0, 0, -1).applyMatrix4(O.matrixWorld.extractRotation(cam.matrixWorld)); C.position.set(c.x, 2 * y - c.y, c.z); tgt.set(c.x + v.x, 2 * y - (c.y + v.y), c.z + v.z); C.up.set(0, 1, 0).applyMatrix4(O.matrixWorld).reflect(n); C.lookAt(tgt); C.near = cam.near; C.far = cam.far; C.updateMatrixWorld(); C.projectionMatrix.copy(cam.projectionMatrix);
+  const part = touch ? 0.25 : 0.42, rt = new WebGLRenderTarget(512, 288, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true }), C = new PerspectiveCamera(), n = new Vector3(0, 1, 0), c = new Vector3(), v = new Vector3(), tgt = new Vector3(), q4 = new Vector4(), size = new Vector2(), dummy = paint.u.uMir.value, u = paint.u; let nextScan = -1, seen9 = false; C.layers.set(5);
+  const wants = o => { if (o.userData.mirror !== undefined) return o.userData.mirror; if (/^(small|fine|ground|green)$/.test(o.userData.kind || '')) return false; const m = Array.isArray(o.material) ? o.material[0] : o.material, k = m?.userData?.mirror; if (k !== undefined) return k; const key = m?.customProgramCacheKey ? m.customProgramCacheKey() : ''; if (/rooms|lantern/.test(key)) return 2; if (/true$/.test(key) && /bay10/.test(key)) return false; if (m?.own?.uPower) return 2; if (o.isSkinnedMesh || m?.transparent) return false; const g = o.geometry; if (!g?.attributes?.position) return false; if (o.isInstancedMesh) return false; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius > 9; };
+  // The texture, its projection and the heading used for normal distortion travel together.
+  // Surface waves, moving lights and foam remain live on every display frame.
+  const anchor = new Vector3(), aim = new Vector3(), right = new Vector3(), edge = new Vector3();
+  const info = { refreshed: 0, reused: 0 };
+  let stamp = -1, zoom = 0, aspect = 0, plane = 0, layer = 0, stage = 0, bolt = 0, scale = 0;
+  return { rt, info, draw(cam, y, t, force = false, traffic = false) { if (t > nextScan || t < nextScan - 3) { nextScan = t + 1.7; scene.traverse(o => { if (o.isLight) { o.layers.enable(5); o.layers.enable(6); } else if (o.isMesh || o.isPoints || o.isLine) { const w = wants(o); w ? o.layers.enable(5) : o.layers.disable(5); w === 2 || o.name === 'sky' || o.name === 'fireworks' ? o.layers.enable(6) : o.layers.disable(6); } }); }
+    renderer.getSize(size);
+    const tier = scene.userData.bayTier ?? 0;
+    const budget = touch ? 456 : tier>=2 ? 720 : 960;
+    const ratio = min(part,budget/max(1,size.x,size.y));
+    const W = max(64, round(size.x * ratio)), H = max(64, round(size.y * ratio));
+    c.setFromMatrixPosition(cam.matrixWorld);
+    if (c.y < y + .005) { u.uMirOn.value = 0; return; }
+    v.set(0, 0, -1).applyMatrix4(O.matrixWorld.extractRotation(cam.matrixWorld));
+    const nextLayer = touch || c.y - y > 15 || tier >= 3 ? 6 : 5;
+    edge.setFromMatrixColumn(O.matrixWorld,0);
+    const movement = anchor.distanceToSquared(c), turn = min(aim.dot(v),right.dot(edge)), age = t - stamp;
+    const moving = movement > .0004 || turn < .99998 || traffic;
+    const interval = moving ? (tier >= 2 ? .046 : .030) : (touch || tier > 0 ? .064 : .046);
+    // At street level a small displacement exposes a large new patch of road.
+    const limit = min(.235 * clamp(u.uSize.value,.25,2.5), max(.025,(c.y-y)*.078));
+    const phase = u.uDrain.value - u.uBack.value;
+    const compatible = rt.width === W && rt.height === H && zoom === cam.projectionMatrix.elements[5]
+      && aspect === cam.aspect && layer === nextLayer && plane === y && scale === u.uSize.value;
+    if (!force && u.uMirOn.value && compatible && age >= 0 && age < interval
+        && movement < limit * limit && turn > .99935
+        && abs(phase - stage) < .004 && abs(u.uBolt.value.w - bolt) < .06) {
+      info.reused++;
+      return;
+    }
+    if (rt.width !== W || rt.height !== H) rt.setSize(W, H);
+    C.layers.set(nextLayer);
+    u.uMirY.value.set(y, cam.matrixWorld.elements[0], cam.matrixWorld.elements[2], H);
+    C.position.set(c.x, 2 * y - c.y, c.z); tgt.set(c.x + v.x, 2 * y - (c.y + v.y), c.z + v.z); C.up.set(0, 1, 0).applyMatrix4(O.matrixWorld).reflect(n); C.lookAt(tgt); C.near = cam.near; C.far = cam.far; C.updateMatrixWorld(); C.projectionMatrix.copy(cam.projectionMatrix);
     u.uMirM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(C.projectionMatrix).multiply(C.matrixWorldInverse);
     { const m = C.matrixWorldInverse.elements, nx = m[4], ny = m[5], nz = m[6]; tgt.set(0, y - 0.02, 0).applyMatrix4(C.matrixWorldInverse); q4.set(nx, ny, nz, -(nx * tgt.x + ny * tgt.y + nz * tgt.z)); } const e = C.projectionMatrix.elements, qx = (Math.sign(q4.x) + e[8]) / e[0], qy = (Math.sign(q4.y) + e[9]) / e[5], qw = (1 + e[10]) / e[14]; q4.multiplyScalar(2 / (q4.x * qx + q4.y * qy - q4.z + q4.w * qw)); e[2] = q4.x; e[6] = q4.y; e[10] = q4.z + 1; e[14] = q4.w; C.projectionMatrixInverse.copy(C.projectionMatrix).invert();
-    const was = renderer.getRenderTarget(), auto = renderer.autoClear, sa = renderer.shadowMap.autoUpdate, sn = renderer.shadowMap.needsUpdate, see = u.uSee.value.w; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false; renderer.autoClear = true; u.uSee.value.w = 0; u.uMirOn.value = 0; u.uMir.value = dummy; renderer.setRenderTarget(rt); const still9 = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = still9 && !seen9; seen9 = true; /* where everything stood a frame ago is good enough for a puddle */ renderer.render(scene, C); scene.matrixWorldAutoUpdate = still9; renderer.setRenderTarget(was); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = sa; renderer.shadowMap.needsUpdate = sn; u.uSee.value.w = see; u.uMir.value = rt.texture; u.uMirOn.value = 1; }, off() { u.uMirOn.value = 0; } };
+    const was = renderer.getRenderTarget(), auto = renderer.autoClear, shadows = renderer.shadowMap,
+      sa = shadows.autoUpdate, sn = shadows.needsUpdate, see = u.uSee.value.w, still = scene.matrixWorldAutoUpdate;
+    try {
+      shadows.autoUpdate = shadows.needsUpdate = false;
+      renderer.autoClear = true; u.uSee.value.w = 0; u.uMirOn.value = 0; u.uMir.value = dummy;
+      renderer.setRenderTarget(rt);
+      scene.matrixWorldAutoUpdate = still && !seen9;
+      renderer.render(scene, C);
+      seen9 = true; anchor.copy(c); aim.copy(v); right.copy(edge);
+      zoom = cam.projectionMatrix.elements[5]; aspect = cam.aspect; stamp = t; plane = y;
+      layer = nextLayer; stage = phase; scale = u.uSize.value; bolt = u.uBolt.value.w;
+      u.uMir.value = rt.texture; u.uMirOn.value = 1;
+      info.refreshed++;
+    } finally {
+      scene.matrixWorldAutoUpdate = still;
+      renderer.setRenderTarget(was); renderer.autoClear = auto;
+      shadows.autoUpdate = sa; shadows.needsUpdate = sn; u.uSee.value.w = see;
+    }
+  }, off() { u.uMirOn.value = 0; }, dispose() {
+    rt.dispose(); u.uMir.value = dummy; u.uMirOn.value = 0;
+  } };
+
 }
 
 // ---------------------------------------------------------------- the dark at the foot of the houses (one picture of the plan), cones of light under the lamps, soft shadows under everything that moves
@@ -130,6 +207,9 @@ export function growWorld(scene, paint, parts, { touch = false, renderer = paint
   const shade = stillShade(paint, touch, { x: 100, y0: -1, y1: 64, z0: -212, z1: 34 }), plan = lightMap(paint, touch, blocks), dark = smudges(paint, parts.traffic); paint.u.uPlan.value = feetOf(paint, blocks); let cone = null;
   const sky = add(heaven(paint, touch)); root.add(suburbs(paint, touch));
   const seaG = plate([[-98, 98, 203, 420], [-400, -98, 203, 420], [98, 400, 203, 420], [-400, 400, 420, 700, 4], [-1500, -400, 203, 700, 20], [400, 1500, 203, 700, 20], [-1500, 1500, 700, 1700, 25], [-1500, 1500, -1100, -120, 25], [-400, 400, -120, -30, 2], [-400, -60, -30, 8, 2], [60, 400, -30, 8, 2], [-60, 60, -30, 8, 1], [-100, 100, 8, 203, 8]], touch ? 16 : 6.5), seaM = waterMaterial(paint, { wave: 0.13 }), sea = add(new Mesh(seaG, seaM), 'sea', false), bed = seabed(paint, touch, parts); root.add(bed);
+  // The sea spans the full city. Render it after opaque streets, decks and
+  // buildings but before the sky so depth rejection saves the wave shader.
+  sea.renderOrder = 4;
   const fly = floaters(paint, touch); root.add(fly); const fire = add(rockets(paint, touch)), rain = add(shower(paint, touch)), strike = add(flash()), beam = add(beams(paint, touch)), fog = add(mist(paint, touch)), mir = !renderer ? null : looking(scene, paint, renderer, touch);
   add(dark.m, 'contact shadows', false);
   const cols = [NEON.coral, NEON.amber, NEON.magenta, NEON.mint, NEON.blue, NEON.violet, [1, 0.75, 0.45]], info = {};
@@ -141,6 +221,8 @@ export function growWorld(scene, paint, parts, { touch = false, renderer = paint
   // Warning lamps for the dark
   const posts = [], post = (x, s) => { if (blocks.some(q => abs(q.x - x) < q.w / 2 + 0.4 && abs(q.s - s) < q.d / 2 + 0.4)) return; posts.push({ x, s, y: 0, r: 2.6, col: [1.1, 0.34, 0.06], on: 2 }); paint.light(x, 1.4, s, [1, 0.4, 0.1], 7.5, 0.7, 1); }; for (let s = 30; s < 203; s += 15.5) for (const e of [-14.2, 14.2]) post(e, s); for (let x = -84; x <= 84; x += 14) if (abs(x) > 16) { post(x, 203.6); post(x, 1.6); } for (const s of [57, 83, 109, 135, 161, 187]) for (const x of [-72, -46, 46, 72]) post(x, s);
   const pm = add(new InstancedMesh(join([tube(0.34, 0.30, 0.10, 0, 0, 0, T.black, 8), tube(0.05, 0.05, 0.72, 0, 0.08, 0, T.taxi, 6), box(0.42, 0.13, 0.05, 0, 0.42, 0, T.white), tint(soft(new SphereGeometry(0.15, 8, 6).translate(0, 0.90, 0)), { ...T.emergency, rough: 4.2 })]), metalMaterial(paint, { duck: true }), posts.length), 'warning lamps', !touch); posts.forEach((q, i) => pm.setMatrixAt(i, put(q.x, 0, -q.s, 1, 1, 1, hash(i, 3) * 6))); const ph = add(glows(paint, posts.map(q => ({ ...q, y: 0.95 }))), 'warning halos', false);
+  const boats = (parts.traffic || []).filter(q => q.kind === 'boat');
+  let grounded = false;
   function frame(p, cam, a, b) {
     let dt = b ?? a ?? 0.016; const t = p.t ?? 0; if (last < 0) { back = p.won ? 1 : 0; moon = p.won ? 1 : 0; } const step = clamp(t - last, 0, 0.1); last = t; W.cam = cam; const k = clamp(p.drain || 0), size = p.size || 1, cs = -cam.position.z;
     // timetable
@@ -158,8 +240,55 @@ export function growWorld(scene, paint, parts, { touch = false, renderer = paint
     if (renderer) { if (paint.stale) { fallback(); if (cone) { root.remove(cone); cone.geometry.dispose(); cone.material.dispose(); } cone = cones(paint, touch); if (cone) add(cone, 'lamp cones', false); plan.bake(renderer); } if (!shaded) { shaded = true; scene.updateMatrixWorld(); if (!shade.size) scene.traverse(o => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.userData.still === false || o.userData.moves) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (o.isInstancedMesh || g.boundingSphere.radius < 9) return; shade.add(o); o.castShadow = false; }); info.shade = shade.size; } shade.draw(renderer); }
     // things
     sky.material.uniforms.uMoon.value = moon; sea.position.y = lvl; bed.visible = lvl < -6; const f = fly.userData; f.sky.visible = back > 0.5 || k < 0.6; f.boats.visible = k < 0.75 || back > 0.6; f.boats.position.y = f.ships.position.y = lvl; f.ships.position.x = 26 * sin(t * 0.011); rain.visible = u.uRain.value > 0.1; pm.visible = ph.visible = k > 0.33 && back < 0.75; { const s = sm(0.36, 0.48, k) * (1 - sm(0.45, 0.7, back)); pm.position.y = -1.2 * (1 - s); } beam.visible = storm < 0.9; dark.draw(p, cam); if (cone) cone.visible = !p.pocket && (k < 0.6 || back > 0.02) && size < 6; const inside = !!p.pocket; fog.visible = !inside; root.visible = !inside || p.pocket.sky === true || p.pocket.open === true;
-    { const w = seaM.own.uWakes.value, wet = (x, s) => s > 204 || s < -28, on = p.wade || (size > 3 && (p.y ?? 0) < -1 && wet(p.x, p.s) ? 1 : 0); const sp = min(1, hypot(p.vx || 0, p.vs || 0) / 8); w[0].set(p.x ?? 0, -(p.s ?? 0), 3.2 * max(0.4, size / 4), on * (0.45 + 0.55 * sp)); w[1].set(0, -300, 30, k < 0.6 ? 0.32 : 0); let j = 2; for (const id in p.trafficAt || {}) { const q = p.trafficAt[id]; if (j < 4 && q && (q.s > 204 || q.s < -24)) w[j++].set(q.x, -q.s, 4, 0.55); } while (j < 4) w[j++].w = 0; }
-    if (mir && !globalThis.__noMirror) { const over = p.pocket ? 0 : cs > 207 || cs < -29 || (p.s ?? 0) > 206 || (p.s ?? 0) < -29 && cs < -25, y = over ? (k > 0.88 && back < 0.6 ? -10 : lvl) : 0; if (p.pocket || cam.position.y > (touch ? 16 : 120)) mir.off(); else { cam.updateMatrixWorld(); mir.draw(cam, y, t); } }
+    // The shallow water on paving remembers a recent step, not the current
+    // player position. Never drag a ring across the street with a moving Kiln.
+    const stamp = u.uPrint.value;
+    const foot = !!p.ground && !p.pocket && !p.riding && (p.y ?? 0)<1.2;
+    if (t<stamp.z || p.pocket) stamp.w = 0;
+    const speed = hypot(p.vx || 0, p.vs || 0);
+    if (foot && (!grounded || (speed>.92 && t-stamp.z>.39))) {
+      stamp.set(p.x ?? 0, -(p.s ?? 0), t, clamp(size,.30,7));
+    }
+    grounded = foot;
+    const w = seaM.own.uWakes.value, keels = seaM.own.uKeels.value;
+    const wading = p.wade || (size>3 && (p.y ?? 0)<-1 && (p.s>204 || p.s < -28));
+    w[0].set(p.x ?? 0, -(p.s ?? 0), max(1.28,size*.8), wading ? .45+.55*min(1,speed/8) : 0);
+    w[1].set(0,-300,17,k<.6 || back>.7 ? .54 : 0);
+    // A fixed two-boat shader budget. Select by camera distance on the CPU,
+    // without allocating or sorting. The active ferry out front counts too.
+    let first = null, second = null, d1 = 150*150, d2 = d1;
+    for (const boat of boats) {
+      const q = p.trafficAt?.[boat.id];
+      if (!q || q.k<=.01 || lvl < -5.) continue;
+      const sq = (q.x-cam.position.x)**2+(q.s-cs)**2;
+      if (sq<d1) { second = first; d2 = d1; first = boat; d1 = sq; }
+      else if (sq<d2) { second = boat; d2 = sq; }
+    }
+    for (let i=0;i<2;i++) {
+      const boat = i===0 ? first : second;
+      if (!boat) { w[i+2].w = 0; continue; }
+      const q = p.trafficAt[boat.id], dir = q.dir ?? 1;
+      w[i+2].set(q.x,-q.s,boat.d*.45,q.k*.84);
+      keels[i].set(sin(q.yaw)*dir,cos(q.yaw)*dir,min(1,q.v/6),boat.w*.34);
+    }
+    if (mir && globalThis.__noMirror) mir.off();
+    else if (mir) {
+      const over = cs > 207 || cs < -29 || (p.s ?? 0) > 206 || (p.s ?? 0) < -29 && cs < -25;
+      const y = over ? (k > .88 && back < .6 ? -10 : lvl) : 0;
+      if (p.pocket || cam.position.y > (touch ? 16 : 120)) mir.off();
+      else {
+        cam.updateMatrixWorld();
+        let traffic = false;
+        for (const id in p.trafficAt) {
+          const vehicle = p.trafficAt[id];
+          if (vehicle && vehicle.k > .1 && vehicle.v > 1 &&
+              abs(vehicle.x - cam.position.x) < 13 && abs(vehicle.s - cs) < 13) { traffic = true; break; }
+        }
+        mir.draw(cam, y, t, false, traffic);
+      }
+    }
   }
-  W = { frame, root, sun, amb, shade, blockers: [], boom, bolt, glowNear, info, sky, back: undefined, moon: undefined, moonAt: sky.userData.own.uMoonAt.value, sea: -3, storm: 0, mirror: c => mir?.draw(c, u.uMirY.value.x, last), ready: Promise.resolve() }; return W;
+  info.reflections = mir?.info;
+  function dispose() { mir?.dispose(); shade.dispose(); plan.dispose(); }
+  W = { frame, dispose, root, sun, amb, shade, blockers: [], boom, bolt, glowNear, info, sky, back: undefined, moon: undefined, moonAt: sky.userData.own.uMoonAt.value, sea: -3, storm: 0, mirror: c => mir?.draw(c, u.uMirY.value.x, last, true), ready: Promise.resolve() }; return W;
 }

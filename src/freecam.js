@@ -9,7 +9,13 @@ export function freeCam({ cam, keyboardLook, follow, followZoom, coarse }) {
   const box = (x0, x1, y0, y1, z0, z1) => { const b = boxes[nb] ||= {}; b.x0 = x0 - RR; b.x1 = x1 + RR; b.y0 = y0 - RR; b.y1 = y1 + RR; b.z0 = z0 - RR; b.z1 = z1 + RR; if (last.x > b.x0 && last.x < b.x1 && last.y > b.y0 && last.y < b.y1 && last.z > b.z0 && last.z < b.z1) return; nb++; };
   function gather(p, t, far) {
     nb = ns = 0; const live = d => !(p.size > 3 && d.fine) &&  !(d.ink && d.ink !== p.side) && !(d.pop !== undefined && !(p.pops?.[d.pop] > 0.6)) && d.kind !== 'bounce';
-    for (const d of world.decks) { const hx = d.w ? d.w / 2 : d.r * 0.88, hs = d.d ? d.d / 2 : d.r * 0.88; if (abs(d.x - t.x) > far + hx || abs(-d.s - t.z) > far + hs || abs(d.y - t.y) > far + 1 || !live(d)) continue; const up = (d.side ?? 1) > 0; box(d.x - hx, d.x + hx, up ? d.y - 0.95 : d.y, up ? d.y - 0.02 : d.y + 0.95, -d.s - hs, -d.s + hs); }
+    for (const d of world.decks) { const hx = d.w ? d.w / 2 : d.r * 0.88, hs = d.d ? d.d / 2 : d.r * 0.88; if (abs(d.x - t.x) > far + hx || abs(-d.s - t.z) > far + hs || abs(d.y - t.y) > far + 1 || !live(d)) continue; const up = (d.side ?? 1) > 0;
+      // In the market a thin canvas projects out over the footpath. A full
+      // slab and the usual clearance would force the lens into Kiln's back.
+      const canvas = world.fitAwnings && d.kind === 'awning' && d.fine, saved = RR;
+      if (canvas) RR = min(.12, RR);
+      box(d.x - hx, d.x + hx, up ? d.y - (canvas ? (d.h || .3) : .95) : d.y, up ? d.y - .02 : d.y + .95, -d.s - hs, -d.s + hs);
+      RR = saved; }
     for (const w of world.walls) { if (p.size > 3 && w.fine || abs(w.x - t.x) > far + w.w || abs(-w.s - t.z) > far + w.d || w.y0 > t.y + far || w.y1 < t.y - far || w.pop !== undefined && p.pops?.[w.pop] > 0.6 || w.popIn !== undefined && !(p.pops?.[w.popIn] > 0.6)) continue; box(w.x - w.w / 2, w.x + w.w / 2, w.y0, w.y1, -w.s - w.d / 2, -w.s + w.d / 2); }
     for (const q of world.piles) if (!p.broken?.has?.(q) && abs(-q.s - t.z) < far + 1 && abs(q.x - t.x) < far + q.r + 1.2) box(q.x - q.r - 1, q.x + q.r + 1, q.side > 0 ? q.y : q.y - 5.4, q.side > 0 ? q.y + 5.4 : q.y, -q.s - 0.7, -q.s + 0.7);
     for (const q of world.gates) if (!q.broken && q.high && abs(-q.s - t.z) < far + 1 && abs(q.x - t.x) < far + q.w && abs(q.y - t.y) < far + 5) box(q.x - q.w / 2, q.x + q.w / 2, q.y + (q.clear || 0), q.y + q.high, -q.s - q.thick / 2, -q.s + q.thick / 2);

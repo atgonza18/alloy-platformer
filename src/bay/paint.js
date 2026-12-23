@@ -93,11 +93,29 @@ vec3 house(vec3 p, vec3 R, float rough){ float w = storm(), k = clamp(rough * 1.
   vec3 c = mix(wall, sky, t.a) + t.rgb * a * (.22 + mix(.85, .55, k) * min(gm, 1.6)) * mix(vec3(1.), g / max(gm, .05), .35); return c + g * flat_ * mix(.13, .60, k); }
 vec3 house(vec3 R, float rough){ return house(uHeroP, R, rough); }
 // The picture upside down in wet ground. blur 0..1 draws it out towards the viewer. Needs the plane this ground lies in (uMirY); elsewhere the painted town and the baked light do it.
-vec3 mirrored(vec3 p, vec3 N, vec3 V, float blur){ vec3 R = reflect(-V, N); R.y = abs(R.y); if (uMirOn > .5 && abs(p.y - uMirY.x) < .7) { vec4 q = uMirM * vec4(p.x, uMirY.x, p.z, 1.); vec2 u = q.xy / q.w + vec2(N.x, N.z) * vec2(.30, .42); float px = float(textureSize(uMir, 0).y), st = blur * .060, l = max(0., log2(st * px * .9 + .6)); vec3 s = vec3(0.); float n_ = 0.; for (int i = 0; i < 5; i++) { float k = (float(i) - 1.5) * st, w = 1. / (1. + abs(k) * 16.); s += min(textureLod(uMir, u + vec2(0., k), l).rgb, vec3(6.)) * w; n_ += w; } return s / n_; }
+vec3 mirrored(vec3 p, vec3 N, vec3 V, float blur){
+  vec3 R = reflect(-V, N); R.y = abs(R.y);
+  if (uMirOn > .5 && abs(p.y - uMirY.x) < .7) {
+    vec4 q = uMirM * vec4(p.x, uMirY.x, p.z, 1.);
+    vec2 uv = q.xy / max(q.w, .001);
+    // Reproject in the cached camera's basis. Ripple crests stay fixed in the
+    // harbour even while the player turns. Fade distortion at the image border.
+    vec2 axis = uMirY.yz;
+    vec2 bend = vec2(dot(N.xz,axis), dot(N.xz,vec2(-axis.y,axis.x)));
+    vec2 room = max(vec2(0.), .5 - abs(uv-.5));
+    uv += clamp(bend * vec2(.23,.37), -room, room);
+    // Three soft vertical taps, exploiting the mirror's existing mip chain.
+    float st = blur*.046, lod = max(0., log2(.84 + st*uMirY.w*.70));
+    vec2 off = vec2(0., min(st,room.y));
+    vec3 mid = min(textureLod(uMir,uv,lod).rgb, vec3(5.));
+    vec3 pos = min(textureLod(uMir,uv+off,lod).rgb, vec3(5.));
+    vec3 neg = min(textureLod(uMir,uv-off,lod).rgb, vec3(5.));
+    return .5 * mid + .25 * (pos + neg);
+  }
   vec3 h = normalize(vec3(R.x, .001, R.z)), s = vec3(0.); float sky = 0., l = 1.4 + blur * 2.4; for (int i = 0; i < 3; i++) { float k = float(i) - 1., w = i == 1 ? .5 : .25; vec4 t = townAt(normalize(vec3(R.x, clamp(R.y * exp2(k * (.25 + blur * .9)), .012, .95), R.z)), l); s += t.rgb * w; sky += t.a * w; }
   float tk = 2.6 / max(R.y, .08), a = alive(p); vec3 g = glowOf(p + h * min(tk * .5, 30.) + vec3(0., 1., 0.)) * .8 + glowOf(p + h * min(tk, 60.) + vec3(0., 1., 0.)); float gm = max(g.r, max(g.g, g.b)); vec3 c = mix(vec3(.030, .028, .070) + g * .22, airOf(vec3(R.x, max(R.y, .02), R.z)), sky) + s * a * (.20 + .60 * min(gm, 1.6)) * mix(vec3(1.), g / max(gm, .05), .4) + g * .30; return c / (1. + .25 * max(c.r, max(c.g, c.b))); }
 `.replace('uniform float uShadeOn, uMirOn, uSize;', 'uniform float uShadeOn, uMirOn;\n#ifndef SIZED\nuniform float uSize;\n#endif\n');
-export const OWN = ['uTime', 'uHush', 'uDawn', 'uSea', 'uDrain', 'uBack', 'uRain', 'uWet', 'uBolt', 'uPock', 'uPockC', 'uBoom', 'uBoomC', 'uShade', 'uShadeM', 'uShadeOn', 'uMir', 'uMirM', 'uMirOn', 'uMirY', 'uPano', 'uPlan', 'uSize', 'uGrain', 'uCity', 'uCityA', 'uKey', 'uSee', 'uSee0', 'uSeeY', 'uLamp', 'uHero', 'uHeroK', 'uHeroC'];
+export const OWN = ['uTime', 'uHush', 'uDawn', 'uSea', 'uDrain', 'uBack', 'uRain', 'uWet', 'uPrint', 'uBolt', 'uPock', 'uPockC', 'uBoom', 'uBoomC', 'uShade', 'uShadeM', 'uShadeOn', 'uMir', 'uMirM', 'uMirOn', 'uMirY', 'uPano', 'uPlan', 'uSize', 'uGrain', 'uCity', 'uCityA', 'uKey', 'uSee', 'uSee0', 'uSeeY', 'uLamp', 'uHero', 'uHeroK', 'uHeroC'];
 export const uni = paint => Object.fromEntries(OWN.map(k => [k, paint.u[k]]));
 
 // 256 x 256, repeats. r soft bumps, gb their slope, a slow wide clouds
@@ -119,8 +137,8 @@ function town() {
 }
 export async function loadPaint(renderer, env) {
   const g = grain(), see = { value: new Vector4() }, v4 = (...a) => ({ value: new Vector4(...a) }), one = v => ({ value: v }), dot = (...c) => { const t = new DataTexture(new Uint8Array(c), 1, 1, RGBAFormat); t.needsUpdate = true; return t; };
-  const u = { uTime: one(0), uHush: one(0), uDawn: one(0), uSea: one(-3), uDrain: one(0), uBack: one(0), uRain: one(0), uWet: one(1), uBolt: v4(0, 1, 0, 0), uPock: v4(0, -999, 0, 0), uPockC: v4(1, 0.7, 0.4, 1), uBoom: one([0, 1, 2].map(() => new Vector4(0, 80, -300, 0))), uBoomC: one([0, 1, 2].map(() => new Vector3(1, 0.6, 0.3))),
-    uSize: one(1), uGrain: one(g), uPano: one(town()), uPlan: one(dot(255, 0, 0, 255)), uEnv: one(env), uKey: v4(1, 1, 1, 1), uCity: one(dot(60, 40, 34, 20)), uCityA: v4(-104, -44, 1 / 208, 1 / 262), uMir: one(dot(20, 14, 40, 255)), uMirM: one(new Matrix4()), uMirOn: one(0), uMirY: v4(0, 0, 0, 0), uShade: one(null), uShadeM: one(new Matrix4()), uShadeOn: one(0), uLamp: one([0, 1, 2, 3].map(() => new Vector4(0, -999, 0, 0))), uHero: one(new Vector3(0, -99, 0)), uHeroK: one(0), uHeroC: one(new Color(1.5, 0.80, 0.30)), uSee: see, uSee0: see, uSeeY: one(new Vector2(0, 1)) };
+  const u = { uTime: one(0), uHush: one(0), uDawn: one(0), uSea: one(-3), uDrain: one(0), uBack: one(0), uRain: one(0), uWet: one(1), uPrint: v4(0, 0, -1, 0), uBolt: v4(0, 1, 0, 0), uPock: v4(0, -999, 0, 0), uPockC: v4(1, 0.7, 0.4, 1), uBoom: one([0, 1, 2].map(() => new Vector4(0, 80, -300, 0))), uBoomC: one([0, 1, 2].map(() => new Vector3(1, 0.6, 0.3))),
+    uSize: one(1), uGrain: one(g), uPano: one(town()), uPlan: one(dot(255, 0, 0, 255)), uEnv: one(env), uKey: v4(1, 1, 1, 1), uCity: one(dot(60, 40, 34, 20)), uCityA: v4(-104, -60, 1 / 208, 1 / 278), uMir: one(dot(20, 14, 40, 255)), uMirM: one(new Matrix4()), uMirOn: one(0), uMirY: v4(0, 0, 0, 0), uShade: one(null), uShadeM: one(new Matrix4()), uShadeOn: one(0), uLamp: one([0, 1, 2, 3].map(() => new Vector4(0, -999, 0, 0))), uHero: one(new Vector3(0, -99, 0)), uHeroK: one(0), uHeroC: one(new Color(1.5, 0.80, 0.30)), uSee: see, uSee0: see, uSeeY: one(new Vector2(0, 1)) };
   const none = new DepthTexture(1, 1, UnsignedIntType); none.compareFunction = 515; none.needsUpdate = true; u.uShade.value = none; const list = [], paint = { u, env, renderer, grain: g, lights: list, stale: true, light(x, y, s, col, reach = 9, power = 1, dark = 0) { list.push([x, y, s, ...col, reach, power, dark]); paint.stale = true; }, relight() { paint.stale = true; }, spots: [], spotN: 0, still: [], contact(x, s, y, r, k = 0.6, long = 1, yaw = 0) { const n = paint.spotN++; if (n >= 220) { paint.spotN = 220; return; } const a = paint.spots[n] || (paint.spots[n] = [0, 0, 0, 0, 0, 0, 0]); a[0] = x; a[1] = s; a[2] = y; a[3] = r; a[4] = k; a[5] = long; a[6] = yaw; }, contactStill(x, s, y, r, k = 0.6, long = 1, yaw = 0) { paint.still.push([x, s, y, r, k, long, yaw]); } }; return paint;
 }
 const bind = (s, paint, own) => { for (const k of OWN) s.uniforms[k] = paint.u[k]; Object.assign(s.uniforms, own); };
@@ -159,7 +177,17 @@ void stuff(vec3 fin, vec3 lp, vec3 ln){ float k = fin.z; vec2 q = face(k > 7.5 &
   else if (k < 1.5) { nap = 1.; napC = alb * 2.4 + .05; float cr = smoothstep(.35, .75, g1.a + (g2.r - .5) * .5); alb *= .66 + .5 * cr; gr += (g1.gb - .5) * .5; rough = 1.; }
   else if (k < 2.5) { float w = (lp.x + lp.y * 1.3 + lp.z) * 7., t = fract(w), s = 1. - smoothstep(.3, 1.4, fwidth(w)); alb *= mix(1., .45 + .85 * sin(t * 3.1416), s); metal = fin.x * .8; }
   else if (k < 3.5) { coat = 1.; alb *= .90 + .2 * g1.a; gr *= .10; rough += (g2.r - .5) * .06; }
-  else if (k < 4.5) { float px = q.x * 1.6, id = floor(px), pf = fract(px), w = textureLod(uGrain, vec2(q.x * 1.5 + id * .37, q.y * .07 + hash1(id)), log2(max(1., 256. * max(fwidth(q.x) * 1.5, fwidth(q.y) * .1)))).r, s = 1. - smoothstep(.2, .8, fwidth(px)); alb *= (.50 + 1.0 * w) * (.82 + .36 * hash1(id + 4.)) * mix(1., smoothstep(.0, .05, min(pf, 1. - pf)) * .65 + .35, s); gr.x += (pf < .06 ? -.4 : pf > .94 ? .4 : 0.) * s; coat = .35 * step(fin.y, .75); rough = .45; }
+  else if (k < 4.5) {
+    float px = q.x*1.6, id = floor(px), side = fract(px)-.5;
+    float s = 1. - smoothstep(.2,.8,fwidth(px));
+    float v = hash1(id+4.), bend = .065*g1.a + .018*g1.r;
+    vec4 wood = textureLod(uGrain,vec2(q.x*.86+bend+id*.37,q.y*.075+v),
+      log2(max(1.,256.*max(fwidth(q.x)*.86,fwidth(q.y)*.075))));
+    float edge = smoothstep(.428,.51,abs(side))*s;
+    alb *= (.68+.60*wood.r) * mix(1.,.82+.36*v,s) * (1.-.58*edge);
+    gr.x += (.13*(wood.g-.5) - .22*edge*sign(side))*s;
+    coat = .39*step(fin.y,.75); rough = .46-.11*wood.r;
+  }
   else if (k < 5.5) { alb *= .82 + .36 * g1.r; }
   else if (k < 6.5) { vec4 b = texture2D(uGrain, q * vec2(.31, 1.1)); alb *= .80 + .26 * b.r + .18 * g1.a; gr += (b.gb - .5) * .12; }
   else if (k < 7.5) { float al = alive(vWP), on = fin.x < .5 ? al : fin.x < 1.5 ? 1. : 1. - al, fl = .94 + .06 * sin(uTime * 7. + vWP.x * 3. + vWP.z * 5.); glow = alb * fin.y * (.03 + .97 * on) * fl * mix(1., .55 + .6 * max(0., dot(Ng, normalize(cameraPosition - vWP))), .7); alb *= .30; coat = .6; rough = .2; }
@@ -176,11 +204,86 @@ void stuff(vec3 fin, vec3 lp, vec3 ln){ float k = fin.z; vec2 q = face(k > 7.5 &
   else if (k < 19.5) { alb *= .8 + .4 * g2.r; coat = .5; rough = .35; }
   else if (k < 20.5) { vec4 b = texture2D(uGrain, q * 3.7), c = texture2D(uGrain, q * 13.); float near_ = smoothstep(22., 3., dist / max(1., uSize)); alb *= (.72 + .5 * g1.a) * mix(1., .45 + 1.1 * b.r, .75); alb += vec3(.10, .09, .10) * smoothstep(.62, .72, b.r) * near_ * alb.b * 4.; float cr = smoothstep(.007, .0, abs(texture2D(uGrain, q * .045).r - .5 + (g2.r - .5) * .06)) * smoothstep(.50, .62, g1.a); alb *= 1. - .5 * cr; gr = (b.gb - .5) * .34 + (c.gb - .5) * .30 * near_ + (g1.gb - .5) * .05; if (uSize < .5) { vec4 d = texture2D(uGrain, q * 41.); alb *= .55 + .9 * d.r; gr += (d.gb - .5) * .5; } coat = .35; rough = .3; }
   else if (k < 21.5) { vec2 u = q / vec2(1.3, .9); u.x += .5 * mod(floor(u.y), 2.); vec2 id = floor(u), f = min(fract(u), 1. - fract(u)) * vec2(1.3, .9); float s = 1. - smoothstep(.2, .8, fwidth(u.y)), j = smoothstep(.030, .008, min(f.x, f.y)) * s, r = hash2(id); vec4 b = texture2D(uGrain, q * 2.9); alb *= mix(1., .80 + .42 * r, s) * (.62 + .5 * b.r + .2 * g1.a); alb = mix(alb, alb * vec3(1.18, .98, .86), step(.72, r) * s); alb = mix(alb, vec3(.020, .024, .026) + vec3(.012, .035, .008) * step(.5, g1.r), j); gr = (b.gb - .5) * .16 + (vec2(r, hash2(id + 3.)) - .5) * .035 * s; if (uSize < .5) { vec4 d = texture2D(uGrain, q * 29.); alb *= .6 + .8 * d.r; gr += (d.gb - .5) * .4; } ao *= 1. - .5 * j; coat = .4; rough = .25; }
-  else if (k < 22.5) { vec2 u = q / vec2(.44, .30); u.x += .5 * mod(floor(u.y), 2.); vec2 id = floor(u), f = fract(u) - .5; float s = 1. - smoothstep(.25, .9, fwidth(u.y)), d = length(f * vec2(.9, 1.)), r = hash2(id); alb *= mix(1., (.65 + .7 * r) * smoothstep(.62, .40, d) + .12, s) * (.8 + .4 * g2.r); gr = (f * 1.1 * smoothstep(.2, .5, d)) * s + (g2.gb - .5) * .1; coat = .7; rough = .18; }
-  else if (k < 23.5) { float px = q.y * 2.6, id = floor(px), pf = fract(px), qx = q.x * .24 + hash1(id) * 5., jd = floor(qx), s = 1. - smoothstep(.2, .8, fwidth(px)), r = hash2(vec2(id, jd)), grn = textureLod(uGrain, vec2(q.x * .10 + r * 3., q.y * 1.7 + r * 9.), log2(max(1., 256. * 1.7 * fwidth(q.y)))).r, gap = max(smoothstep(.07, .0, min(pf, 1. - pf)), smoothstep(.02, .0, min(fract(qx), 1. - fract(qx)))) * s; alb *= mix(1., (.62 + .65 * r) * (.5 + 1.0 * grn), s * .6 + .4) * (1. - .75 * gap); gr = vec2(0., pf < .07 ? -.4 : pf > .93 ? .4 : 0.) * s + (g2.gb - .5) * .06; coat = .5; rough = .22; }
+  else if (k < 22.5) {
+    // Dressed setts. A flattened crown catches reflected shop signs, a narrow
+    // chamfer rolls into the dark joint. Let the profile fade into the mip.
+    vec2 u = q/vec2(.49,.31);
+    float s = 1.-smoothstep(.17,.74,fwidth(u.y));
+    u.x += .5*mod(floor(u.y),2.);
+    vec2 f = (fract(u)-.5)*vec2(.49,.31);
+    float r = hash2(floor(u));
+    vec2 edge = max(vec2(0.),abs(f)-vec2(.183,.093));
+    float rim = length(edge) + (g2.r-.5)*.015;
+    float joint = smoothstep(.046,.066,rim)*s;
+    alb *= mix(1.,(.74+.55*r),s)*(.80+.41*g2.r)*(1.-.71*joint);
+    alb *= mix(vec3(.90,.97,1.09),vec3(1.11,1.,.92),g1.a);
+    gr = (g2.gb-.5)*.10 - (f*.36 + 5.2*edge*sign(f))*s;
+    coat = .66; rough = .28+.13*g1.r;
+  }
+  else if (k < 23.5) {
+    // Waxed ferry planks, staggered end-grain, paired brass pegs and caulking.
+    vec2 board = vec2(4.10,.435), uv = q/board;
+    float row = floor(uv.y);
+    uv.x += hash1(row)*5.;
+    vec2 f = fract(uv)-.5, seam = (.5-abs(f))*board;
+    vec2 px = fwidth(q);
+    float aa = max(.001,max(px.x,px.y)*.55), detail = 1.-smoothstep(.028,.16,aa);
+    float r = hash2(floor(uv)), sep = min(seam.x,seam.y);
+    float bevel = (1.-smoothstep(.006,.040+aa,sep))*detail;
+    float joint = (1.-smoothstep(.004,.016+aa,sep))*detail;
+    vec2 knot = (f-vec2(r-.5,.38*(r-.5)))*vec2(6.,3.);
+    float swirl = max(0.,1.-dot(knot,knot)); swirl *= swirl;
+    float grainY = q.y+.065*g1.a+.028*g1.r+.051*swirl;
+    vec4 wood = textureLod(uGrain,vec2(q.x*.060+r*3.,grainY*1.08+r*9.),
+      log2(max(1.,256.*max(.060*px.x,1.08*px.y))));
+    float line = sin(72.*grainY+38.*r+6.*wood.r) * (1.-smoothstep(.009,.052,px.y));
+    float timber = .56+.82*wood.r+.11*line-.24*swirl;
+    alb *= mix(vec3(.69,.57,.60),vec3(1.08,.86,.78),r)
+         * mix(1.,timber,detail) * (1.-.81*joint);
+    gr = vec2(.05*(wood.g-.5),.15*(wood.b-.5)+.022*line);
+    gr -= sign(f)*vec2(step(seam.x,seam.y),step(seam.y,seam.x))*bevel*.28;
+    float pegD = length(vec2(seam.x-.096,seam.y-.098));
+    float peg = (1.-smoothstep(.019-aa,.023+aa,pegD))*detail;
+    alb *= 1.-.68*(1.-smoothstep(.028-aa,.035+aa,pegD))*detail;
+    float trim = 0.;
+    if (q.y>26. && q.y<72. && abs(q.x)<6.01) {
+      // Twin brass stringers with lozenge insets across the ferry and pier.
+      float lat = abs(q.x)-4.62, edge = abs(lat);
+      float diamond = edge + abs(fract((q.y-43.)*.575)-.5)*.49;
+      float stripe = 1.-smoothstep(.103-aa,.115+aa,edge);
+      trim = max(1.-smoothstep(.010-aa,.015+aa,abs(edge-.122)),
+                 1.-smoothstep(.046-aa,.052+aa,diamond))*detail;
+      alb = mix(alb,vec3(.027,.065,.079),stripe*.86*detail);
+      float brass = smoothstep(3.4,5.9,abs(q.x));
+      glow += vec3(.083,.032,.009)*brass*(.50+.75*wood.r);
+    }
+    float fitting = max(trim,peg);
+    alb = mix(alb,vec3(.87,.49,.14),fitting);
+    glow += vec3(.136,.068,.013)*fitting;
+    metal = .8*fitting; coat = .84; rough = mix(.31-.12*wood.r,.18,fitting);
+  }
   else if (k < 24.5) { vec4 b = texture2D(uGrain, q * 4.3); alb = mix(alb * .45, alb * vec3(1.5, 1.35, 1.), b.r * .7 + g2.r * .4) * (.7 + .6 * g1.a); gr = (b.gb - .5) * 1.1 + (g2.gb - .5) * .5; nap = .8; napC = alb * 1.4; }
   else if (k < 25.5) { vec4 b = texture2D(uGrain, q * vec2(.9, .21) + g1.gb * .3); alb *= .62 + .42 * b.r + .3 * g1.a; gr = (b.gb - .5) * .5 + (texture2D(uGrain, q * 6.).gb - .5) * .16; coat = .9; rough = .16; }
-  else if (k < 26.5) { float V_ = abs(dot(Ng, normalize(cameraPosition - vWP))), rib = .80 + .20 * smoothstep(.1, .5, abs(fract(lp.y * 9.) - .5)); float on = alive(vWP); glow = alb * mix(alb, vec3(1.), .12) * fin.y * (.45 + .85 * V_) * rib * (.90 + .2 * g1.a) * (.05 + .95 * on) + alb * alb * vec3(1., .8, .5) * fin.y * .5 * pow(V_, 3.) * on; alb *= .45; rough = .9; }
+  else if (k < 26.5) {
+    // Stretched paper over a bamboo frame. The vertical scallops follow the
+    // normal around each lantern, even when a whole string shares a mesh.
+    float nv = clamp(abs(dot(Ng,normalize(cameraPosition-vWP))),0.,1.);
+    float on = alive(vWP), phase = lp.y*10.5 + .035*(g1.a-.5);
+    float fw = fwidth(phase), closeRib = 1.-smoothstep(.11,.58,fw);
+    float y = abs(fract(phase)-.5);
+    float wire = (1.-smoothstep(.022,.10+fw*.38,y))*closeRib;
+    float flap = (1.-smoothstep(.07,.48,y))*closeRib;
+    float xz = 2.*Ng.x*Ng.z/max(.03,dot(Ng.xz,Ng.xz));
+    float fold = 4.*xz*xz*(1.-xz*xz);
+    float fibre = .78+.23*g1.a+.19*g2.r;
+    float paper = fibre*(1.-.37*wire-.10*flap-.14*fold*closeRib);
+    float center = nv*nv*(1.-.60*abs(Ng.y));
+    vec3 core = alb*mix(alb,vec3(1.),.16)*(.35+.80*center)
+              + alb*alb*vec3(1.,.76,.45)*center*.46;
+    glow = core*fin.y*paper*(.036+.964*on);
+    alb *= (.49-.28*on)*(1.-.43*wire);
+    rough = .9;
+  }
   else if (k < 27.5) { coat = 1.1; rough = fin.y; vec3 V = normalize(cameraPosition - vWP); glow = alb * alb * lamps(vWP - V * .5, -V) * .35 * (1. - .5 * abs(dot(Ng, V))); gr *= .05; }
   else if (k < 28.5) { float p_ = smoothstep(.42, .62, g1.a * .7 + g2.r * .35); alb = mix(vec3(.30, .115, .055), alb, p_) * (.75 + .5 * g2.r); float px = q.x * 1.3, s = 1. - smoothstep(.2, .8, fwidth(px)); alb *= 1. - .4 * smoothstep(.06, .0, abs(fract(px) - .5)) * s; coat = .5; rough = .3; }
   else if (k < 29.5) { vec2 u = q / vec2(.34, .40); u.x += .5 * mod(floor(u.y), 2.); vec2 id = floor(u), f = fract(u); float s = 1. - smoothstep(.25, .9, fwidth(u.y)), r = hash2(id); float c_ = length(vec2(f.x - .5, f.y * .8)); alb *= mix(1., (.62 + .7 * r) * (1. - .6 * smoothstep(.42, .55, c_)), s); gr = vec2(f.x - .5, .5) * .5 * s + (g2.gb - .5) * .1; coat = .7; rough = .2; }
@@ -193,10 +296,65 @@ void stuff(vec3 fin, vec3 lp, vec3 ln){ float k = fin.z; vec2 q = face(k > 7.5 &
 `.replace(/\(k > 7\.5 && k < 11\.5 \? vWP : lp, k > 7\.5 && k < 11\.5 \? Ng : ln\)/, '(k > 7.5 && k < 11.5 || k > 15.5 && k < 25.5 ? vWP : lp, k > 7.5 && k < 11.5 || k > 15.5 && k < 25.5 ? Ng : ln)');
 // Rain film, puddles, rings
 const WET = `float spill = 0.;
-vec2 rings(vec2 q, float t){ vec2 s = vec2(0.); for (int i = 0; i < 2; i++) { vec2 u = q * (i == 0 ? 1.7 : 2.9) + float(i) * 7.3, c = floor(u), f = fract(u) - .5; float h = hash2(c + float(i) * 3.), a = fract(t * (.9 + .5 * h) + h * 9.); vec2 d = f - (vec2(hash2(c + 5.), hash2(c + 11.)) - .5) * .5; float l = length(d); s += d / max(l, .01) * sin((l - a * .42) * 60.) * smoothstep(.07, .0, abs(l - a * .42)) * (1. - a) * step(h, uRain * .9 + .02); } return s; }
-void soak(vec2 q){ if (Ng.y < .7) return; { vec2 pl = texture2D(uPlan, vec2(q.x - uCityA.x, -q.y - uCityA.y) * uCityA.zw).rg; float st = step(-.5, vWP.y) * step(vWP.y, 1.); ao *= mix(1., pl.r, st); spill = pl.g * st * alive(vWP) * (1. - pocketed(vWP)); } float z = uSize, a = texture2D(uGrain, q * .031).a, b = texture2D(uGrain, q * .17).r, c = texture2D(uGrain, q * 1.1).r, lvl = a * .62 + b * .30 + c * .08; puddle = smoothstep(.520, .535, a * .70 + b * .26 + c * .012) * uWet; float film = smoothstep(.40, .53, lvl) * uWet; alb *= mix(1., .55, film * .8); vec2 w = (texture2D(uGrain, q * .35 + uTime * vec2(.020, .013)).gb + texture2D(uGrain, q * .61 - uTime * vec2(.017, .023)).gb - 1.) * .020; if (dist < 34. * max(1., z)) w += rings(q, uTime) * .09 * smoothstep(34., 12., dist); vec3 W = normalize(vec3(-w.x, 1., -w.y)); float k = max(puddle, 0.); Nb = normalize(mix(mix(Nb, Ng, film * .45), W, k)); rough = mix(mix(.5, .24, film), .0, puddle); coat *= 1. - .9 * max(film, puddle); }
+uniform vec4 uPrint;
+vec2 rings(vec2 q, float t){
+  vec2 tile = q*1.68;
+  float id = hash2(floor(tile));
+  float age = fract(t * (.82 + .56*id) + 13.*id);
+  vec2 v = fract(tile)-.5 - .21*(fract(id*vec2(21.37,53.71))-.5);
+  float l = length(v), rim = l-.36*age;
+  return v/max(l,.01)*sin(69.*rim)*(1.-smoothstep(.0,.085,abs(rim)))
+       * (1.-age)*step(id,.94*uRain);
+}
+void soak(vec2 q){
+  if (Ng.y < .7) return;
+  vec2 pl = texture2D(uPlan, vec2(q.x-uCityA.x,-q.y-uCityA.y)*uCityA.zw).rg;
+  float st = step(-.5,vWP.y)*step(vWP.y,1.);
+  ao *= mix(1.,pl.r,st);
+  spill = pl.g*st*alive(vWP)*(1.-pocketed(vWP));
+  // Reuse the underlying stone's grain at the irregular wet/dry boundary.
+  // Along the raised kerbs the same water runs in longer shallow ribbons.
+  float a = texture2D(uGrain,q*.031).a;
+  vec2 slope = texture2D(uGrain,q*.34 + uTime*vec2(.020,.013)).gb-.5;
+  float avenue = step(26.,-q.y)*step(-q.y,179.)*(1.-step(65.,-q.y)*step(-q.y,115.));
+  float gutter = (1.-smoothstep(.16,.66,abs(abs(q.x)-11.12)))*avenue;
+  float level = .68*a+.26*g1.r+.06*g2.r+.154*gutter+.032*uRain;
+  float rim = smoothstep(.486,.526,level);
+  puddle = smoothstep(.515,.551,level)*uWet;
+  float film = smoothstep(.392,.53,level)*uWet;
+  alb *= 1.-.29*film-.14*(rim*uWet-puddle);
+  vec2 w = slope*(.018+.019*uRain);
+  if (uRain>.08 && dist<32.) w += rings(q,uTime)*.11*(1.-smoothstep(12.,32.,dist));
+  // One travelling capillary ring from a wet footfall, including giant landings.
+  float age = (uTime-uPrint.z)*2.6;
+  if (age>=0. && age<1. && uPrint.w>.0) {
+    vec2 delta = (q-uPrint.xy)/uPrint.w;
+    float radius = length(delta), edge = radius-(.19+.85*age);
+    if (abs(edge)<.17) {
+      float wake = (1.-age)*(1.-smoothstep(.0,.17,abs(edge)));
+      w += .114*delta/max(radius,.01)*wake*sin(30.*edge);
+      glow += vec3(.037,.059,.088)*wake*puddle;
+    }
+  }
+  vec3 W = normalize(vec3(-w.x,1.,-w.y));
+  Nb = normalize(mix(mix(Nb,Ng,film*.37),W,puddle));
+  rough = mix(mix(rough*.58+.18,.20,film),.025,puddle);
+  // A real mirror is already a clear coat. Skip the second panorama lookup.
+  if (uMirOn>.5 && abs(vWP.y-uMirY.x)<.7) coat = 0.;
+  else coat *= 1.-.9*max(film,puddle);
+}
 `;
-const SHINE = `{ if (Ng.y > .7) { vec3 V_ = (cameraPosition - vWP) / dist; float nv = max(.02, dot(normalize(mix(Ng, Nb, .6)), V_)), F = mix(.10, 1., pow(1. - nv, mix(3.2, 2.6, puddle))); vec3 N2 = normalize(mix(Ng, Nb, mix(.22, 1., puddle))); vec3 m = mirrored(vWP, N2, V_, clamp(rough * 1.9, .05, 1.)); float am = mix(.50 * uWet, 1.10, puddle) * F * mix(.6, 1., ao); outgoingLight = (outgoingLight + alb * vec3(1.25, .74, .34) * spill * .95) * (1. - F * .55 * puddle) + m * am + glowOf(vWP + vec3(0., 1., 0.)) * mix(.008, .030, smoothstep(12., 110., dist)); } }`;
+const SHINE = `{ if (Ng.y>.7) {
+  vec3 V_ = (cameraPosition-vWP)/max(dist,.001);
+  float nv = clamp(dot(normalize(mix(Ng,Nb,.6)),V_),.02,1.);
+  float F = mix(.088,1.,pow(1.-nv,mix(3.55,2.88,puddle)));
+  vec3 N2 = normalize(mix(Ng,Nb,mix(.21,1.,puddle)));
+  vec3 m = mirrored(vWP,N2,V_,clamp(rough*1.98,.055,1.));
+  float am = mix(.46*uWet,1.04,puddle)*F*mix(.56,1.,ao);
+  outgoingLight = (outgoingLight + alb*vec3(1.25,.74,.34)*spill*.95)
+                * (1.-F*.65*puddle) + m*am
+                + glowOf(vWP+vec3(0.,1.,0.))*mix(.008,.030,smoothstep(12.,110.,dist));
+} }`;
 // The one material for nearly everything solid. Colour every piece with tint(geometry, TONES.x), or give tone/metal/rough/kind.
 export function metalMaterial(paint, o = {}) {
   const tinted = !o.tone, own = { uFin: { value: new Vector3(o.metal ?? 1, o.rough ?? 0.3, o.kind ?? 0) }, uGlow: { value: o.glow || 0 }, uGlowC: { value: new Color(...(o.glowColor || o.tone || [1, 0.5, 0.18])) }, uFlash: { value: 0 } };
@@ -248,15 +406,97 @@ export function glows(paint, list, o = {}) {
 }
 // --- Water: o.tone, o.wave (metres), o.plane 'sea' for the big one (WORLD) or a small basin
 export function waterMaterial(paint, o = {}) {
-  const own = { uWave: { value: o.wave ?? 0.02 }, uDeep: { value: new Color(...(o.tone || [0.010, 0.045, 0.075])) }, uWakes: { value: [0, 1, 2, 3].map(() => new Vector4(0, 0, 0, 0)) } };
+  const own = { uWave: { value: o.wave ?? 0.02 }, uDeep: { value: new Color(...(o.tone || [0.010, 0.045, 0.075])) }, uWakes: { value: [0, 1, 2, 3].map(() => new Vector4(0, 0, 0, 0)) }, uKeels: { value: [new Vector4(), new Vector4()] } };
   const m = new ShaderMaterial({ transparent: !!o.alpha, side: o.side ?? FrontSide, uniforms: { ...uni(paint), ...own }, vertexShader: `uniform float uTime, uWave; varying vec3 vWP; void main(){ vec4 q = vec4(position, 1.);
 #ifdef USE_INSTANCING
 q = instanceMatrix * q;
 #endif
-q = modelMatrix * q; float f = smoothstep(420., 60., length(q.xyz - cameraPosition)); q.y += uWave * f * (sin(q.x * .11 + uTime * .8) + sin(q.z * .17 - uTime * 1.05 + q.x * .05) * .8 + sin(q.x * .31 - q.z * .23 + uTime * 1.7) * .35); vWP = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }`, fragmentShader: `varying vec3 vWP; uniform vec4 uWakes[4]; uniform vec3 uDeep; uniform float uWave; ${HAZE} ${LIGHT} ${o.head || ''}
-void main(){ float d = length(cameraPosition - vWP); vec3 V = (cameraPosition - vWP) / d; vec2 q = vWP.xz; float t = uTime, z = 1. / max(1., d * .012); vec2 w = (texture2D(uGrain, q * .021 + t * vec2(.006, .004)).gb - .5) * .42 + (texture2D(uGrain, q * .071 - t * vec2(.011, .008)).gb - .5) * .42 * z + (texture2D(uGrain, q * .29 + t * vec2(.03, -.02)).gb - .5) * .30 * z * z; float foam = 0.;
-  for (int i = 0; i < 4; i++) if (uWakes[i].w > .01) { vec2 k = q - uWakes[i].xy; float l = length(k), R = uWakes[i].z, a = exp(-max(0., l - R) / (R * 1.6)) * uWakes[i].w; w += k / max(l, .1) * sin((l - t * R * .55) * 6.283 / (R * .8)) * a * .34; foam += smoothstep(.55, .85, texture2D(uGrain, k / R * .45 + t * .05).r + a * .55 - .30) * smoothstep(R * 1.7, R * .7, l) * uWakes[i].w; }
-  vec3 N = normalize(vec3(-w.x, 1., -w.y)); float nv = max(.03, dot(N, V)), F = .03 + .97 * pow(1. - nv, 4.); vec3 m = mirrored(vWP, normalize(vec3(-w.x * .55, 1., -w.y * .55)), V, .55); vec3 c = uDeep * (1. + 2.5 * bursts(vWP, N) + 3. * glowOf(vWP + vec3(0., 2., 14.))) + m * F * 1.05; c += keyAt(vWP) * pow(max(0., dot(N, normalize(V + SUNDIR))), 220.) * 1.2; vec3 L = lamps(vWP + vec3(0., 1., 0.), N) + shadeOf(vWP, N, 1.); c = mix(c, vec3(.62, .70, .82) * (L + .10), min(1., foam) * .8); ${o.body || ''} gl_FragColor = vec4(haze(c, vWP, d * .55), ${o.alpha ? '.86' : '1.'}); }` }); m.own = own; return m;
+q = modelMatrix * q; float f = 1.-smoothstep(60.,420.,length(q.xyz-cameraPosition)); q.y += uWave * f * (sin(q.x * .11 + uTime * .8) + sin(q.z * .17 - uTime * 1.05 + q.x * .05) * .8 + sin(q.x * .31 - q.z * .23 + uTime * 1.7) * .35); vWP = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }`, fragmentShader: `varying vec3 vWP; uniform vec4 uWakes[4]; uniform vec4 uKeels[2]; uniform vec3 uDeep; uniform float uWave; ${HAZE} ${LIGHT} ${o.head || ''}
+// A coarse signed distance to the island and piers, in harbour coordinates.
+float shore(vec2 q){
+  float x = abs(q.x);
+  float edge = max(x-95.,max(q.y,-205.-q.y));
+  if (q.y>0.) {
+    edge = min(edge,max(x-6.92,abs(q.y-27.5)-15.5));
+    edge = min(edge,max(x-6.,abs(q.y-57.5)-14.5));
+  } else {
+    edge = min(edge,max(abs(q.x+80.)-11.95,abs(q.y+220.)-15.));
+    edge = min(edge,max(abs(q.x-79.)-12.95,abs(q.y+220.)-15.));
+  }
+  return max(0.,edge);
+}
+void main(){
+  float d = max(.001,length(cameraPosition-vWP)), t = uTime;
+  vec3 V = (cameraPosition-vWP)/d;
+  vec2 q = vWP.xz;
+  float nearSea = 1.-smoothstep(20.,135.,d);
+  // Two crossing wave trains break the warm reflected lights into short,
+  // horizontal flecks. Higher frequencies settle with distance.
+  vec4 swell = texture2D(uGrain,q*vec2(.017,.026)+t*vec2(.005,.007));
+  vec4 chop = texture2D(uGrain,q*vec2(.054,.131)-t*vec2(.012,.023));
+  vec4 ripple = texture2D(uGrain,q*vec2(.124,.38)+t*vec2(.021,-.029));
+  vec2 w = (swell.gb-.5)*vec2(.21,.29)
+         + (chop.gb-.5)*vec2(.11,.25)*nearSea
+         + (ripple.gb-.5)*vec2(.049,.13)*nearSea*nearSea;
+  w *= .80+.38*uRain;
+  float foam = 0., shoal = 0.;
+  if (d<155.) {
+    float bank = shore(q), tide = smoothstep(-10.,-3.,uSea);
+    float roll = sin(3.35*bank - 2.*t + 9.*swell.r);
+    float lip = bank + .66*(chop.a-.5) + .18*roll;
+    shoal = (1.-smoothstep(.5,11.5,bank+.9*(swell.a-.5)))*tide;
+    float wash = (1.-smoothstep(.12,1.24,lip)) + .31*(1.-smoothstep(.05,.48,abs(lip-1.27)));
+    float lace = smoothstep(.33,.71,ripple.r + .69*(chop.r-.5));
+    foam = wash * (.25+.86*lace) * tide;
+    // Return currents break in short, intermittent curls in the shallow teal.
+    float breaker = smoothstep(.74,.97,roll) * smoothstep(.48,.73,chop.a);
+    foam += shoal*breaker*lace*.32;
+    w += .12*shoal*roll*(chop.gb-.5);
+    // Displaced water at Kiln's feet and the island. Skip distant wakes.
+    for(int i=0;i<2;i++) {
+      vec4 ring = uWakes[i];
+      vec2 h = q-ring.xy;
+      if(ring.w>.01 && dot(h,h)<16.*ring.z*ring.z){
+        float l = length(h), rel = l/ring.z;
+        float a = ring.w*(1.-smoothstep(.63,3.9,rel));
+        float crest = sin(8.1*rel-4.2*t+2.*chop.r);
+        w += h/max(l,.01)*crest*a*.25;
+        foam += a*(1.-smoothstep(.90,1.9,rel))*lace*(.8+.48*crest);
+      }
+    }
+    // The nearest two hulls open feathered V wakes in their actual direction
+    // of travel. A moored or reversing boat loses the stern trail first.
+    for(int i=0;i<2;i++){
+      vec4 boat = uWakes[i+2];
+      vec2 h = q-boat.xy;
+      if(boat.w>.01 && dot(h,h)<625.){
+        vec4 keel = uKeels[i];
+        vec2 side = vec2(-keel.y,keel.x);
+        float trail = -dot(keel.xy,h), across = dot(side,h);
+        float len = max(0.,trail+boat.z);
+        float delta = abs(across)-min(keel.w,len*.62)-len*.27;
+        float a = boat.w*keel.z*smoothstep(0.,1.6,len)*(1.-smoothstep(6.,23.,len));
+        float line = 1.-smoothstep(.0,.72+.046*len,abs(delta+(chop.a-.5)*.6));
+        float wake = a*line;
+        w += side*(.16*sign(across)*wake);
+        foam += wake*(.31+.94*lace);
+      }
+    }
+    foam *= 1.-smoothstep(65.,155.,d);
+  }
+  vec3 N = normalize(vec3(-w.x,1.,-w.y));
+  float nv = clamp(dot(N,V),.025,1.), F = .043+.957*pow(1.-nv,4.);
+  vec3 m = mirrored(vWP,normalize(vec3(-w.x*.62,1.,-w.y*.63)),V,.23+.18*(1.-nearSea));
+  vec3 glow = glowOf(vWP + vec3(0.,2.,3.));
+  vec3 depth = mix(uDeep*vec3(.85,1.14,1.36),vec3(.013,.237,.249),shoal*.81);
+  depth *= .76+.49*swell.a;
+  vec3 c = depth*(1.+2.5*bursts(vWP,N)) + glow*vec3(.13,.086,.074)
+         + m*F*1.06;
+  float glint = pow(max(0.,dot(N,normalize(V+SUNDIR))),124.);
+  c += keyAt(vWP)*glint*.51;
+  vec3 whitecap = vec3(.26,.42,.54)+glow*.27+vec3(.17,.22,.36)*uBolt.w;
+  c = mix(c,whitecap,min(1.,foam)*.81);
+  ${o.body || ''} gl_FragColor = vec4(haze(c, vWP, d * .55), ${o.alpha ? '.86' : '1.'}); }` }); m.own = own; return m;
 }
 
 // --- The still shadow map of the whole city from the last light of the sky. Drawn again only when something says so.

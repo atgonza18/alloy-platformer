@@ -100,10 +100,36 @@ const NOISE = `vec3 h33(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += 
 vec2 facet(vec3 q, vec3 n){ vec3 a = abs(n); return a.y > a.x && a.y > a.z ? q.xz : a.x > a.z ? q.zy : q.xy; } vec3 unface(vec2 g, vec3 n){ vec3 a = abs(n); return a.y > a.x && a.y > a.z ? vec3(g.x, 0., g.y) : a.x > a.z ? vec3(0., g.y, g.x) : vec3(g, 0.); }
 vec4 dots(vec3 p){ vec3 i = floor(p - .5), b = vec3(0.); float m = 9.; for (int k = 0; k < 8; k++) { vec3 c = i + vec3(k & 1, (k >> 1) & 1, k >> 2), r = h33(c); float d = length(c + .25 + .5 * r - p) / (.5 + .7 * r.x); if (d < m) { m = d; b = r; } } return vec4(b, m); }`;
 const STUFF = `varying vec4 vFin, vEx; varying vec3 vQQ; uniform float uFlash, uGlow, uSheen, uPupil, uShine; uniform vec4 uWave; uniform vec3 uGA, uGB, uIris; ${NOISE} float kd, skn; vec4 e4; vec3 own9;
-vec3 eye(vec3 q0, vec3 V, vec3 N){ vec3 p = normalize(q0); vec2 q = p.xy; if (p.z < 0.) q = normalize(q + 1e-4) * 2.; float r = length(q), a = atan(q.y, q.x), e = fwidth(r) + .004; vec3 c = vec3(.80, .80, .74) * (1. - .55 * smoothstep(.62, 1., r)); const float lim = .80; float fib = texture2D(uGrain, vec2(a * .8, r * .12)).r * .7 + texture2D(uGrain, vec2(a * 2.6 + 3., r * .2)).r * .5; vec3 ir = uIris * (.35 + 1.5 * fib) * mix(1.9, .5, smoothstep(-.5, .5, q.y / lim)); ir += uGA * .35 * smoothstep(.16, .0, abs(r - uPupil - .05)); ir = mix(ir, vec3(1.1, .62, .16) * fib * 1.4, smoothstep(.22, .02, abs(r - uPupil - .13)) * .55); c = mix(c, ir, smoothstep(lim + e, lim - e, r)); c = mix(c, uIris * .05, smoothstep(.10, 0., abs(r - lim)) * .85); return mix(c, vec3(.004, .005, .010), smoothstep(uPupil + e, uPupil - e, r)); }
+vec3 eye(vec3 q0){
+  vec3 p = normalize(q0);
+  vec2 q = p.xy;
+  float r = p.z < 0. ? 2. : length(q);
+  float a = atan(q.y, q.x + .00001) * .15915494;
+  float aa = clamp(fwidth(r) * .72, .006, .08);
+  // Radial striations stretch with the pupil. Whole turns close the seam.
+  float band = clamp((r - uPupil) / max(.12, .78 - uPupil), 0., 1.);
+  float fib = texture2D(uGrain, vec2(a * 4., band * .085)).r * .70
+            + texture2D(uGrain, vec2(a * 11., band * .13 + .5)).r * .30;
+  vec3 sclera = vec3(.82, .83, .77) * (1. - .53 * smoothstep(.62, 1., r));
+  vec3 iris = uIris * (.42 + fib * 1.37) * mix(1.95, .43, smoothstep(-.6, .5, q.y));
+  float gold = 1. - smoothstep(.0, .23 + aa, abs(band - .18));
+  iris = mix(iris, vec3(1.45, .61, .11) * (.58 + fib), gold * .94);
+  float limb = 1. - smoothstep(.035, .115 + aa, abs(.78 - r));
+  vec3 c = mix(iris, sclera, smoothstep(.79 - aa, .79 + aa, r));
+  c = mix(c, vec3(.007, .022, .04), limb * .96);
+  float aperture = smoothstep(uPupil - aa, uPupil + aa, r);
+  // Confine the storm glow to the iris. The pupil stays dark under the glints.
+  e4.y = aperture * (1. - smoothstep(.6, .755, r));
+  e4.z = gold * aperture * (1. - smoothstep(.65, .77, r));
+  // From the pier the real corneal glint is smaller than one pixel.
+  // Give it a soft footprint until the actual reflections are resolved.
+  e4.w = step(0., p.z) * smoothstep(.042, .078, aa)
+       * (1. - smoothstep(.038, .215, length(q - vec2(-.135, .155))));
+  return mix(vec3(.002, .004, .012), c, aperture);
+}
 void stuff9(){ kd = floor(vFin.z + .02); skn = 0.; own9 = vec3(0.); vec2 q = facet(vLP, vLN) * uGrainS; vec4 g1 = texture2D(uGrain, q * .11), g2 = texture2D(uGrain, q * .47 + .2); vec2 gr = (g2.gb - .5) * .05 + (g1.gb - .5) * .10; metal = vFin.x; rough = vFin.y; ao = vFin.w; float near9 = smoothstep(60., 6., dist);
- if (kd == 20.) { skn = 1.; vec4 g3 = texture2D(uGrain, q * 1.9), g4 = texture2D(uGrain, q * .035); alb *= (.72 + .30 * g1.a + .30 * g4.r) * mix(1., .80 + .4 * g3.r, near9); float fold = smoothstep(.36, .62, g2.r); alb *= mix(.80, 1.08, fold); gr = (g1.gb - .5) * .20 + (g2.gb - .5) * .16 + (g3.gb - .5) * .16 * near9; coat = uSheen; rough = vFin.y + (g2.r - .5) * .22 + (.5 - g1.a) * .14;
-   vec4 d1 = dots(vLP * .80), d2 = dots(vLP * 2.3 + 9.); float L = length(vLP - vec3(0., 24., 4.)), w1 = pow(.5 + .5 * sin(L * uWave.x - uWave.y), 3.), wv = uWave.z + uWave.w * w1, k = vEx.z, pat = texture2D(uGrain, vLP.xy * .016 + vLP.z * .011).a * .6 + texture2D(uGrain, vLP.zy * .021 + vLP.x * .013 + .4).a * .4, dens = smoothstep(.44, .60, pat + (k - 1.) * .25); float s1 = smoothstep(.40, .20, d1.w) * step(1. - .55 * dens, d1.y), s2 = smoothstep(.46, .22, d2.w) * step(1. - .60 * dens, d2.y); vec3 cm = mix(uGA, uGB, smoothstep(.45, .58, texture2D(uGrain, vLP.zy * .012 + vLP.x * .017).a)), c1 = cm * (.7 + .6 * d1.z), c2 = cm; k = min(k, 1.); own9 = (c1 * s1 + c2 * s2 * .7) * wv * k * 1.25; own9 += cm * k * dens * (.035 + .10 * w1) * wv; alb = mix(alb, cm * .28 + .02, max(s1, s2 * .7) * k * .8); }
+ if (kd == 20.) { skn = 1.; vec4 g3 = texture2D(uGrain, q * 1.9), g4 = texture2D(uGrain, q * .035); alb *= (.78 + .21 * g1.a + .26 * g4.r) * mix(1., .90 + .20 * g3.r, near9); float fold = smoothstep(.36, .62, g2.r); alb *= mix(.92, 1.08, fold); gr = (g1.gb - .5) * .16 + (g2.gb - .5) * .09 + (g3.gb - .5) * .08 * near9; coat = uSheen; rough = vFin.y + (g2.r - .5) * .22 + (.5 - g1.a) * .14;
+   vec4 d1 = dots(vLP * .80), d2 = dots(vLP * 2.3 + 9.); float L = length(vLP - vec3(0., 24., 4.)), w1 = pow(.5 + .5 * sin(L * uWave.x - uWave.y), 3.), wv = uWave.z + uWave.w * w1, k = vEx.z, pat = texture2D(uGrain, vLP.xy * .016 + vLP.z * .011).a * .6 + texture2D(uGrain, vLP.zy * .021 + vLP.x * .013 + .4).a * .4, dens = smoothstep(.44, .60, pat + (k - 1.) * .25); float s1 = (1. - smoothstep(.22, .40, d1.w)) * step(1. - .55 * dens, d1.y), s2 = (1. - smoothstep(.22, .46, d2.w)) * step(1. - .60 * dens, d2.y); vec3 cm = mix(uGA, uGB, smoothstep(.45, .58, texture2D(uGrain, vLP.zy * .012 + vLP.x * .017).a)), c1 = cm * (.7 + .6 * d1.z), c2 = cm; k = min(k, 1.); own9 = (c1 * s1 + c2 * s2 * .7) * wv * k * 1.25; own9 += cm * k * dens * (.035 + .10 * w1) * wv; alb = mix(alb, cm * .28 + .02, max(s1, s2 * .7) * k * .8); }
  else if (kd == 1.) { float age = smoothstep(.45, .78, g1.a * .7 + g2.r * .4 + (.6 - ao) * .5); alb *= .90 + .24 * g1.r; alb = mix(alb, alb * vec3(.55, .36, .24), age * .45); rough += age * .22 + (g2.r - .45) * .16; }
  else if (kd == 2.) { coat = .9; alb *= .80 + .36 * g1.a; float wear = smoothstep(.60, .74, g2.a * .5 + g1.r * .6); alb = mix(alb, vec3(.12, .055, .03), wear * .75); gr *= .3; rough += wear * .4; }
  else if (kd == 5.) { glow = alb * uGlow; alb *= .1; }
@@ -118,10 +144,28 @@ void stuff9(){ kd = floor(vFin.z + .02); skn = 0.; own9 = vec3(0.); vec2 q = fac
  else if (kd == 27.) { coat = 1.; gr *= .12; alb *= .9 + .2 * g1.a; }
  else if (kd == 28.) { float w = texture2D(uGrain, vec2(q.x * 1.5, q.y * .1)).r; alb *= .6 + .8 * w; skn = 1.; coat = .3; }
  else if (kd == 29.) { skn = 1.; coat = .55; float s = smoothstep(.45, .7, g2.r); alb *= .85 + .3 * s; alb = mix(alb, vec3(.95, .55, .30), smoothstep(.62, .8, g1.r) * .35); gr *= .8; }
- e4 = vec4(0.); Nb = normalize(Nb - unface(gr, Ng)); if (kd == 9.) { alb = eye(vQQ, normalize(cameraPosition - vWP), Ng); Nb = Ng; ao = vFin.w; metal = 0.; e4.x = 1.; } }`;
-const STUFF_END = `{ vec3 T9 = Nb; if (e4.x > .5) { vec3 kn = normalize(vec3(-.35, .62, .70)), H1 = reflect(-V, Nb); float h1 = smoothstep(.968, .978, dot(H1, kn)), h2 = smoothstep(.984, .991, dot(H1, normalize(vec3(.45, .15, .88)))); vec3 sk = S + E + K * lk * .5; outgoingLight = alb * (K * (.25 + .5 * nl) * lk + S * 1.2 + E + vec3(.05)) + (sk * .9 + vec3(.55, .62, .70) * uGlow) * (h1 * 1.6 + h2 * .7) + house(vWP, H1, .1) * (.05 + .5 * pow(1. - NV, 4.)); vec2 pp = normalize(vQQ).xy; float r9 = length(pp); outgoingLight += uGA * uShine * (smoothstep(.74, .1, r9) * (1. - .5 * smoothstep(uPupil, uPupil - .1, r9)) * 1.6); outgoingLight *= .35 + .65 * ao; }
+ e4 = vec4(0.); Nb = normalize(Nb - unface(gr, Ng)); if (kd == 9.) { alb = eye(vQQ); Nb = Ng; ao = vFin.w; metal = 0.; e4.x = 1.; } }`;
+const STUFF_END = `{ vec3 T9 = Nb; if (e4.x > .5) {
+   vec3 H1 = reflect(-V, Nb);
+   float h1 = smoothstep(.969, .984, dot(H1, normalize(vec3(-.35, .62, .70))));
+   float h2 = smoothstep(.989, .995, dot(H1, normalize(vec3(.45, .15, .88))));
+   vec3 sk = S + E + K * lk * .5;
+   outgoingLight = alb * (K * (.25 + .5 * nl) * lk + S * 1.2 + E + vec3(.085));
+   outgoingLight += (sk * .9 + vec3(.55, .62, .70) * uGlow) * (h1 * 1.6 + h2 * .72)
+     + house(vWP, H1, .1) * (.024 + .48 * pow(1. - NV, 4.));
+   outgoingLight += (.25 * uWave.z + .18 * uWave.w + uShine)
+     * (e4.y * uGA * .40 + e4.z * vec3(1.22, .39, .034));
+   outgoingLight += vec3(1.38, 1.49, 1.61) * e4.w;
+   outgoingLight *= .35 + .65 * ao;
+ }
  else { if (skn > .01) { float wrap = max(0., (dot(Nb, SUNDIR) + .5) / 1.5), back = pow(max(0., dot(-V, normalize(SUNDIR + Nb * .35))), 3.); outgoingLight += skn * alb * mix(vec3(1.), vec3(1.5, .75, .7), .5) * K * ((wrap - max(0., nl)) * .5 + back * (.25 + 1.6 * (kd == 20. ? vEx.w : .5))) * (.4 + .6 * lk) * ao; }
-  outgoingLight += own9 * (.55 + .45 * ao); float fr9 = pow(1. - NV, 3.); if (kd == 20.) outgoingLight += (uGA * .10 + S * .25) * fr9 * ao * (uWave.z + uWave.w * .5) ; 
+  outgoingLight += own9 * (.55 + .45 * ao); float fr9 = pow(1. - NV, 3.); if (kd == 20.) {
+    // Complementary bounce from the tide and the festival. Keep the glow
+    // in the silhouette and the spots, leaving the broad planes readable.
+    vec3 shore9 = mix(uGA * .21, uGB * .135, smoothstep(-.55, .65, Nb.x));
+    outgoingLight += (shore9 + S * .29) * fr9 * ao * (uWave.z + uWave.w * .6);
+    outgoingLight += alb * vec3(.065, .12, .155) * ao * max(0., -Nb.y) * uWave.w;
+  }
   if (uFlash > .003) { vec3 fd = normalize(vec3(-.45, .55, -.70)); float f1 = max(0., dot(Nb, fd)), rm = pow(1. - NV, 2.2) * max(0., dot(Nb, fd) * .6 + .5), top = max(0., dot(Nb, normalize(vec3(.5, .8, .35)))); outgoingLight += uFlash * vec3(.62, .78, 1.15) * (alb * (f1 * 2.0 + top * .4) + rm * 1.3 + pow(max(0., dot(reflect(-V, Nb), fd)), 12.) * coat * 2.2) * ao; } } }`;
 function flesh(paint, R, o = {}) {
   const N = R.j.length, data = new Float32Array(N * 12), tex = new DataTexture(data, 3, N, RGBAFormat, 1015); tex.needsUpdate = true;
@@ -247,7 +291,7 @@ function joint(a, b, l1, l2, pole, out, slack = 0.35) { VD.subVectors(b, a); con
 
 // ================================================================ How he moves
 export function dumpling(paint = {}, o = {}) {
-  const touch = !!(o.touch ?? paint.touch), R = dumplingRig(touch), c = flesh(paint, R, { r: 48, c: [0, 14, 0], pupil: 0.42, wet: 0.9 }), W = wets(paint, touch), { root, hipB, belly, tum, chest, isle, head, jaw, tongue, lipU, beard } = R; c.body = c.skin(); { const m = c.skin2 = c.skin.call(null, DoubleSide, 'f', R.fronds); m.castShadow = !touch; } c.group.add(W.group); c.group.name = 'Dumpling'; c.wets = W; c.breath = V3(0, 0, 1);
+  const touch = !!(o.touch ?? paint.touch), R = dumplingRig(touch), c = flesh(paint, R, { r: 48, c: [0, 14, 0], pupil: 0.42, wet: 0.9, iris: [0.034, 0.42, 0.52] }), W = wets(paint, touch), { root, hipB, belly, tum, chest, isle, head, jaw, tongue, lipU, beard } = R; c.body = c.skin(); { const m = c.skin2 = c.skin.call(null, DoubleSide, 'f', R.fronds); m.castShadow = !touch; } c.group.add(W.group); c.group.name = 'Dumpling'; c.wets = W; c.breath = V3(0, 0, 1);
   const HS = [0, 1].map(i => ({ p: V3(SX(i) * 19.5, 2, 8), f: V3(SX(i) * 0.5, 0, 0.8), n: V3(0, -1, 0), curl: 0.2, g: 0 })), T = { p: V3(), f: V3(), n: V3(), curl: 0 }, S9 = V3(), E9 = V3(), W9 = V3(), P9 = V3(), INV = new Matrix4(), HM = new Matrix4(), pt = V3(); let tearQ = 0, fogQ = 0, bubQ = 0, wavePh = 0, lastBlow = 0; c.time = 0;
   const L1 = [0, 1].map(() => hypot(7, 0.6, 0)), L2 = hypot(6.6, 0.8, 0), LG = DUMP.legs.map(l => [0, 1].map(k => hypot(l[k + 1][0] - l[k][0], l[k + 1][1] - l[k][1], l[k + 1][2] - l[k][2]))), HAND = V3();
   c.pose = (t, e = {}, dt = 1 / 60) => {
@@ -259,16 +303,19 @@ export function dumpling(paint = {}, o = {}) {
     pose(chest, 0, (0.18 * br * amp + 0.35 * sobK) * steady * (1 - sleep * 0.5), 0, (bow * 0.30 + 0.05 * sad * steady - 0.10 * laugh * (1 - climb) - 0.05 * blow) * (1 - climb * 0.9), 0.04 * sin(wk) * stand, -roll * 0.35 + 0.015 * giggle); pose(isle, 0, 0, 0, 0, 0, roll * 0.5 + 0.04 * clamp(jig * 0.2, -1, 1));
     // head
     const lk = c.look3 ||= { x: 0, y: 0 }; if (e.look) { pt.set(...e.look); c.group.worldToLocal(pt); pt.sub(VC.set(0, 28 + stand * 10 - sink * 16, 8)); const h = hypot(pt.x, pt.z); lk.x += (clamp(atan2(pt.x, max(pt.z, 0.1)), -1, 1) - lk.x) * (1 - exp(-6 * dt)); lk.y += (clamp(atan2(pt.y, h), -1, 0.8) - lk.y) * (1 - exp(-6 * dt)); } else { lk.x += (0.35 * sin(t * 0.37) - lk.x) * (1 - exp(-3 * dt)); lk.y += (-0.1 - lk.y) * (1 - exp(-3 * dt)); }
+    // Glance toward the raised paw, then snap focus back to Kiln before the
+    // swing. A wave is a different tell: both lids narrow on the intake.
+    const pawLook = g('pawLook', 13), brace = g('brace', 10);
     const still = 1 - climb * 0.92, turn = ((e.turn ?? 0) * 0.55 + lk.x * 0.32 * (1 - sad * 0.5)) * still * (1 - sleep) + shake * (climb > 0.5 ? 0.05 : 0.42) * sin(t * 8.5) + 0.16 * dizzy * sin(t * 2.6), nod = ((e.nod ?? 0) * 0.4 - lk.y * 0.26 + 0.20 * sad + 0.10 * shame - 0.24 * roar - 0.16 * laugh + 0.05 * sobK * 2 - 0.10 * wonder - 0.12 * blow) * still * (1 - sleep) + (sink > 0.2 ? 0.18 : 0.22) * sleep, tilt = ((pain - 0.35 * relief) * 0.13 + 0.16 * listen + 0.10 * dizzy * sin(t * 2.6 + 1.6) + 0.025 * giggle) * still + roll * 0.3;
-    pose(head, 0, (0.15 * br * amp - 0.7 * sad + 0.5 * sobK) * still - sink * mix(14, 4.4, nose), sink * mix(-2, 3, nose) + 0.4 * roar, nod * (1 - nose * sink), turn, tilt);
+    pose(head, 0, (0.15 * br * amp - 0.7 * sad + 0.5 * sobK) * still - sink * mix(14, 4.4, nose), sink * mix(-2, 3, nose) + 0.4 * roar, nod * (1 - nose * sink) + .065 * brace, turn + .115 * pawLook, tilt - .072 * pawLook);
     // face
     const open = clamp((e.mouth ?? 0) + roar + 0.75 * laugh * (0.7 + 0.3 * sin(t * 13)) + 0.32 * sobK * 1.3 + 0.12 * sob + 0.5 * pain * (0.5 + 0.5 * sin(t * 3.1)) * (1 - climb * 0.6) + 0.20 * wonder + 0.24 * blow + 0.10 * dizzy + 0.10 * joy + 0.05 * sleep * max(0, br)); const jw = c.to('jw', open, 16, dt);
     pose(jaw, 0, -0.2 * jw, 0.3 * jw - 0.8 * blow, mix(-0.125, 0.52, jw), 0.03 * dizzy * sin(t * 3), 0.02 * sad * sin(t * 9)); pose(tongue, 0, 0.3 * jw, 0.5 * laugh, 0.10 * jw - 0.14 * roar * sin(t * 21) * 0.4, 0, 0); pose(lipU, 0, 0.75 * jw + 0.35 * dread + 0.25 * laugh - 0.35 * sad, 0.25 * blow + 0.2 * smile, -0.10 * jw, 0, 0);
     R.cheek.forEach((b, i) => { const s = SX(i); pose(b, s * (0.75 * smile - 0.9 * blow + 0.35 * roar), 2.3 * smile - 1.5 * sad - 0.35 * jw * (1 - smile), -0.5 * smile + 1.4 * blow, 0, 0, s * (0.16 * smile - 0.10 * sad), 1 + 0.08 * smile + 0.18 * blow); });
-    const ang = clamp(dread * 1.0 + 0.25 * pain) * (1 - relief) * (1 - sob), wor = clamp(sad * 1.1 + 0.5 * wonder + 0.4 * dizzy) * (1 - smile * 0.7); R.brow.forEach((b, i) => { const s = SX(i); pose(b, 0, 0.55 * wonder + 0.35 * roar - 0.45 * ang, 0.1 * ang, 0, 0, s * (0.30 * ang - 0.26 * wor)); });
-    const bl = blink(t, 3), eyes = c.to('eyes', e.eyes ?? 1, 9, dt) * (1 - sleep) * (1 - 0.85 * max(pain * (0.5 + 0.5 * sin(t * 3.1)), sobK, laugh * 0.85) * (1 - dread)), up = clamp((0.66 + 0.34 * dread + 0.35 * wonder + 0.12 * listen - 0.12 * sad - 0.10 * smile + 0.06 * relief) * eyes * (1 - bl)), lo = clamp((1 - 0.34 * smile - 0.12 * sad + 0.1 * wonder) * eyes * (1 - 0.6 * bl)); const jx = dizzy * sin(t * 6), jy = dizzy * cos(t * 6);
-    [0, 1].forEach(i => { const s = SX(i), a = mix(0.30, -0.98, up), b = mix(0.30, 0.86, lo); pose(R.lidU[i], 0, 0, 0, a, 0, s * (0.42 * ang - 0.40 * wor - 0.13 * (1 - ang))); pose(R.lidD[i], 0, 0, 0, b, 0, s * (0.12 * smile + 0.10 * ang)); const vx = clamp(lk.x * 0.75 - turn * 0.5, -0.55, 0.55) + s * 0.10 + 0.35 * jx, vy = clamp(lk.y * 0.7 + 0.30 * nod, -0.45, 0.35) + 0.30 * jy * (i ? 1 : -1); pose(R.eye[i], 0, 0, 0, -vy, vx, 0); });
-    c.own.uPupil.value = c.to('pup', clamp(0.50 - 0.30 * dread + 0.08 * wonder + 0.08 * sad + 0.09 * relief - 0.05 * pain, 0.13, 0.64), 8, dt); c.own.uShine.value = c.to('shine', (e.shine ?? 0) + dread * 0.55 + flash * 0.8 * (1 - sleep), 12, dt);
+    const ang = clamp(dread * 1.0 + 0.25 * pain) * (1 - relief) * (1 - sob), wor = clamp(sad * 1.1 + 0.5 * wonder + 0.4 * dizzy) * (1 - smile * 0.7); R.brow.forEach((b, i) => { const s = SX(i); pose(b, 0, 0.55 * wonder + 0.35 * roar - 0.45 * ang + s * pawLook * .33 - .18 * brace, 0.1 * ang, 0, 0, s * (0.30 * ang - 0.26 * wor) - .09 * pawLook); });
+    const bl = blink(t, 3), eyes = c.to('eyes', e.eyes ?? 1, 9, dt) * (1 - sleep) * (1 - 0.85 * max(pain * (0.5 + 0.5 * sin(t * 3.1)), sobK, laugh * 0.85) * (1 - dread)), up = clamp((0.66 + 0.34 * dread + 0.35 * wonder + 0.12 * listen - 0.12 * sad - 0.10 * smile + 0.06 * relief - .24 * brace) * eyes * (1 - bl)), lo = clamp((1 - 0.34 * smile - 0.12 * sad + 0.1 * wonder) * eyes * (1 - 0.6 * bl)); const jx = dizzy * sin(t * 6), jy = dizzy * cos(t * 6);
+    [0, 1].forEach(i => { const s = SX(i), a = mix(0.30, -0.98, up), b = mix(0.30, 0.86, lo); pose(R.lidU[i], 0, 0, 0, a, 0, s * (0.42 * ang - 0.40 * wor - 0.13 * (1 - ang))); pose(R.lidD[i], 0, 0, 0, b, 0, s * (0.12 * smile + 0.10 * ang)); const vx = clamp(lk.x * 0.75 - turn * 0.5 + .38 * pawLook, -0.60, 0.60) + s * 0.10 + 0.35 * jx, vy = clamp(lk.y * 0.7 + 0.30 * nod + .14 * abs(pawLook), -0.45, 0.35) + 0.30 * jy * (i ? 1 : -1); pose(R.eye[i], 0, 0, 0, -vy, vx, 0); });
+    c.own.uPupil.value = c.to('pup', clamp(0.50 - 0.17 * dread - .04 * brace + 0.08 * wonder + 0.08 * sad + 0.09 * relief - 0.05 * pain, 0.13, 0.64), 8, dt); c.own.uShine.value = c.to('shine', (e.shine ?? 0) + dread * 0.55 + flash * 0.8 * (1 - sleep), 12, dt);
     R.ear.forEach((b, i) => { const s = SX(i), tw = (hash(floor(t * 0.7 + i * 0.37)) > 0.62 ? sin(PI * ((t * 0.7 + i * 0.37) % 1) * 4) * exp(-3 * ((t * 0.7 + i * 0.37) % 1)) : 0) * (1 - sleep * 0.6), hurt = i === 0 ? pain + ring * 0.6 : 0, k = still * 0.8 + 0.2; pose(b, 0, 0, 0, 0.16 * tw, s * 0.10 * tw, s * k * (0.10 * tw + 0.20 * wonder + 0.14 * listen + 0.10 * joy - 0.34 * sad - 0.22 * sleep - 0.25 * ang) + s * 0.07 * hurt * sin(t * 31)); pose(R.earT[i], 0, 0, 0, 0.25 * tw, 0, s * (0.25 * tw - 0.4 * sad + 0.35 * wonder + 0.10 * hurt * sin(t * 31 + 1) - jig * 0.05)); });
     R.fr.forEach((b, i) => { const s = i < 3 ? -1 : 1, k = i % 3, w = sin(t * 0.9 + k * 0.9 + i), fl = 0.24 * dread + 0.22 * roar + 0.16 * wonder + 0.14 * joy * (1 + sin(t * 5 + k)) - 0.26 * sad - 0.20 * sleep, kick = clamp(-jig * 0.05, -0.3, 0.3); pose(b[0], 0, 0, 0, 0, 0, s * ((0.03 * w + fl * 0.5) * (climb > 0.4 && s > 0 ? 0.04 : 1) + kick * 0.5)); pose(b[1], 0, 0, 0, 0.05 * sin(t * 1.1 + i), s * 0.10 * shake * sin(t * 8.5 + k), s * (0.07 * w + fl + kick + 0.05 * giggle)); pose(b[2], 0, 0, 0, 0.09 * sin(t * 1.3 + i * 1.7), s * 0.16 * shake * sin(t * 8.5 + k + 0.8), s * (0.12 * sin(t * 0.9 + k * 0.9 + i - 0.8) + fl * 0.9 + kick * 1.3)); });
     pose(R.bell, 0, 0, 0, 0.10 * sin(t * 1.9) + 0.05 * jig, 0, 0.14 * sin(t * 1.5 + 1) + roll); pose(R.anchor, 0, 0, 0, 0, 0, -roll * 0.8 + 0.03 * sin(t)); R.tearB.forEach(b => pose(b));
@@ -306,6 +353,12 @@ export function dumpling(paint = {}, o = {}) {
     // while the sea runs out he rises: first the hill, then the head, then two eyes
     const risen = S === 'rise' || early ? clamp((dr - 0.70) / 0.26) : 1; isleT += ((S === 'island' || S === 'settle' ? 1 : 0) - isleT) * (1 - exp(-0.9 * dt)); const sink = max(1 - ease(risen), S === 'settle' ? near(4.5) : S === 'island' ? 1 : 0);
     Object.assign(E, { stand: d.stand ?? (act <= 1 && !won ? 1 : 0), walk: v('step'), lean: v('lean'), bow: v('bow'), dig: v('dig'), belly: v('belly'), shake: v('shake'), ring: max(v('ring'), v('ringTell') * 0.6 * (0.6 + 0.4 * sin(t * 18))), tear: v('tear'), sob: S === 'climb' || act === 2 ? max(v('sob'), 0.35) : v('sob'), blow: S === 'breath' ? max(v('breath'), 0.2) : v('breath'), smile: max(v('smile'), calm * 0.25), sleep: max(v('sleep'), sink > 0.4 ? sm(0.3, 1, sink) : 0), sink, noseUp: won ? 1 : 0, climb: act === 2 ? 1 : 0, thump: thK, slide: v('slide'), flash: min(1, paint.u.uBolt?.value.w || 0) * 0.6, lit: calm, wave: 1 - 0.35 * v('sleep'), eyes: d.eyes ?? 1 });
+    if (S === 'swingtell') {
+      const side = d.hands?.[d.hand]?.side ?? (d.hands?.[0]?.state === 'tell' ? -1 : 1);
+      E.pawLook = side * near(.18) * (1 - sm(.42, .80, wT));
+    } else if (S === 'wavetell') {
+      E.brace = near(.32) * (1 - sm(.54, .86, wT));
+    }
     if (S === 'rise' || S === 'meet') E.eyes = 1; else if (act === 1) E.eyes = max(E.eyes, ['wavetell', 'wave', 'swingtell', 'swing', 'slap'].includes(S) ? 0.85 : S === 'offer' || S === 'reach' ? 0.55 : 0.3); const pain = act <= 2 && !won && S !== 'rise' ? clamp(0.55 + 0.45 * v('ring') - calm) : 0; E.pain = pain * (S === 'meet' ? 0.15 : 1) * (['swing', 'reach', 'offer', 'push', 'shoved', 'thump'].includes(S) ? 0.45 : 1); E.dread = S === 'rise' ? ease((dr - 0.9) / 0.1) : S === 'meet' ? 1 : act === 1 ? { wavetell: 0.8, wave: 1, swingtell: 0.9, swing: 1, slap: 1, reach: 0.4, stagger: 0.35 }[S] || 0 : 0; E.roar = S === 'meet' ? bump(wT, 1.2, 0.75) : S === 'wave' ? 1 : S === 'swing' || S === 'slap' ? 0.7 : S === 'wavetell' ? 0.35 * near(0.9) : S === 'topple' ? 0.8 : S === 'shoved' ? 0.45 : 0; if (S === 'topple' || S === 'thump') { E.dizzy = S === 'thump' ? 1 : 0; E.wonder = S === 'topple' ? 1 : 0.3; E.eyes = 1; }
     if (S === 'hush') { E.listen = 1; E.relief = near(2); E.wonder = 0.4 * near(2); } if (S === 'eyes') { E.wonder = 0.8 * near(1.5); E.relief = 1; E.smile = 0.3 * near(3); } if (['parents', 'breath', 'offer4', 'walk', 'moon'].includes(S) || calm > 0.6 && !won) { E.relief = 1; E.joy = S === 'offer4' || S === 'moon' || S === 'walk' ? 0.6 : 0.3; } if (won) { E.relief = 1; E.joy = S === 'fireworks' ? 1 : 0.6 * (1 - E.sleep); E.laugh = S === 'fireworks' ? 0.55 * (0.5 + 0.5 * sin(t * 0.8)) ** 2 : 0; }
     const K = p.bit && ['home', 'back', 'asleep'].includes(p.bit.state) && act >= 4 && S !== 'moon' && !won ? p.bit : p, M = p.moon; E.look = (S === 'hang' || S === 'moon') && M?.x !== undefined ? [M.x, M.y, -M.s] : [K.x ?? 0, (K.y ?? 0) + 6 * (p.size > 4 ? 1.6 : 0.2), -(K.s ?? 0)];

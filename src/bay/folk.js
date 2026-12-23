@@ -1,4 +1,4 @@
-// Thimble Bay: everybody who lives here. The crowd is one draw close by and one far away; every single one has a mind of his own (a small one).
+// Thimble Bay: everybody who lives here. The crowd shares instanced rigs at four distances; every single one has a mind of his own (a small one).
 //   growFolk(scene, paint, parts, {touch, still}) -> {frame(p, cam, dt), blockers: [], root, info, cheer(), gasp(), kids (the eight Thimblings are drawn here: waiting, following hand in hand, on his shoulders), honk(id), parents: {x, s, y}, band: {x, s, y}, posters: [{x, s, y, yaw, id?}] (those with an id stand on a lit board), dragon: {x, s, y} (its head now), boots / perch (points on Kiln's skin where people and Thimblings sit)}
 //   thimbling(paint, i) -> {group, name, pose(t, {pose: 'wait'|'wave'|'walk'|'cheer'|'sit'|'hold'|'shy', look: [x, y, z] in the world}, dt)}: one alone, for cards, the ending or a cage. 0.47 m tall when group.scale is 1.
 //   folkMan(paint, kind) the same for a grown up (kind 0..13).
@@ -6,6 +6,7 @@
 // Looks: tin.js (people, materials), handy.js (what they hold), toys.js (cars, boats, cats ...).
 import { Group, Object3D, Vector3, Matrix4, CatmullRomCurve3, CanvasTexture, InstancedMesh, InstancedBufferAttribute, PlaneGeometry, ShaderMaterial, DynamicDrawUsage, SRGBColorSpace, DoubleSide } from '../lib.js';
 import * as PAINT from './paint.js';
+import { procession } from './procession.js';
 import { twoWay } from './thin.js';
 import { crowdMesh, thingMesh, rgb, detail, handAt, EXTRA, HEROK } from './tin.js';
 import * as TOY from './toys.js'; import * as HAND from './handy.js'; import * as SOLID from './solids.js';
@@ -66,7 +67,7 @@ function pose(g, k, t, sd) {
 const CARRY = { umbrella: [1, 0.0, 0.42, 1.62], torch: [1, 0.05, 1.25, 1.05], balloon: [1, 0.12, 0.75, 1.30], lantern: [1, 0.02, 0.55, 1.05], bowl: [0, -0.10, 0.45, 1.40] };
 const RATE = [11, 11, 11, 11, 16, 30, 30, 9, 7, 9, 9, 9, 24, 9, 9, 13, 11, 11, 30, 26, 10];
 const walkBob = (g, t, sp, amp = 1) => { const a = t * (5.5 + sp * 3.2); g[6] += 0.75 * sin(a) * amp; g[18] += 0.75 * cos(a) * amp; g[10] += 0.06 * sin(a) * amp; g[2] += 0.45 * sin(a) * amp; g[3] -= 0.45 * sin(a) * amp; };
-const blinks = (t, sd) => { const q = (t * 0.27 + sd * 1.7) % 1; return q < 0.03 ? 1 : 0; };
+const blinks = (t, sd) => { const q = (t * 0.27 + sd * 1.7) % 1; return sm(0, .011, q) * (1 - sm(.018, .043, q)); };
 
 // ---------------------------------------------------------------- A picture for every wall: a very small crab in a thimble, and a question
 function poster() {
@@ -129,6 +130,12 @@ export function growFolk(scene, paint, parts, { touch = false, motors = false, d
   const players = ['tuba', 'drum', 'horn', 'squeeze'].map((mood, i) => { const a = (i - 1.5) * 0.62; return { i: 900 + i, mood, dx: sin(a) * 1.35, dz: cos(a) * 1.35 - 0.75, yaw: a * 0.8, look: dress(BAND, 900 + i, [X.moustache, X.tails, 0, X.bob][i]), z: [1.05, 0.98, 1.0, 1.03][i], hh: 0, hv: 0, vh: 0, hitT: -9, hits: 0, e: Float32Array.from(REST), g: new Float32Array(NP), sd: i * 2.1, h: 0 }; }), bandAt = { x: band?.x ?? 0, s: band?.s ?? 60, y: groundAt(band?.x ?? 0, band?.s ?? 60, band?.y ?? 0) ?? band?.y ?? 0, yaw: PI * 0 }; if (band) bandAt.yaw = bandAt.x > 2 ? -PI / 2 : bandAt.x < -2 ? PI / 2 : 0;
 
   const FINE = touch ? 4 : 10, NEAR = touch ? 12 : 26, best = crowdMesh(paint, FINE + 12, 2, false), near = crowdMesh(paint, NEAR + 14, 1, false), far = crowdMesh(paint, folk.length + 30, 0, false), things = [], T = (name, geo, n, o) => { const f = thingMesh(paint, geo, n, o); f.mesh.name = 'folk-' + name; f.thin = twoWay(f.mesh, touch ? 0.055 : 0.04); things.push(f); root.add(f.mesh); return f; }; best.mesh.name = 'folk-best'; near.mesh.name = 'folk-near'; far.mesh.name = 'folk-far'; root.add(best.mesh, near.mesh, far.mesh); best.mesh.userData.mirror = near.mesh.userData.mirror = true;
+  const { line: processionLine, canopy, glints } = procession(root, paint, folk.length + 30);
+  // Light from the ferry rails. These pools bake once with the rest of town.
+  for (const x of [-3.8, 3.8]) {
+    paint.light?.(x, 1.9, -53, [1, .58, .32], 4.25, .44);
+    paint.light?.(x, 2.0, -46, [1, .70, .44], 4.55, .42);
+  }
   detail(touch ? 0.62 : 0.72); const PN = touch ? 40 : 90, umb = T('umbrella', (detail(touch ? 0.75 : 1), HAND.umbrellaGeo()), PN, { double: true, key: 'D' }), bal = T('balloon', HAND.balloonGeo(), touch ? 30 : 60), tor = T('torch', (detail(touch ? 0.55 : 0.72), HAND.torchGeo()), touch ? 90 : 190), lan = T('lantern', HAND.lanternGeo(), touch ? 90 : 200), bow = T('bowl', (detail(0.75), HAND.bowlGeo()), touch ? 12 : 30), sti = T('sticks', HAND.sticksGeo(), touch ? 12 : 30), pan = T('pan', HAND.panGeo(), 8), nest = T('nest', HAND.nestGeo(), 8), band4 = players.map((q, i) => T(q.mood, [HAND.tubaGeo, HAND.drumGeo, HAND.hornGeo, HAND.squeezeGeo][i](), 1)), beat2 = T('drumsticks', HAND.stickGeo(), 2), stage = T('bandstage', (detail(0.6), HAND.stageGeo()), 1, { key: 'rug', body: ' if (floor(vFin.x + .5) == 14. || floor(vFin.x + .5) == 2.) { float an_ = atan(vLP.x, vLP.z), rr = length(vLP.xz); vec2 wv = vec2(rr * 62., an_ * floor(rr * 40.) * 1.0); float kn = texture2D(uGrain, vLP.xz * 2.3).r; float on_ = smoothstep(.8, .2, fwidth(wv.x)); alb *= .62 + .45 * kn; alb *= 1. - .30 * on_ * smoothstep(.2, .0, abs(fract(wv.x) - .5)); alb *= .80; napC = alb; }' }), air = HAND.airMesh(paint, touch ? 60 : 130); root.add(air.mesh); detail(touch ? 0.62 : 0.72);
   const carsL = traffic.filter(q => q.kind === 'car' || q.kind === 'bus' || q.kind === 'taxi'), tramsL = traffic.filter(q => q.kind === 'tram'), boatsL = traffic.filter(q => q.kind === 'boat' || q.kind === 'tug' || q.kind === 'ferry'), cars = carsL.length ? T('cars', TOY.carGeo(touch ? 0 : 1), carsL.length) : null, tramD = tramsL[0], trams = tramsL.length ? T('trams', TOY.tramGeo(tramD.d || 9.6, tramD.w || 2.6, tramD.h || 2.9), tramsL.length) : null, extra = motors ? 0 : touch ? 5 : 11, boats = motors ? null : T('boats', TOY.boatGeo(), boatsL.length + extra), tugs = motors ? null : T('tugs', TOY.tugGeo(), 2 + boatsL.length);
   const none = { n: 0 }, cats = critters ? none : T('cats', TOY.catGeo(), touch ? 8 : 16), gulls = critters ? none : T('gulls', TOY.gullGeo(), touch ? 7 : 14), kites = critters ? none : T('kites', TOY.kiteGeo(), touch ? 4 : 8, { double: true, key: 'D' }), boards = T('boards', (detail(0.55), HAND.boardGeo()), 8), rings = dragon ? null : T('dragon', TOY.ringGeo(), touch ? 12 : 20, { double: true, key: 'D' }), head = dragon ? null : T('dragonhead', TOY.dragonGeo(), 1, { double: true, key: 'D' }), poles = dragon ? null : T('poles', TOY.poleGeo(), 22), cup = T('cup', TOY.cupGeo(), 1), crabs = T('crabs', TOY.crabGeo(), 2), marks = (detail(1), floorMarks)(paint, touch ? 220 : 520); root.add(marks.mesh); for (const m of [cars, trams, head, rings, boats, tugs]) if (m) m.mesh.userData.mirror = true;
@@ -156,7 +163,22 @@ export function growFolk(scene, paint, parts, { touch = false, motors = false, d
   // ---------------------------------------------------------------- Every picture
   const V = new Vector3(), V2 = new Vector3(), PV = new Matrix4(), prop = [0, 0, 0], P0 = { x: 0, y: 0, z: 0 }, P1 = { x: 0, y: 0, z: 0 }; let nearR = 14, last = -1, still = 0, steps = 0, cheerT = 0, gaspT = 0, lastLit = 0, frameN = 0, px = 0, ps = 0, seated = [], first = true, wonT = 0, lampT = 0, bestR = 5, cupHop = -9, own9 = null; const mine = [], pool = [], around = [], wheels = (parts.traffic || []).filter(q => ['car', 'bus', 'taxi', 'van', 'scooter'].includes(q.kind)).map(q => q.id), bumped = (q, t) => { if (t < q.hitT + 0.5) return; q.hitT = t; q.hits++; q.hv = 3.2; q.hh = 0.004; q.vh = 2; q.h = 0.012; };
   const seen = (x, y, z, r) => { const e = PV.elements, w = e[3] * x + e[7] * y + e[11] * z + e[15]; if (w < -r) return false; const a = e[0] * x + e[4] * y + e[8] * z + e[12], b = e[1] * x + e[5] * y + e[9] * z + e[13], m = w + r * 2.2; return abs(a) < m && abs(b) < m; };
-  const ease = (e, g, dt) => { for (let a = 0; a < NP; a++) e[a] += (g[a] - e[a]) * (1 - exp(-RATE[a] * dt)); };
+  // Hundreds of puppets share just three time steps (plus one at startup).
+  // Cache their exact easing weights without allocating on variable frame times.
+  const rates = Array.from({ length: 4 }, () => ({ dt: -1, w: new Float64Array(NP) }));
+  let nextRate = 0;
+  const ease = (e, g, dt) => {
+    let slot = 0;
+    while (slot < rates.length && rates[slot].dt !== dt) slot++;
+    if (slot === rates.length) {
+      slot = nextRate;
+      nextRate = (nextRate + 1) % rates.length;
+      rates[slot].dt = dt;
+      for (let a = 0; a < NP; a++) rates[slot].w[a] = 1 - exp(-RATE[a] * dt);
+    }
+    const w = rates[slot].w;
+    for (let a = 0; a < NP; a++) e[a] += (g[a] - e[a]) * w[a];
+  };
   const at = (x, y, z, yaw, s, a, b, c) => { const n = cos(yaw), m = sin(yaw); prop[0] = x + (n * a + m * c) * s; prop[1] = y + b * s; prop[2] = z + (-m * a + n * c) * s; return prop; };
   const hero = { x: 0, y: 0, s: 0, z: 1 };
   // look at a point: turns head (and eyes), says how far the body should follow
@@ -202,6 +224,24 @@ export function growFolk(scene, paint, parts, { touch = false, motors = false, d
     else if (quiet && mood === 'dance' && f.c === band) { const a = atan2(bandAt.x - f.x, -(bandAt.s - f.s)); f.yaw += wrap(a - f.yaw + 0.5 * sin(t * 1.05 + f.sd)) * min(1, dt * 4); }
     if (speed > 0 && k !== 'giggle' && k !== 'duck') k = mood === 'play' ? (f.wild < 0.5 ? 'cheer' : 'walk') : 'walk'; pose(g, k, t, f.sd); if (f.edge && !f.out) { g[7] = 1; g[18] = 0.95 + 0.1 * sin(t * 1.9 + f.sd); g[6] = 0.22 * sin(t * 2.3 + f.sd); if (k === 'idle' || k === 'dance') { g[2] = g[3] = 0.42; g[16] = g[17] = 0.7; g[0] = g[1] = 0.03; g[15] = 0.8; } }
     if (look === 1) { const a = gaze(g, f.yaw, f.x, f.y, -f.s, p.x, p.y + size * (giant ? 1.0 : 0.9), -p.s, f.z * 0.72); if (abs(a) > 0.5) f.yaw += a * min(1, dt * 4); } else if (look === 2) { const a = gaze(g, f.yaw, f.x, f.y, -f.s, W.tx + (f.wild - 0.5) * 20, W.ty, -W.ts, 0.5); if (abs(a) > 0.3) f.yaw += a * min(1, dt * 3); }
+    // The ferry party tips its thimbles and calls back to Kiln. Keep the
+    // carrying hand steady and let the free hand follow through after the nod.
+    if (f.c?.mood === 'wave' && d < 11 && !W.storm && !W.dark && !won && !giant &&
+        !f.act && !f.hand && !f.seat && !(f.scare > 0) && !speed && f.prop !== 'bowl') {
+      const beat = (t + f.sd) % (3.9 + f.wild);
+      const nod = sm(0, .25, beat) * (1 - sm(.25, .58, beat));
+      const hello = sm(.18, .54, beat) * (1 - sm(1.45, 1.93, beat));
+      const swing = sin(beat * 11 + f.sd);
+      g[0] += (1.06 + .18 * swing - g[0]) * hello;
+      g[2] *= 1 - hello;
+      g[16] += (.39 + .24 * cos(beat * 11 + f.sd) - g[16]) * hello;
+      g[5] += .072 * nod;
+      g[9] += .21 * nod;
+      g[10] += .16 * hello;
+      g[15] = max(g[15], .95 * hello);
+      g[19] = max(g[19], (.48 + .17 * swing) * hello);
+      g[20] = max(g[20], .93 * hello);
+    }
     const pace = max(speed, t - (f.stepT ?? -9) < 0.18 ? 1.5 : 0); f.wa += ((pace > 0.05 ? min(1.15, 0.55 + pace * 0.28) : 0) - f.wa) * min(1, dt * 10); if (pace > 0.05) { f.ph += dt * min(17, pace * 11.6 / (0.4 + 0.6 * f.z)); g[8] *= 0.4; if (k === 'cheer') g[4] = 1; if (k === 'walk') { g[16] = g[17] = 0.55 + 0.25 * pace / 2; g[11] = 0.05 * pace; } } if (!pace && f.wa > 0.02) f.ph += dt * 5 * f.wa;
     { const m = f.mate || f.lead; if (m && quiet && !f.act && (f.near_ || m.near_)) { if (f.lead) { g[1] = 0.30; g[3] = 0; g[17] = 0.12; } else { g[0] = 0.30; g[2] = 0; g[16] = 0.12; } if (f.wild < 0.4 || !speed) { g[8] = f.lead ? 0.5 : -0.5; g[15] = 1; } f.hand = true; } else f.hand = false; }
     if (won && W.wonT > 0.6) { const q = (W.wonT - 0.6 - f.wild * 3) % (5 + f.wild * 4); if (q > 0 && q < 1.5) g[5] = max(0, 3.6 * q * (1.5 - q) * (1.4 + f.wild)); f.e[5] = g[5]; f.toss = q; } else f.toss = -1;
@@ -213,13 +253,45 @@ export function growFolk(scene, paint, parts, { touch = false, motors = false, d
   const LIT = new Float32Array(NP), HP = [0, 0, 0], WARM_ = [1, 0.62, 0.30]; let sprites = 0;
   const palm = (x, y, z, yaw, s, e, side, child, dx = 0, dy = 0, dz = 0) => { handAt(e, side, child, HP); return at(x, y, z, yaw, s, HP[0] + dx, HP[1] + dy, HP[2] + dz); };
   const steam = (x, y, z, s, id, t, a = 0.30) => { for (let i = 0; i < 3; i++) { const q = (t * 0.42 + i / 3 + hash(id)) % 1; air.add(x + 0.03 * s * sin(t * 1.7 + i * 2 + id), y + 0.05 * s + 0.36 * s * q, z, (0.10 + 0.20 * q) * s, 0, id + i, [0.95, 0.80, 0.72], a * sin(PI * q), t * 0.3 + i); } };
-  function show(f, p, t, W, x, y, z, yaw, s, tier) {
+  // thingMesh.add copies values directly to the instance buffers.
+  const globes = [COL.coral, COL.sun, COL.rose, COL.mint];
+  const cloth = { roll: .16, pitch: 0, c: null }, lamp = { light: 1, sq: 1, c: [0] };
+  const glint = (x, y, z, yaw, s, hue, light, sq = 1) => {
+    lamp.c[0] = hue; lamp.light = light; lamp.sq = sq;
+    glints.add(x, y, z, yaw, s, lamp);
+  };
+  function show(f, p, t, W, x, y, z, yaw, s, tier, depth = 0) {
+    // Proxy switching is staggered across a row with a 3 m return margin.
+    // Never simplify faces or held objects in the close tiers.
+    const stagger = (f.wild || 0) * 5;
+    f.smallBody = !tier && depth > (touch ? 32 : 43) + stagger - (f.smallBody ? 3 : 0);
+    f.smallProp = !tier && depth > (touch ? 22 : 29) + stagger - (f.smallProp ? 3 : 0);
     const e = LIT; e.set(f.e); e[4] = f.e[4] * (1 + (f.sq || 0)) * (f.h > 0.02 ? 1.05 : 1); e[5] += f.hh || 0; e[12] = max(e[12], blinks(t, f.sd)); yaw += f.spin || 0; let roll = 0; const wa = f.wa || 0; if (wa > 0.01) { const a = sin(f.ph), c = cos(f.ph); e[6] += a * wa; e[18] += c * wa; if (!f.hand) { e[2] += 0.42 * a * wa; e[3] -= 0.42 * a * wa; } e[10] -= 0.05 * a * wa; roll = 0.055 * a * wa; y += 0.012 * abs(c) * wa * s; } if (f.spin) roll += 0.10 * sin(t * 20);
     const it = f.q && !f.sat ? held(f, W) : ''; let c = null; if (it && it !== 'pan' && !(f.scare > 0 && it === 'bowl')) { c = CARRY[it]; const S = c[0]; if (!(it === 'bowl' && f.e[2] > 0.5 && f.e[16] > 1)) { e[S] = c[1]; e[2 + S] = c[2] + 0.03 * sin(t * 2 + f.sd); e[16 + S] = c[3]; } }
-    const lit = it === 'lantern' || it === 'torch' && c; (tier > 1 ? best : tier ? near : far).add(x, y, z, yaw, s, f.look, e, roll, lit); const kid = f.child || 0, sg = c ? c[0] * 2 - 1 : 0;
+    const lit = it === 'lantern' || it === 'torch' && c; (tier > 1 ? best : tier ? near : f.smallBody ? processionLine : far).add(x, y, z, yaw, s, f.look, e, roll, lit); const kid = f.child || 0, sg = c ? c[0] * 2 - 1 : 0;
+    if (f.smallProp && it === 'pan') return;
     if (it === 'pan') { const q = (t * 0.45 + f.sd) % 1, u = (q - 0.05) / 0.50; palm(x, y, z, yaw, s, e, -1, kid); const X0 = prop[0], Y0 = prop[1], Z0 = prop[2]; pan.add(X0, Y0, Z0, yaw, s, { pitch: -0.10 - 0.30 * sm(0, 0.08, q) * (1 - sm(0.10, 0.25, q)) }); const up = u > 0 && u < 1 ? 4 * u * (1 - u) : 0; nest.add(X0 + sin(yaw) * 0.165 * s, Y0 + (0.0 + 0.62 * up) * s, Z0 + cos(yaw) * 0.165 * s, yaw + (up ? u * TAU : 0), s * (1 - 0.12 * up), { pitch: up ? u * TAU : 0, sq: 1 + 0.7 * up }); if (tier) { palm(x, y, z, yaw, s, e, 1, kid); sti.add(prop[0], prop[1], prop[2], yaw, s, {}); steam(X0 + sin(yaw) * 0.165 * s, Y0 + 0.03, Z0 + cos(yaw) * 0.165 * s, 1.25 * s, f.i, t, 0.38); } return; }
     if (!c) return; palm(x, y, z, yaw, s, e, sg, kid, it === 'bowl' ? 0.045 : 0, it === 'bowl' ? 0.028 : 0, it === 'bowl' ? 0.030 : 0); const PX = prop[0], PY = prop[1], PZ = prop[2];
-    if (it === 'umbrella') umb.add(PX, PY, PZ, yaw, s, { roll: 0.16, pitch: 0.06 * sin(t * 1.7 + f.sd) - 0.06, c: [f.look.d[0], f.look.d[1]], ph: hash(f.i) }); else if (it === 'torch') { tor.add(PX, PY, PZ, yaw, s * W.beacon(x, y, z), { flame: 0.29, ph: hash(f.i), pitch: 0.12 }); if (tier || f.i % 3 === 0) marks.add(PX, y, PZ, 3.6, 3.6, 0, 0.42, 0.16, 0.035, 0); } else if (it === 'balloon') bal.add(PX, PY, PZ, yaw * 0.3, 1, { roll: 0.10 * sin(t * 1.1 + f.sd) - 0.6 * clamp(wa) * sin(yaw) * 0.3, pitch: 0.10 * cos(t * 0.9 + f.sd), c: [f.look.d[1] === COL.white ? COL.coral : f.look.d[1]], ph: hash(f.i), light: 1 }); else if (it === 'lantern') { lan.add(PX, PY, PZ, yaw, s, { c: [[COL.coral, COL.sun, COL.rose, COL.mint][f.i % 4]], ph: hash(f.i), light: W.giant ? 1.7 : 1, roll: 0.05 * sin(t * 2 + f.sd) }); if (tier || W.giant && f.i % 2 === 0) { const m = f.i % 4 === 3 ? [0.07, 0.17, 0.09] : [0.19, 0.075, 0.026]; at(x, y, z, yaw, s, 0.15, 0, 0.30); marks.add(prop[0], y, prop[2], 2.1, 2.1, 0, ...m, 0); } }
+    if (f.smallProp) {
+      if (it === 'umbrella') {
+        cloth.pitch = .06 * sin(t * 1.7 + f.sd) - .06; cloth.c = f.look.d;
+        canopy.add(PX, PY, PZ, yaw, s, cloth);
+      } else if (it === 'lantern') {
+        glint(PX + sin(yaw) * .15 * s, PY + .055 * s, PZ + cos(yaw) * .15 * s,
+          yaw, s, globes[f.i % 4], W.giant ? 1.7 : 1);
+      } else if (it === 'balloon') {
+        const dx = -.082 * sin(t * 1.1 + f.sd) + .15 * clamp(wa) * sin(yaw);
+        const dz = .082 * cos(t * .9 + f.sd), a = yaw * .3;
+        glint(PX + cos(a) * dx + sin(a) * dz, PY + .82, PZ + cos(a) * dz - sin(a) * dx,
+          a, 1.59, f.look.d[1] === COL.white ? COL.coral : f.look.d[1], .37, 1.12);
+      } else if (it === 'torch') {
+        const k = s * W.beacon(x, y, z);
+        glint(PX, PY + .37 * k, PZ, yaw, k * .78, COL.sun, 2, 1.5);
+        if (f.i % 3 === 0) marks.add(PX, y, PZ, 3.6, 3.6, 0, .42, .16, .035, 0);
+      }
+      return;
+    }
+    if (it === 'umbrella') umb.add(PX, PY, PZ, yaw, s, { roll: 0.16, pitch: 0.06 * sin(t * 1.7 + f.sd) - 0.06, c: [f.look.d[0], f.look.d[1]], ph: hash(f.i) }); else if (it === 'torch') { tor.add(PX, PY, PZ, yaw, s * W.beacon(x, y, z), { flame: 0.29, ph: hash(f.i), pitch: 0.12 }); if (tier || f.i % 3 === 0) marks.add(PX, y, PZ, 3.6, 3.6, 0, 0.42, 0.16, 0.035, 0); } else if (it === 'balloon') bal.add(PX, PY, PZ, yaw * 0.3, 1, { roll: 0.10 * sin(t * 1.1 + f.sd) - 0.6 * clamp(wa) * sin(yaw) * 0.3, pitch: 0.10 * cos(t * 0.9 + f.sd), c: [f.look.d[1] === COL.white ? COL.coral : f.look.d[1]], ph: hash(f.i), light: 1 }); else if (it === 'lantern') { lan.add(PX, PY, PZ, yaw, s, { c: [globes[f.i % 4]], ph: hash(f.i), light: W.giant ? 1.7 : 1, roll: 0.05 * sin(t * 2 + f.sd) }); if (tier || W.giant && f.i % 2 === 0) { const m = f.i % 4 === 3 ? [0.07, 0.17, 0.09] : [0.19, 0.075, 0.026]; at(x, y, z, yaw, s, 0.15, 0, 0.30); marks.add(prop[0], y, prop[2], 2.1, 2.1, 0, ...m, 0); } }
     else if (it === 'bowl' && tier) { bow.add(PX, PY, PZ, yaw, s, { c: [[COL.blue, COL.red, COL.teal, COL.navy][f.i % 4]] }); if (f.e[3] > 0.2 && f.e[17] > 1) { palm(x, y, z, yaw, s, e, 1, kid, -0.012, 0.010, 0.012); sti.add(prop[0], prop[1], prop[2], yaw - 0.7, s, { pitch: 0.1 }); } steam(PX, PY + 0.03, PZ, s, f.i, t, tier > 1 ? 0.30 : 0.2); }
   }
   const api = { root, info, boots, perch, blockers: [], cheer(s = 3) { cheerT = max(cheerT, s); }, gasp(s = 2) { gaspT = max(gaspT, s); }, honk(id) { for (const q of carR) if (q.id === id) { q.honk = 0.5; q.vq += 2.5; } }, parents, band: bandAt, posters, kids: true, crowd: folk, dragon: { x: 0, s: 0, y: 0 } };
@@ -232,10 +304,12 @@ export function growFolk(scene, paint, parts, { touch = false, motors = false, d
     // who has been bumped into since the last picture; what else is on the move
     for (const b of mine) { if (b.hit && b.who) { if (b.who === 'cup') cupHop = t; else if (b.who.mood && b.who.dx !== undefined) bumped(b.who, t); else touched(b.who, b, p, t); } b.hit = 0; b.top = false; }
     W.movers.length = 0; for (const id of wheels) { const q = p.trafficAt?.[id]; if (q && !(q.k < 0.05) && q.y < 6 && hypot(q.x - p.x, q.s - p.s) < 60) W.movers.push({ x: q.x, s: q.s, y: q.y - 1.5, r: 2.3 }); } if (p.dragon?.segs && p.dragon.on !== false) for (const q of p.dragon.segs) W.movers.push({ x: q.x, s: q.s, y: q.y - 1.9, r: 1.25, fun: 1 });
+    const focalScale = 1.8 / clamp(cam.projectionMatrix.elements[5], 1, 4);
+    processionLine.begin(); canopy.begin(); glints.begin();
     best.begin(); near.begin(); far.begin(); air.begin(); for (const q of things) if (q !== paper) q.begin(); marks.begin();
     // the crowd
     const lim = touch ? 130 : 210; let close = 0, closer = 0; around.length = 0; const L2 = drain > 0.02 || won;
-    for (const f of folk) { const X = f.x, Y = f.y + f.h, Z = -f.s, dc = hypot(X - cp.x, Y - cp.y, Z - cp.z), vis = dc < lim * (giant || L2 ? 1.2 : 1) && seen(X, Y + 0.4, Z, 1.6), nearHim = abs(f.x - p.x) + abs(f.s - p.s) < (giant ? 24 : 7); const slow = !nearHim && dc > 38; if (first || (vis || nearHim || f.h > 0) && (!slow || (f.i + frameN) % 2 === 0) || (f.i + frameN) % 10 === 0) person(f, p, t, first ? 0.3 : vis || nearHim || f.h > 0 ? slow ? dt * 2 : dt : min(0.12, dt * 10), W); if (!vis) continue; const c = dc < nearR, c2 = dc < bestR; if (c) close++; if (c2) closer++; show(f, p, t, W, f.x, f.y + f.h, -f.s, f.yaw, f.z * (1 + 0.45 * sm(35, 110, dc)), c2 && best.k < FINE ? 2 : c && near.k < NEAR ? 1 : 0); if (dc < 30 && vis) around.push(f); if (dc < 70 && !f.sat && !f.edge) { marks.add(f.x, f.y, -f.s, 0.58 * f.z, 0.58 * f.z, 0, 0, 0, 0, 0.62 * (1 - clamp(f.h * 1.2))); if (c) marks.add(f.x, f.y, -f.s, 1.15 * f.z, 1.15 * f.z, 0, 0, 0, 0, 0.30); } }
+    for (const f of folk) { const X = f.x, Y = f.y + f.h, Z = -f.s, dc = hypot(X - cp.x, Y - cp.y, Z - cp.z), vis = dc < lim * (giant || L2 ? 1.2 : 1) && seen(X, Y + 0.4, Z, 1.6), nearHim = abs(f.x - p.x) + abs(f.s - p.s) < (giant ? 24 : 7); const slow = !nearHim && dc > 38; if (first || (vis || nearHim || f.h > 0) && (!slow || (f.i + frameN) % 2 === 0) || (f.i + frameN) % 10 === 0) person(f, p, t, first ? 0.3 : vis || nearHim || f.h > 0 ? slow ? dt * 2 : dt : min(0.12, dt * 10), W); if (!vis) continue; const c = dc < nearR, c2 = dc < bestR; if (c) close++; if (c2) closer++; show(f, p, t, W, f.x, f.y + f.h, -f.s, f.yaw, f.z * (1 + 0.45 * sm(35, 110, dc)), c2 && best.k < FINE ? 2 : c && near.k < NEAR ? 1 : 0, dc * focalScale); if (dc < 30 && vis) around.push(f); if (dc < 70 && !f.sat && !f.edge) { marks.add(f.x, f.y, -f.s, 0.58 * f.z, 0.58 * f.z, 0, 0, 0, 0, 0.62 * (1 - clamp(f.h * 1.2))); if (c) marks.add(f.x, f.y, -f.s, 1.15 * f.z, 1.15 * f.z, 0, 0, 0, 0, 0.30); } }
     nearR += ((close > NEAR ? nearR * 0.86 : close < NEAR * 0.8 ? min(touch ? 11 : 20, nearR * 1.05 + 0.1) : nearR) - nearR) * 0.3; nearR = max(2.5, nearR); bestR += ((closer > FINE ? bestR * 0.86 : closer < FINE * 0.8 ? min(touch ? 5 : 7.5, bestR * 1.05 + 0.1) : bestR) - bestR) * 0.3; bestR = max(1.2, bestR);
     // nobody stands in anybody
     { const cell = new Map(), k2 = (i, j) => i * 4096 + j; for (const f of around) { if (f.seat) continue; const i = floor(f.x / 0.7) + 512, j = floor(f.s / 0.7) + 512; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const L = cell.get(k2(i + a, j + b)); if (L) for (const q of L) { const ex = f.x - q.x, es = f.s - q.s, m = 0.20 * (f.z + q.z) * (f.lead === q || q.lead === f ? 0.86 : 1.05); if (abs(ex) < m && abs(es) < m && abs(f.y - q.y) < 0.8) { const l = hypot(ex, es); if (l < m) { const v = (m - l) * min(0.5, dt * 8), nx = l > 1e-3 ? ex / l : 1, ns = l > 1e-3 ? es / l : 0; if (!f.edge) shift(f, nx * v, ns * v); if (!q.edge) shift(q, -nx * v, -ns * v); } } } } const c = k2(i, j), L = cell.get(c); L ? L.push(f) : cell.set(c, [f]); } }
@@ -272,7 +346,8 @@ export function growFolk(scene, paint, parts, { touch = false, motors = false, d
         const D = hypot(tx - k.x, ts - k.s, ty - k.y); if (D > 40 * max(1, size) || first) { k.x = tx; k.s = ts; k.y = ty; } const f = 1 - exp(-dt * (giant ? 60 : 13)); k.x += (tx - k.x) * f; k.s += (ts - k.s) * f; const gy = giant ? ty : groundAt(k.x, k.s, ty, 0.3, 40) ?? ty; k.y += (max(ty > gy + 1.2 ? gy : ty, giant ? ty : gy) - k.y) * f; k.yaw += wrap(tyaw - k.yaw) * f; k.z += (kz - k.z) * min(1, dt * 7); pose(g, won ? 'cheer' : mode, t, k.sd); if (mode === 'row') { if (n === order.length - 1) { g[2] = 0; g[0] = moving ? 0.6 : 0.1; } if (moving) { walkBob(g, t + n * 0.35, 2.2, 0.8); g[2] = n === order.length - 1 ? 0 : -0.95; g[3] = 0.95; } g[8] += 0; } else { g[9] = -0.05; g[15] = 1; if (sp > 6) { g[0] = g[1] = 1.1; } } ease(k.e, g, dt); k.e[12] = max(k.e[12], blinks(t, k.sd)); (hypot(k.x - cp.x, k.y - cp.y, k.s + cp.z) < bestR + 1 ? best : near).add(k.x, k.y + (mode === 'row' && moving ? 0.05 * abs(sin((t + n * 0.35) * 12)) * k.z : 0), -k.s, k.yaw, k.z, k.look, k.e); if (mode === 'row') marks.add(k.x, k.y, -k.s, 0.55 * k.z, 0.55 * k.z, 0, 0, 0, 0, 0.5); }); }
     if (paper && !papered) { papered = true; paper.begin(); posters.slice(0, paper.n).forEach((q, i) => paper.add(q.x, q.y, -q.s + (q.z || 0), q.yaw ?? 0, q.size || 1.25, { ph: hash(i), roll: q.id ? 0 : (hash(i * 3) - 0.5) * 0.08 })); paper.mesh.scale.set(1, 1, 1); paper.end(); }
     for (const q of posters) if (q.id && hypot(q.x - cp.x, q.s + cp.z) < 120 && seen(q.x, q.y, -q.s, 2)) { boards.add(q.x, q.y - 1.45, -q.s, q.yaw, 1, { light: storm || dark ? 0.5 : 0.9 + 0.08 * sin(t * 2.3 + q.x) }); marks.add(q.x, q.y - 1.45, -q.s + 1, 4, 3.4, q.yaw, 0.34, 0.17, 0.06, 0); }
-    best.end(); near.end(); far.end(); marks.end(); air.end(); for (const q of things) if (q !== paper) { q.thin((p.size || 1) > 3 || !!p.watching); q.end(); } first = false; px = p.x; ps = p.s; info.best = best.k; info.near = near.k; info.air = air.mesh.count; info.far = far.k; info.folk = folk.length; info.nearR = nearR;
+    processionLine.end(); canopy.end(); glints.end();
+    best.end(); near.end(); far.end(); marks.end(); air.end(); for (const q of things) if (q !== paper) { q.thin((p.size || 1) > 3 || !!p.watching); q.end(); } first = false; px = p.x; ps = p.s; info.best = best.k; info.near = near.k; info.air = air.mesh.count; info.far = far.k + processionLine.k; info.silhouettes = processionLine.k; info.folk = folk.length; info.nearR = nearR;
   };
   return api;
 }

@@ -17,6 +17,8 @@ export async function openBay(host) {
     hot: [], powerHot: /^(Grow|Shrink|Back to|Be )/, key: (o, pad, touch) => /^Jump/.test(o) ? pad ? 'A' : touch ? 'Jump' : 'Space' : /shrink|tiny|small/i.test(o) ? pad ? 'LT' : touch ? 'Shrink' : 'Q' : /grow|giant/i.test(o) ? pad ? 'RT' : touch ? 'Grow' : 'E' : /strike/i.test(o) ? pad ? 'X' : touch ? 'Attack' : 'F' : /melt/i.test(o) ? pad ? 'B' : touch ? 'Melt' : 'Shift' : /spring/i.test(o) ? pad ? 'Y' : touch ? 'Spring' : 'Z' : /\bball|\broll/i.test(o) ? pad ? 'RB' : touch ? 'Ball' : 'X' : /^(Jump|Let go)/.test(o) ? pad ? 'A' : touch ? 'Jump' : 'Space' : '',
     feel(e, d, h) { if (['foe:crack', 'foe:pop', 'foe:finale', 'foe:bigfall', 'foe:hit', 'foe:lock', 'foe:catch', 'foe:push', 'jackpot', 'stomp', 'placed'].includes(e)) h.hitStop(0.05); if (e === 'clasp') h.hitStop(0.09); if (e === 'bang') h.hitStop(0.07); if (['beat', 'clang', 'burst'].includes(e)) h.hitStop(0.05); if (e === 'worn') h.say('Grow: one size up. Shrink: one down, twice for tiny', 3.8); },
     sound(e, d, p, sfx) {
+      if (e === 'oven') { sfx.lever(); sfx.bell(523.25, .6, .08, .18); return; }
+      if (e === 'first-batch') { [523.25, 659.25, 784, 1046.5].forEach((f, i) => sfx.bell(f, .85, .09, i * .12)); return; }
       foeSound(e, d, p, sfx); if (sounds(e, d, p, sfx)) return; const own = bySize(p, sfx);
       switch (e) {
         case 'jump': p.form === 2 ? own.boing() : own.jump(); break; case 'land': own.land(d); break;
