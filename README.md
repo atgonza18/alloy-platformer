@@ -17,6 +17,7 @@ It needs a browser with WebGL 2. There is nothing to install.
 7. Sunspool Canyon
 8. The Velvet Theatre
 9. The Twinrail Express
+10. Thimble Bay
 
 The Quicksilver Hall joins them: each level hangs there as a mirror you step into. The numbered
 buttons on the title and pause screens also start any level directly.
@@ -54,7 +55,7 @@ address (or a local server, see below), not by double-clicking `index.html`.
 | Melt | hold `Shift`, or `1` |
 | Spring, ball | `Z` or `2`, `X` or `3` |
 | Strike, or dash in the air | `F` |
-| The level's power | `Q` |
+| The level's power | `Q` (in Thimble Bay `E` grows, `Q` shrinks) |
 | Tip | `H` |
 | Pause | `Esc` or `P` |
 
@@ -74,7 +75,7 @@ Connect an Xbox-style controller and press **A**.
 | Spring | Y |
 | Slide | hold LB |
 | Ball | RB |
-| The level's power | LT |
+| The level's power | LT (in Thimble Bay RT grows, LT shrinks) |
 | Nearby tip | click the left stick |
 | Pause | Menu |
 
@@ -110,8 +111,8 @@ Change those files, not `index.html`: a build overwrites it.
 | `audio/`, `orchard.json` | Music and sound; models and textures for Midnight Orchard. Loaded while playing |
 | `page.html`, `tail.html` | The page, its styles and menus; the level buttons |
 | `src/game.js` | The main game: loop, input, movement, camera, the Hall and levels 1 to 4 |
-| `src/orchard/`, `src/foldworks/`, `src/sunspool/`, `src/velvet/`, `src/rails/` | Levels 5 to 9 |
-| `src/shell.js` | The frame shared by levels 5 to 9 |
+| `src/orchard/`, `src/foldworks/`, `src/sunspool/`, `src/velvet/`, `src/rails/`, `src/bay/` | Levels 5 to 10 |
+| `src/shell.js` | The frame shared by levels 5 to 10 |
 | `src/lib.js` | Three.js |
 | `build.mjs` | The build script |
 

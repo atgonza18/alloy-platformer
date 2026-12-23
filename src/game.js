@@ -314,6 +314,8 @@ import { openVelvet } from './velvet/main.js';
 import { VELVET_VIEWS } from './velvet/views.js';
 import { openRails } from './rails/main.js';
 import { RAIL_VIEWS } from './rails/views.js';
+import { openBay } from './bay/main.js';
+import { BAY_VIEWS } from './bay/views.js';
 import { FLAME_FRAG, MOLTEN_FRAG, fireFilms } from './fire.js';
 import { FIRE_WALL, FIRE_JET } from './firefilm.js';
 import { buildDeeps, createDeeps } from './deeps.js';
@@ -4878,7 +4880,7 @@ function buildHub(K2) {
   pool.position.y = 0.035, dyn.add(pool);
   let stream = new Mesh(new CylinderGeometry(0.085, 0.13, 14.8, 14, 40, true), new ShaderMaterial({ uniforms: env(), vertexShader: STREAM_VERT, fragmentShader: STREAM_FRAG }));
   stream.position.y = 7.4, dyn.add(stream);
-  let DEFS = [{ n: 1, a: -75, col: C2(0.45, 1.25, 2.2), css: "#7fe6ff", name: "Galactic Nebula" }, { n: 2, a: -45, col: C2(2.3, 1.5, 0.42), css: "#ffd35a", name: "Resonant Chime-Spires" }, { n: 3, a: -15, col: C2(2.6, 0.85, 0.16), css: "#ff9a4a", name: "The Crucible" }, { n: 4, a: 15, col: C2(0.22, 1.87, 1.52), css: "#83ffe2", name: "The Quench Gardens" }, { n: 5, a: 45, col: C2(1.35, 0.55, 2.5), css: "#cfa0ff", name: "Midnight Orchard" }, { n: 6, a: 75, col: C2(2.3, 0.5, 0.34), css: "#ff9c86", name: "The Foldworks" }, { n: 7, a: 105, col: C2(2.5, 1.25, 0.3), css: "#ffbe55", name: "Sunspool Canyon" }, { n: 8, a: 135, col: C2(2.3, 0.42, 0.5), css: "#ff8f9c", name: "The Velvet Theatre" }, { n: 9, a: 165, col: C2(0.5, 1.35, 2.5), css: "#9fdcff", name: "The Twinrail Express" }], loader = new TextureLoader(), blankTex = new DataTexture(new Uint8Array([20, 20, 28, 255]), 1, 1);
+  let DEFS = [{ n: 1, a: -75, col: C2(0.45, 1.25, 2.2), css: "#7fe6ff", name: "Galactic Nebula" }, { n: 2, a: -45, col: C2(2.3, 1.5, 0.42), css: "#ffd35a", name: "Resonant Chime-Spires" }, { n: 3, a: -15, col: C2(2.6, 0.85, 0.16), css: "#ff9a4a", name: "The Crucible" }, { n: 4, a: 15, col: C2(0.22, 1.87, 1.52), css: "#83ffe2", name: "The Quench Gardens" }, { n: 5, a: 45, col: C2(1.35, 0.55, 2.5), css: "#cfa0ff", name: "Midnight Orchard" }, { n: 6, a: 75, col: C2(2.3, 0.5, 0.34), css: "#ff9c86", name: "The Foldworks" }, { n: 7, a: 105, col: C2(2.5, 1.25, 0.3), css: "#ffbe55", name: "Sunspool Canyon" }, { n: 8, a: 135, col: C2(2.3, 0.42, 0.5), css: "#ff8f9c", name: "The Velvet Theatre" }, { n: 9, a: 165, col: C2(0.5, 1.35, 2.5), css: "#9fdcff", name: "The Twinrail Express" }, { n: 10, a: -105, col: C2(2.3, 0.75, 1.5), css: "#ff9fd0", name: "Thimble Bay" }], loader = new TextureLoader(), blankTex = new DataTexture(new Uint8Array([20, 20, 28, 255]), 1, 1);
   blankTex.needsUpdate = true;
   let pic = (url) => {
     let t = loader.load(url);
@@ -4902,7 +4904,7 @@ function buildHub(K2) {
     }
     let grp = new Group();
     grp.position.set(x, 0, z), grp.rotation.y = -a, dyn.add(grp);
-    let pics = d.mould ? [] : (d.n === 9 ? RAIL_VIEWS : d.n === 8 ? VELVET_VIEWS : d.n === 7 ? SUN_VIEWS : d.n === 6 ? FOLD_VIEWS : d.n === 5 ? ORCHARD_VIEWS : d.n === 4 ? GARDEN_VIEWS : PREVIEWS[d.n] || []).map(pic), film = new Mesh(filmGeo, new ShaderMaterial({ uniforms: env({ uTex0: { value: pics[0] || blankTex }, uTex1: { value: pics[1] || pics[0] || blankTex }, uPics: { value: pics.length > 1 ? 1 : 0 }, uSeal: { value: 1 }, uMould: { value: d.mould ? 1 : 0 }, uPhase: { value: d.n * 0.37 }, uHit: { value: 0 }, uCol: { value: d.col } }), vertexShader: W_VERT, fragmentShader: FILM_FRAG, side: DoubleSide, transparent: true }));
+    let pics = d.mould ? [] : (d.n === 10 ? BAY_VIEWS : d.n === 9 ? RAIL_VIEWS : d.n === 8 ? VELVET_VIEWS : d.n === 7 ? SUN_VIEWS : d.n === 6 ? FOLD_VIEWS : d.n === 5 ? ORCHARD_VIEWS : d.n === 4 ? GARDEN_VIEWS : PREVIEWS[d.n] || []).map(pic), film = new Mesh(filmGeo, new ShaderMaterial({ uniforms: env({ uTex0: { value: pics[0] || blankTex }, uTex1: { value: pics[1] || pics[0] || blankTex }, uPics: { value: pics.length > 1 ? 1 : 0 }, uSeal: { value: 1 }, uMould: { value: d.mould ? 1 : 0 }, uPhase: { value: d.n * 0.37 }, uHit: { value: 0 }, uCol: { value: d.col } }), vertexShader: W_VERT, fragmentShader: FILM_FRAG, side: DoubleSide, transparent: true }));
     film.position.y = RY, grp.add(film);
     let chan = new Mesh(chanGeo, new ShaderMaterial({ uniforms: { uTime: W.uTime, uFill: { value: 0 }, uCol: { value: d.col } }, vertexShader: W_VERT, fragmentShader: CHAN_FRAG }));
     chan.position.set(0, 0.012, 4.3), grp.add(chan);
@@ -5657,7 +5659,7 @@ var MINT = C(0.5, 0.85, 0.78);
 var SUN = new V3(0.5, 0.74, 0.45).normalize();
 var PALS = { 0: { ROCK_A: [0.17, 0.13, 0.31], ROCK_B: [0.026, 0.016, 0.13], TEAL: [0.072, 0.235, 0.06], PURP: [0.05, 0.19, 0.092], RIM: [0.19, 0.33, 0.085], DEEP: [0.2, 0.08, 0.32], MINT: [0.5, 0.85, 0.78] }, 1: { ROCK_A: [0.17, 0.13, 0.31], ROCK_B: [0.026, 0.016, 0.13], TEAL: [0.072, 0.235, 0.06], PURP: [0.05, 0.19, 0.092], RIM: [0.19, 0.33, 0.085], DEEP: [0.2, 0.08, 0.32], MINT: [0.5, 0.85, 0.78] }, 2: { ROCK_A: [0.22, 0.25, 0.24], ROCK_B: [0.037, 0.079, 0.098], TEAL: [0.06, 0.195, 0.045], PURP: [0.165, 0.245, 0.045], RIM: [0.26, 0.33, 0.09], DEEP: [0.05, 0.09, 0.13], MINT: [0.6, 0.78, 0.36] }, 3: { ROCK_A: [0.095, 0.073, 0.082], ROCK_B: [0.03, 0.03, 0.038], TEAL: [0.2, 0.2, 0.22], PURP: [0.16, 0.1, 0.1], RIM: [0.4, 0.2, 0.08], DEEP: [0.06, 0.04, 0.04], MINT: [0.6, 0.5, 0.4] } };
 var PAL_REF = { ROCK_A, ROCK_B, TEAL, PURP, RIM, DEEP, MINT };
-var LEVELS = { 0: { sector: "Between sectors", name: "The Quicksilver Hall" }, 1: { sector: "Sector 1", name: "Galactic Nebula" }, 2: { sector: "Sector 2", name: "Resonant Chime-Spires" }, 3: { sector: "Sector 3", name: "The Crucible" }, 4: { sector: "Sector 4", name: "The Quench Gardens" }, 5: { sector: "Sector 5", name: "Midnight Orchard" }, 6: { sector: "Sector 6", name: "The Foldworks" }, 7: { sector: "Sector 7", name: "Sunspool Canyon" }, 8: { sector: "Sector 8", name: "The Velvet Theatre" }, 9: { sector: "Sector 9", name: "The Twinrail Express" } };
+var LEVELS = { 0: { sector: "Between sectors", name: "The Quicksilver Hall" }, 1: { sector: "Sector 1", name: "Galactic Nebula" }, 2: { sector: "Sector 2", name: "Resonant Chime-Spires" }, 3: { sector: "Sector 3", name: "The Crucible" }, 4: { sector: "Sector 4", name: "The Quench Gardens" }, 5: { sector: "Sector 5", name: "Midnight Orchard" }, 6: { sector: "Sector 6", name: "The Foldworks" }, 7: { sector: "Sector 7", name: "Sunspool Canyon" }, 8: { sector: "Sector 8", name: "The Velvet Theatre" }, 9: { sector: "Sector 9", name: "The Twinrail Express" }, 10: { sector: "Sector 10", name: "Thimble Bay" } };
 var SECRETS = { 0: () => [], 4: () => [{ id: "lotus", name: "Lotus keeper", hint: "Look left from the second bowl for a tiny shrine" }, { id: "headworks", name: "Upstream", hint: "Explore the aqueduct above the falls" }, { id: "kettle", name: "Left on the boil", hint: "Someone left a kettle off the first shore" }, { id: "anvil", name: "Island smith", hint: "Send a wave from the fifth terrace and look right" }, { id: "wishing", name: "Dry wishing basin", hint: "Rest between the two ferries and look left" }, { id: "mould", name: "Where you were poured", hint: "Look left before you ride the first geyser" }, { id: "bellows", name: "The old bellows", hint: "The high terrace has a geyser it does not need" }, { id: "nursery", name: "School crossing", hint: "After the spillway opens, let the little ones catch up" }], 1: (touch) => [{ id: "duck", name: "Quicksilver duck", hint: "Something is paddling in the pond" }, { id: "deck", name: "Maintenance deck", hint: "Look down from the gear platforms at the start" }, { id: "falls", name: "Behind the falls", hint: "Follow the water over the edge" }, { id: "chorus", name: "Crystal chorus", hint: "Crystals ring when you brush past them" }, { id: "mill", name: "Windmill watch", hint: "The windmill has a balcony. Bring a spring" }, { id: "showoff", name: "Show-off", hint: "Stand still and let the metal get bored" }, { id: "seal", name: "Seal breaker", hint: "A cracked seal on the Forge island wants a slam" }, { id: "party", name: "Party alloy", hint: touch ? "Tap the mass vial five times" : "An old cheat code: up up down down left right left right B A" }], 2: () => [{ id: "winds", name: "Wind section", hint: "Three sets of wind chimes hang over the spires. Give each a spin" }, { id: "conductor", name: "The conductor", hint: "Stun three chimebacks with one note" }, { id: "greatbell", name: "The Great Bell", hint: "The biggest bell of all is out of reach. Throw something at it" }], 3: () => [{ id: "quench", name: "Tempered", hint: "Hot metal and cold water. The smiths knew what that does" }, { id: "ingot", name: "Foundry gold", hint: "Something is stacked under the casting floor, past the drain" }, { id: "meltdown", name: "Meltdown", hint: "Slag-gobs fear one thing. Show three of them in a single burn" }] };
 var seed = 1337;
 var R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -11214,8 +11216,8 @@ vO = normalize(position);`), I$.fragmentShader = I$.fragmentShader.replace("#inc
   } };
 }
 var CUES = { fx: { step_grass0: [0.2, 0.11], step_stone0: [0.36, 0.33], step_metal0: [0.74, 0.396], step_wood0: [1.1857, 0.37], step_grass1: [1.6057, 0.11], step_stone1: [1.7657, 0.33], step_metal1: [2.1456, 0.4], step_wood1: [2.5956, 0.37], step_grass2: [3.0155, 0.11], step_stone2: [3.1755, 0.33], step_metal2: [3.5555, 0.4], step_wood2: [4.0054, 0.37], step_grass3: [4.4254, 0.11], step_stone3: [4.5854, 0.33], step_metal3: [4.9653, 0.4], step_wood3: [5.4153, 0.37], land0: [5.8352, 0.45], land1: [6.3352, 0.534], jump0: [6.9194, 0.2], jump1: [7.1694, 0.2], jump2: [7.4194, 0.2], jump_air: [7.6694, 0.778], dash: [8.4971, 0.919], morph: [9.4658, 0.72], unmorph: [10.2361, 2.78], boing: [13.0659, 0.622], pad: [13.7381, 2.22], splash: [16.0083, 0.538], inflate: [16.5965, 0.597], deflate: [17.2433, 0.383], gem0: [17.6764, 1.3], gem1: [19.0264, 1.3], gem2: [20.3764, 1.3], gembig: [21.7264, 2], ui: [23.7764, 0.35], tick: [24.1764, 0.245], deny: [24.4718, 0.558], hurt: [25.0795, 1.097], cellLost: [26.2262, 1.218], zap: [27.4946, 0.569], die: [28.1135, 3.025], meltdown: [31.1885, 3.577], heal: [34.8151, 1.8], slamDrop: [36.6651, 0.412], slam: [37.1271, 1.594], plate: [38.7707, 1.8], shock: [40.6207, 2.93], wallsmash: [43.6007, 1.796], sealBreak: [45.447, 2.6], clank: [48.097, 1.168], hammer: [49.3152, 1.506], stamp: [50.8711, 1.121], door: [52.0425, 2.942], lever: [55.035, 2], boost: [57.085, 1.015], dive: [58.15, 0.761], swish0: [58.9611, 0.367], swish1: [59.378, 0.365], swish2: [59.7929, 0.384], bonk: [60.2273, 0.5], enemyPop: [60.7773, 1.3], helmet: [62.1273, 1.168], helmetOff: [63.3449, 1.167], stun: [64.5617, 1.113], shield: [65.7248, 0.906], alert: [66.6807, 0.9], shardspit: [67.6307, 0.573], shardhit: [68.2541, 0.861], ram: [69.1648, 1.3], skid: [70.5148, 0.75], screech: [71.3148, 1.369], crash: [72.7339, 1.314], magOn: [74.0983, 0.823], magGrab: [74.9717, 0.459], magFling: [75.4806, 1.007], magZip: [76.538, 0.924], magLatch: [77.5117, 1.125], coil: [78.6868, 0.972], ball: [79.7086, 2.289], shatter: [82.048, 1.013], crumble: [83.1106, 1.528], rattle: [84.6883, 1.2], bell: [85.9383, 3.4], bell74: [89.3883, 2.6], gong: [92.0383, 5], cymbal: [97.0883, 1.66], windchime: [98.7988, 2.411], fork: [101.2596, 2.4], chimes_up: [103.7096, 2.6], chimes_down: [106.3596, 2.2], xylo69: [108.6096, 1.1], xylo: [109.7596, 1.2], ignite: [111.0096, 1.093], flame: [112.1525, 1.01], steam: [113.2121, 1.753], lavaplop: [115.0152, 2.264], gob: [117.329, 0.45], blast: [117.829, 1.086], pop: [118.9646, 1.6], railOn: [120.6146, 1.126], railOff: [121.7905, 0.784], portal: [122.6241, 2.207], arrive: [124.8813, 2], meteor: [126.9313, 1.236], beam: [128.2171, 1.818] }, stings: { s_checkpoint: [0.2, 2.6], s_core: [2.85, 3.6], s_unlock: [6.5, 2.8], s_secret: [9.35, 3], s_solved: [12.4, 3.8], s_bad: [16.25, 1.2], s_gate: [17.5, 4.6], s_fanfare: [22.15, 4.6], s_fanfare2: [26.7999, 4.6], s_fanfare3: [31.4499, 4.6], s_win: [36.0999, 7.2], s_tada: [43.3499, 2], s_riser: [45.3999, 2.6], c_nova: [48.0499, 2.6], c_lode: [50.6999, 2.6], c_comet: [53.3499, 2.6], c_aegis: [55.9999, 2.6], c_end: [58.6499, 1.8], s_boss: [60.4999, 4.492], s_bossdown: [65.0417, 5], s_wave: [70.0917, 2.8], s_unseal: [72.9417, 4.2], s_cast: [77.1917, 2.8] } };
-var MUSIC = { 1: ["reach", 9600 / 116], 2: ["spires", 8640 / 96], 3: ["crucible", 8640 / 112], 4: ["hall", 6240 / 72], 5: ["warden", 9600 / 148], 6: ["gardens", 9600 / 100], 7: ["orchard", 7680 / 84], 8: ["foldworks", 64], 9: ["sunspool", 7680 / 96], 10: ["velvet", 5760 / 64], 11: ["rails", 13440 / 144] };
-var AIRS = { 1: "air-reach", 2: "air-spires", 3: "air-crucible", 4: "air-hall", 5: "air-reach", 6: "air-gardens", 7: "air-gardens", 8: "air-reach", 9: "air-canyon", 10: "air-theatre", 11: "air-rails" };
+var MUSIC = { 1: ["reach", 9600 / 116], 2: ["spires", 8640 / 96], 3: ["crucible", 8640 / 112], 4: ["hall", 6240 / 72], 5: ["warden", 9600 / 148], 6: ["gardens", 9600 / 100], 7: ["orchard", 7680 / 84], 8: ["foldworks", 64], 9: ["sunspool", 7680 / 96], 10: ["velvet", 5760 / 64], 11: ["rails", 13440 / 144], 12: ["bay", 96] };
+var AIRS = { 1: "air-reach", 2: "air-spires", 3: "air-crucible", 4: "air-hall", 5: "air-reach", 6: "air-gardens", 7: "air-gardens", 8: "air-reach", 9: "air-canyon", 10: "air-theatre", 11: "air-rails", 12: "air-bay" };
 var N_Q4 = 24;
 var N_D4 = 32e3;
 var N_ff = (n36$) => Math.floor(Math.random() * n36$);
@@ -11333,7 +11335,7 @@ var Recorder = class {
       }, 3500);
     }
     let s$ = t$.createGain();
-    s$.gain.setValueAtTime(1e-4, i$), s$.gain.setTargetAtTime(1, i$, 1), s$.connect(this.fx), this.airNow = { name: A$, len: A$ === "air-canyon" || A$ === "air-theatre" || A$ === "air-rails" ? 36 : N_Q4, g: s$, src: [], next: i$, buf: this.buf[A$], pass: 0 }, this.pump();
+    s$.gain.setValueAtTime(1e-4, i$), s$.gain.setTargetAtTime(1, i$, 1), s$.connect(this.fx), this.airNow = { name: A$, len: A$ === "air-canyon" || A$ === "air-theatre" || A$ === "air-rails" || A$ === "air-bay" ? 36 : N_Q4, g: s$, src: [], next: i$, buf: this.buf[A$], pass: 0 }, this.pump();
   }
   pump() {
     for (let e$ of [this.now, this.airNow]) if (e$) {
@@ -12384,7 +12386,7 @@ void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = proj
   }
 };
 var KEY = "alloy-profiles";
-var LEVELS2 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+var LEVELS2 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 var now = () => Date.now();
 var rid = () => "p" + now().toString(36) + Math.random().toString(36).slice(2, 8);
 var num = (v2, d = 0) => typeof v2 == "number" && isFinite(v2) ? v2 : d;
@@ -12947,7 +12949,7 @@ function loadProfileState() {
   damascus = !!(prof && prof.damascus) || !!params.get("unlock"), gold = goldCount() === L1_SECRETS.length || !!params.get("unlock");
 }
 loadProfileState();
-var CORES_OF = { 1: 6, 2: 11, 3: 6, 4: 6, 5: 5, 6: 5, 7: 5, 8: 5, 9: 7 };
+var CORES_OF = { 1: 6, 2: 11, 3: 6, 4: 6, 5: 5, 6: 5, 7: 5, 8: 7, 9: 7, 10: 7 };
 var CORES_ALL = Object.values(CORES_OF).reduce((sum, n) => sum + n, 0);
 var coreTotal = (p) => p ? LEVELS2.reduce((n, l) => n + Math.min(CORES_OF[l], (p.cores[l] || []).length), 0) : 0;
 var storeOk = false;
@@ -13002,7 +13004,7 @@ addEventListener("pagehide", () => {
 var hall = { near: 0, bounceT: 0, wait: 0, queue: [] };
 var arriveFrom = 0;
 var openAll = !!params.get("open") || !!window.alloyOpenAll;
-var hallOpen = (n) => n >= 1 && n <= 9; // every mirror is open while the game is being tested
+var hallOpen = (n) => n >= 1 && n <= 10; // every mirror is open while the game is being tested
 var hallRun = (n) => {
   let r = prof && keepRuns() ? prof.runs[n] : null;
   return r && (r.cp > 0 || r.cores.length) ? r : null;
@@ -14537,9 +14539,9 @@ async function enterOrchard(n = 5) {
   let ld = $2("loader");
   ld.classList.remove("done"), ld.classList.remove("gardens"), setLoad(0.15, `Travelling to ${LEVELS[n].name}`), cine = null, show("cine", false), cineBeam.visible = false, cineRays.visible = false, saveRun();
   for (let id of ["title", "win", "pause", "hud", "touch"]) show(id, false);
-  $2("hint").classList.remove("show"), $2("banner").classList.remove("show"), hintT = bannerT = 0, clearInput(), sfx.unlock(), await new Promise((r) => setTimeout(r, 420)), $2("fade").classList.remove("on"), setLoad(0.4, n === 9 ? "All aboard" : n === 8 ? "Raising the curtain" : n === 7 ? "Winding the wires" : n === 6 ? "Folding the sheets" : "Growing the forest"), await nextFrame();
+  $2("hint").classList.remove("show"), $2("banner").classList.remove("show"), hintT = bannerT = 0, clearInput(), sfx.unlock(), await new Promise((r) => setTimeout(r, 420)), $2("fade").classList.remove("on"), setLoad(0.4, n === 10 ? "Lighting the lanterns" : n === 9 ? "All aboard" : n === 8 ? "Raising the curtain" : n === 7 ? "Winding the wires" : n === 6 ? "Folding the sheets" : "Growing the forest"), await nextFrame();
   try {
-    orchard = await (n === 9 ? openRails : n === 8 ? openVelvet : n === 7 ? openSunspool : n === 6 ? openFoldworks : openOrchard)({ renderer, composer, canvas, sfx, touch: isTouch, calm: calmMotion, pad, PAD, padMenu, Character, Fx, halo: world.haloTex, skin: () => char.skin, fixed: !!params.get("pr"), cam, stick: stick2, axes, keyboardAxes, keyboardLook, centerBehind, follow, followZoom, coarse: () => isTouch || usingPad, layout: () => layout, tapMelt, show, hint, banner, sectorCard, coreRow, fmtTime, usingPad: () => usingPad, onExit: () => leaveOrchard(), onHall: () => switchLevel(0, true, { from: n }), pads: () => wire?.showing || padBlurred ? null : wire?.controller.pads || navigator.getGamepads?.() || [], onPad: (on) => showPad(on), toggleSound, toggleMusic: () => toggleMusic(sfx.sfxOn), redress: () => {
+    orchard = await (n === 10 ? openBay : n === 9 ? openRails : n === 8 ? openVelvet : n === 7 ? openSunspool : n === 6 ? openFoldworks : openOrchard)({ renderer, composer, canvas, sfx, touch: isTouch, calm: calmMotion, pad, PAD, padMenu, Character, Fx, halo: world.haloTex, skin: () => char.skin, fixed: !!params.get("pr"), cam, stick: stick2, axes, keyboardAxes, keyboardLook, centerBehind, follow, followZoom, coarse: () => isTouch || usingPad, layout: () => layout, tapMelt, show, hint, banner, sectorCard, coreRow, fmtTime, usingPad: () => usingPad, onExit: () => leaveOrchard(), onHall: () => switchLevel(0, true, { from: n }), pads: () => wire?.showing || padBlurred ? null : wire?.controller.pads || navigator.getGamepads?.() || [], onPad: (on) => showPad(on), toggleSound, toggleMusic: () => toggleMusic(sfx.sfxOn), redress: () => {
       lastFormControls = null, lastForge = "", lastOwned = -1, refreshForms(), updateHud(), refreshSecrets();
     }, fadeNotes: (dt) => {
       hintT > 0 && (hintT -= dt) <= 0 && $2("hint").classList.remove("show"), bannerT > 0 && (bannerT -= dt) <= 0 && $2("banner").classList.remove("show");

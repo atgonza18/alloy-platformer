@@ -34,6 +34,12 @@ export function sounds(e, d, p, s) {
     case 'small': [86, 89, 93].forEach((m, i) => pluck(s, m, 0.55, i * 0.045, 0.2)); return true;
     case 'stamp': thud(s, 1.1); s.noise(0.3, 700, 200, { vol: 0.12, q: 0.8, delay: 0.03, rev: 0.5 }); return true;
     case 'smash': s.noise(0.2, 2200, 500, { vol: 0.28, q: 0.8 }); [523, 392, 466, 330].forEach((f, i) => block(s, f, 0.8, 0.03 + i * 0.055)); thud(s, 0.8); return true;
+    case 'step': [[69, 74], [73, 78], [74, 81]][d?.n ?? 0]?.forEach((m, i) => { box(s, m + 12, 0.9, i * 0.09); pluck(s, m, 0.7, i * 0.09); }); return true;
+    case 'duet': [69, 74, 78, 81, 86, 90].forEach((m, i) => { box(s, m, 0.9, i * 0.1); bow(s, m - 12, 0.6, 1.4 - 0.1 * i, i * 0.1, 0.2); }); return true;
+    case 'woof': if (soon(s, 'woof', 0.3)) return true; for (const t of [0, 0.17]) { s.tone(430, 250, 0.09, { vol: 0.15, type: 'triangle', delay: t, attack: 4e-3 }); s.noise(0.07, 900, 480, { vol: 0.2, q: 2.2, delay: t, rev: 0.3 }); } return true;
+    case 'catch': [74, 78, 81, 86].forEach((m, i) => pluck(s, m, 0.6, i * 0.06, 0.3)); return true;
+    case 'cross': cloth(s, 0.8, 0.2); [74, 78, 81, 86].slice(0, 2 + Math.min(2, p?.chain || 0)).forEach((m, i) => box(s, m + 12, 0.6, i * 0.06)); return true;
+    case 'bravo': return true;
     case 'bell': s.bell(hz(81), 1.8, 0.12); s.bell(hz(86), 1.4, 0.05, 0.04); return true;
     // things that move
     case 'board': s.noise(0.5, 260, 520, { vol: 0.17, q: 2.2, attack: 0.05 }); creak(s, 0.7, 0.03, 7, 380); block(s, 294, 0.9, 0.55); thud(s, 0.35, 0.55); return true;
