@@ -1,0 +1,21 @@
+<style>
+#lvl-pick{position:fixed;left:max(20px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));z-index:60;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100vw - 40px)}
+#lvl-pick[hidden]{display:none}
+#lvl-pick button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.35);background:rgba(16,9,40,.82);color:#fff6e6;font:600 15px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+#lvl-pick button:hover,#lvl-pick button:focus-visible{background:#ffb14a;color:#1a0d2e;outline:none}
+#lvl-pick b{font-weight:600}
+@media (max-width:640px) and (min-height:560px){#lvl-pick span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#lvl-pick button{width:46px;padding:0;position:relative}#lvl-pick.title{bottom:auto;top:21.5vh;left:0;right:0;max-width:none;justify-content:center}}
+@media (max-height:700px) and (min-width:641px){#lvl-pick:not(.title) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#lvl-pick:not(.title) button{width:44px;padding:0;position:relative}#lvl-pick:not(.title){left:max(8px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));max-width:96px}}
+</style>
+<div id="lvl-pick" role="group" aria-label="Choose a level" hidden><button type="button" data-n="1"><b>1</b><span> · Galactic Nebula</span></button><button type="button" data-n="2"><b>2</b><span> · Chime-Spires</span></button><button type="button" data-n="3"><b>3</b><span> · The Crucible</span></button><button type="button" data-n="4"><b>4</b><span> · Quench Gardens</span></button><button type="button" data-n="5"><b>5</b><span> · Midnight Orchard</span></button><button type="button" data-n="6"><b>6</b><span> · The Foldworks</span></button><button type="button" data-n="7"><b>7</b><span> · Sunspool Canyon</span></button><button type="button" data-n="8"><b>8</b><span> · The Velvet Theatre</span></button><button type="button" data-n="9"><b>9</b><span> · The Twinrail Express</span></button></div>
+<script>
+// Preview only: jump straight into any sector from the title or pause screen.
+(() => {
+  const box = document.getElementById('lvl-pick');
+  setInterval(() => { const s = window.__alloy && window.__alloy.state; box.hidden = !(s === 'title' || s === 'pause') || !!document.querySelector('#map-screen:not([hidden])'); box.classList.toggle('title', s === 'title'); }, 250);
+  for (const t of ['pointerdown','pointerup','touchstart','keydown']) box.addEventListener(t, e => e.stopPropagation());
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !window.__alloy) return; b.blur(); box.hidden = true; window.__alloy.switchLevel(+b.dataset.n, true, { fresh: true }); });
+})();
+</script>
+</body>
+</html>

@@ -1,78 +1,127 @@
 # Alloy
 
-A 3D platformer that runs in the browser. You steer a small liquid-metal figure that melts into
-different shapes to get past obstacles: a puddle, a spring, a rolling ball and an inflated balloon.
+A 3D platformer that runs in the browser, on a phone or a computer. You play Kiln, a small
+liquid-metal creature who changes shape to get around: a puddle that slides, a spring, a rolling
+ball and a balloon that floats.
 
-**Play it:** https://claude.ai/artifact/M5rhafzGb9S6rz45Pm6kQm
+It needs a browser with WebGL 2. There is nothing to install.
 
-Built with [Three.js](https://threejs.org/) and bundled with [esbuild](https://esbuild.github.io/).
-No game engine, no art or audio files: the models, textures, music and sound effects are all
-generated in code.
+## Levels
 
-## What is in the game
+1. Galactic Nebula
+2. The Resonant Chime-Spires
+3. The Crucible
+4. The Quench Gardens
+5. Midnight Orchard
+6. The Foldworks
+7. Sunspool Canyon
+8. The Velvet Theatre
+9. The Twinrail Express
 
-- **Sector 1 · Galactic Nebula** – the introductory level. Teaches the four shapes.
-- **The Quicksilver Hall** – a hub between sectors. Each sector hangs there as a ring of liquid
-  metal showing a picture of the level; finishing a sector melts the seal on the next ring.
-- **Sector 2 · The Resonant Chime-Spires** – bells, gongs and tuning forks; a magnetic harness;
-  enemies and a spin-strike attack.
-- **Sector 3 · The Crucible** – a foundry over molten metal; the White Heat power-up, which changes
-  what each shape can do.
-- **Profiles** – up to four, each with its own progress, cores, best times, secrets and the last
-  checkpoint reached in every sector.
+The Quicksilver Hall joins them: each level hangs there as a mirror you step into. The numbered
+buttons on the title and pause screens also start any level directly.
 
-## Controls
+## How to play
 
-| | Keyboard | Touch |
-|---|---|---|
-| Move / look | `W A S D`, drag the mouse | left stick, drag the screen |
-| Jump | `Space` | JUMP |
-| Forge inflation (balloon) | hold `Space` in mid-air | tap JUMP again in mid-air |
-| Liquid slide (puddle) | hold `Shift` (or `1`) | MELT |
-| Spring | `2` | SPRING |
-| Ball | `3` | BALL |
-| Spin strike | `F` | ATTACK |
-| Magnet (Sector 2) / White Heat (Sector 3) | `Q` | MAGNET / HEAT |
-| Show the tip for the nearest `?` marker | `H` | `?` button |
-| Pause | `Esc` or `P` | pause button |
+Press **Play** and pick or make a profile, or choose **Play without saving**. Progress is saved in
+the browser you play in, so a different phone, computer or browser starts fresh.
 
-## Build and run
+The game loads its music and level files as it needs them, so it has to be opened from a web
+address (or a local server, see below), not by double-clicking `index.html`.
+
+### Phone or tablet
+
+| Action | Touch |
+|---|---|
+| Move | left stick |
+| Look around | drag the screen |
+| Jump | Jump |
+| Float | tap Jump again in the air, then Let go to land |
+| Melt into a puddle | Melt (upright: tap, then Stand to change back; sideways: hold) |
+| Spring, ball | Spring, Ball |
+| Strike | Attack |
+| The level's power (magnet, heat, ripple and so on) | the button with its name |
+| Pause | pause button |
+
+### Keyboard
+
+| Action | Key |
+|---|---|
+| Move | `W A S D` |
+| Look around | arrow keys, or drag the mouse |
+| Center the camera | `C` |
+| Jump | `Space` |
+| Melt | hold `Shift`, or `1` |
+| Spring, ball | `Z` or `2`, `X` or `3` |
+| Strike, or dash in the air | `F` |
+| The level's power | `Q` |
+| Tip | `H` |
+| Pause | `Esc` or `P` |
+
+Options has two other keyboard layouts.
+
+### Controller
+
+Connect an Xbox-style controller and press **A**.
+
+| Action | Button |
+|---|---|
+| Move, look | left stick, right stick |
+| Center the camera | click the right stick |
+| Jump, select | A |
+| Melt, stand, back | B |
+| Strike, throw or dash in the air | X or RT |
+| Spring | Y |
+| Slide | hold LB |
+| Ball | RB |
+| The level's power | LT |
+| Nearby tip | click the left stick |
+| Pause | Menu |
+
+Forms and powers unlock as you play, and some buttons change with the level. **Controls & options**
+on the pause screen shows the ones that apply.
+
+## Run it on a computer
+
+The built game is already in this folder. Serve the folder with any static web server and open the
+address it prints:
 
 ```sh
-npm install
-npm run build        # bundles src/main.js into dist/game.js and copies index.html to dist/
-npx serve dist       # or any static file server, e.g. python3 -m http.server -d dist
+python3 -m http.server 8000
 ```
 
-`dist/` in this repository holds the last build, so the game can also be served straight from
-there without building.
+## Build
 
-## Project layout
+With Node.js and npm:
 
-| File | What it holds |
+```sh
+npm ci
+npm run build
+```
+
+This bundles `src/game.js` and writes it, between `page.html` and `tail.html`, into `index.html`.
+Change those files, not `index.html`: a build overwrites it.
+
+## What is where
+
+| Path | What it holds |
 |---|---|
-| `index.html` | Page markup and all styles: title, HUD, touch controls, pause and profile screens |
-| `src/main.js` | Game loop, input, player physics, camera, HUD, cutscenes, hall and profile screens |
-| `src/world.js` | The world builder shared by every level, plus Sector 1's layout, sky, water and grass |
-| `src/level2.js`, `src/combat.js`, `src/critters.js` | Sector 2: layout, enemies and the magnet, enemy models |
-| `src/level3.js`, `src/crucible.js` | Sector 3: layout, and the White Heat, burners, presses, moulds and slag-gobs |
-| `src/hub.js` | The Quicksilver Hall |
-| `src/previews.js` | Generated: the pictures of each sector shown in the hall's mirrors |
-| `src/profiles.js` | Profiles and saves |
-| `src/character.js` | The hero: model, shapes and animation |
-| `src/audio.js` | Music and sound effects, synthesised with Web Audio |
-| `src/fx.js` | Particles |
-| `build.mjs` | The esbuild script |
+| `index.html` | The built game, the page the browser opens |
+| `audio/`, `orchard.json` | Music and sound; models and textures for Midnight Orchard. Loaded while playing |
+| `page.html`, `tail.html` | The page, its styles and menus; the level buttons |
+| `src/game.js` | The main game: loop, input, movement, camera, the Hall and levels 1 to 4 |
+| `src/orchard/`, `src/foldworks/`, `src/sunspool/`, `src/velvet/`, `src/rails/` | Levels 5 to 9 |
+| `src/shell.js` | The frame shared by levels 5 to 9 |
+| `src/lib.js` | Three.js |
+| `build.mjs` | The build script |
 
-## Saves
+## Address options for testing
 
-Progress is kept in the browser's local storage. When the game runs as a Claude artifact and the
-player is signed in with edit rights, profiles are also kept in that artifact's own per-user
-storage, so they follow the player to another device. Outside an artifact that part is simply
-absent and the game falls back to the browser.
+- `?level=1` to `?level=4` start in that level as a guest; `?level=0` starts in the Hall
+- `&unlock=1` turns on every form and power
+- `&pr=1` draws at a fixed pixel ratio
 
-## Address parameters for testing
+## Credits
 
-- `?level=0` to `?level=3` – start in the hall (0) or a sector, as a guest with no profile
-- `&unlock=1` – every shape and power-up from the start
-- `&pr=1` – render at a fixed pixel ratio
+Built with [Three.js](https://threejs.org/), copyright 2010-2026 three.js authors, used under the
+[MIT licence](licenses/three.js-LICENSE.txt), and bundled with [esbuild](https://esbuild.github.io/).
