@@ -15,7 +15,7 @@ export async function openShell(host, cfg) {
   const O = { active: true, paused: false, view, rig }, keys = {}, cleanup = []; let last = 0, acc = 0, stop = 0, usePad = !!host.usingPad(), budget = 1, sum = 0, cnt = 0, slowN = 0, winT = 0, ended = false, stamp = '', wantUp = false, lookId = null, lx = 0, ly = 0, forward = 0, clock = '', cineOn = false, again = 0, resumed = false;
   const on = (t, e, f, o = true) => { t.addEventListener(e, f, o); cleanup.push(() => t.removeEventListener(e, f, o)); }, own = (id, ev, f) => on($(id), ev, e => { if (!O.active) return; e.preventDefault(); e.stopImmediatePropagation(); f(e); });
   let quest = null, map = null; const p = O.trail = new cfg.Trail((e, d, f) => event(e, d, f)), composer = O.lux = new Lux(renderer, view.scene, view.cam, { touch }), thread = createThread(view.scene, lib, { touch }), SAVE = 'alloy-world-' + cfg.n;
-  const bay = cfg.n === 10 ? new BayBudget(touch, host.fixed) : null;
+  const bay = [5, 8, 10].includes(cfg.n) ? new BayBudget(touch, host.fixed) : null;
   // The hub honors the same frame cap and recoverable quality settings as the Bay.
   const workshop=cfg.n===9 || cfg.n===6;
   const adaptive=bay || (cfg.hub || workshop ? new BayBudget(touch,host.fixed):null);
@@ -184,7 +184,7 @@ export async function openShell(host, cfg) {
   }
   // --- The clock
   O.advance = (dt, now = performance.now()) => { gamepad(now); if (O.paused) return; steer(dt); if (stop > 0) stop -= dt; else { acc = Math.min(acc + dt, 0.09); while (acc >= cfg.STEP) { view.remember(p); p.step(cfg.STEP, input); acc -= cfg.STEP; } } view.frame(p, stop > 0 ? dt * 0.1 : dt, acc / cfg.STEP, rig); quest.update(dt); if (!cfg.hub) thread.update(p, dt, quest); hud(); beaconHud(dt); map.hud(dt); map.show(!cineOn && !ended); host.fadeNotes(dt); if (winT > 0 && (winT -= dt) <= 0) finish(); };
-  O.draw = () => { composer.time = p.t; if (cfg.look2) { const k = (p.drain || 0) > 0.5; if (k !== O.dusk) { O.dusk = k; composer.grade(k ? cfg.look2.grade : cfg.look.grade); } } composer.beams = 1 - (view.deep?.() || 0); composer.render(); view.afterDraw?.(composer); };
+  O.draw = () => { composer.time = p.t; if (cfg.look2) { const k = (p.drain || 0) > 0.5; if (k !== O.dusk) { O.dusk = k; composer.grade(k ? cfg.look2.grade : cfg.look.grade); } } composer.beams = 1 - (view.deep?.() || 0); view.tone?.(composer); composer.render(); view.afterDraw?.(composer); };
   O.tick = now => {
     if (cfg.hub && map.isOpen) { map.frame?.(1 / 60); O.dirty = false; last = now; gamepad(now); return; }
     if (adaptive) {
@@ -210,7 +210,7 @@ export async function openShell(host, cfg) {
     const raw = last ? Math.min((now - last) / 1000, 0.3) : 1 / 60; last = now; O.advance(Math.min(raw, 0.065), now); if (O.paused && !O.dirty) return; O.dirty = false; O.draw(); if (!host.fixed && composer.step(raw)) size(); if (raw < 0.12 && !host.fixed && composer.level > 2) { sum += raw; if (++cnt >= 90) { const a = sum / cnt; sum = cnt = 0; slowN = a > 1 / 50 ? slowN + 1 : 0; if (slowN > 1 && budget > 0.55) { budget *= 0.86; slowN = 0; size(); } } } };
   O.act = act; O.input = input;
   take();
-  if (bay) host.setLoad(.61, 'Lighting the waterfront');
+  if (bay) host.setLoad(.61, { 5: 'Hanging the moon', 8: 'Lighting the footlights' }[cfg.n] || 'Lighting the waterfront');
   if(workshop) host.setLoad(.64, cfg.n===9 ? 'Raising steam' : 'Folding the mountains');
   if (cfg.hub) host.setLoad(.72, 'Lighting the miniatures');
   try { await view.warm(); } catch {}
@@ -218,14 +218,14 @@ export async function openShell(host, cfg) {
   view.frame(p, 1 / 60, 1, rig);
   O.draw();
   if (!touch) {
-    if (bay) host.setLoad(.76, 'Opening the night market');
+    if (bay) host.setLoad(.76, { 5: 'Waking the fireflies', 8: 'Finding your seat' }[cfg.n] || 'Opening the night market');
     try {
       if (bay) await view.settle?.(bay.mode === 'sharp');
       else await view.settle?.();
       view.frame(p, 1 / 60, 1, rig);
     } catch (e) { console.warn('settle', e); }
     // Other modes let the Bay warm interior detail on approach.
-    if (!bay || bay.mode === 'sharp') firstLook();
+    if (!bay || cfg.n !== 10 || bay.mode === 'sharp') firstLook();
   }
   p.owned = false; view.effect('reset', p); rig.reset();
   if (cfg.hub) { cfg.start(p, O); body.add('bench'); cam.yaw = Math.PI - p.yaw; if (p.queue.length) p.modeAge = 0; } try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (o && p.load && !host.fixed) { p.load(o); view.remember(p); rig.snap(); resumed = !cfg.hub; } } catch {}
@@ -238,10 +238,10 @@ export async function openShell(host, cfg) {
     // The Bay has its own loading title. Revealing the HUD would replay
     // the previous world's card, e.g. "The Workbench" across the ferry.
     $('sector-card').classList.remove('go');
-    host.setLoad(.95, 'Boarding the ferry');
+    host.setLoad(.95, { 5: 'Listening for wings', 8: 'Dimming the house lights' }[cfg.n] || 'Boarding the ferry');
     await readyToPresent(renderer);
     if (document.hidden) act.pause(true);
-    host.setLoad(1, 'Thimble Bay');
+    host.setLoad(1, cfg.name);
   }
   if(workshop) {
     $('sector-card').classList.remove('go');
@@ -251,7 +251,7 @@ export async function openShell(host, cfg) {
     host.setLoad(1, cfg.name);
   }
   sfx.setTrack(cfg.track); sfx.unlock(); show('hud', true); show('touch', true); hud();
-  if (!bay && !cfg.hub && !workshop) host.sectorCard(cfg.sector, cfg.name);
+  if ((!bay || cfg.n !== 10) && !cfg.hub && !workshop) host.sectorCard(cfg.sector, cfg.name);
   if (cfg.hub) $('sector-card').classList.remove('go');
   if (resumed) hint('Picked up where you left off. Restart is in the pause menu.', 4);
   return O;

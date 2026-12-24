@@ -4,25 +4,27 @@ import * as PAINT from './paint.js';
 import { growWorld } from './world.js';
 import { makeRelics, GT } from './relics.js';
 import { creatures } from './creatures.js';
+import { createShowHud } from './showhud.js';
 import { has } from './trail.js';
+import { createSpectacle } from './spectacle.js';
 import { alongU, facing, depthOf } from './silk.js';
 import { altar, court, lock, decks, walls, screens } from './layout.js';
 const { sin, cos, PI, max, min, abs, hypot, atan2 } = Math, HALF = 0.655, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, smooth = t => (t = clamp(t), t * t * (3 - 2 * t)), mix = (a, b, t) => a + (b - a) * t, wrap = a => atan2(sin(a), cos(a));
 
 // Gilt tiers and rows of bulbs, a warm key from the stage, dark plum behind and polished walnut below for his metal to mirror.
 function studio(renderer) {
-  const box = new Scene(); box.background = new Color(0.075, 0.022, 0.040);
+  const box = new Scene(); box.background = new Color(0.016, 0.026, 0.050);
   const put = (x, y, z, c, w, h) => { const q = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(...c), side: 2 })); q.position.set(x, y, z); q.lookAt(0, 0, 0); box.add(q); };
-  for (const a of [[-5, 6.0, 3.6, [8.6, 6.4, 3.9], 2.6, 2.2], [-4, 5.6, 2.4, [2.3, 1.7, 1.1], 6, 4], [0, -6, 0, [0.42, 0.15, 0.07], 20, 16], [0, 0.6, -8, [2.2, 1.05, 0.34], 12, 5], [8, 0.4, 0, [0.62, 0.05, 0.075], 16, 7], [-8, 0.2, -2, [0.40, 0.035, 0.07], 14, 7], [0, 0.4, 8, [0.30, 0.07, 0.16], 16, 6], [4, 4.6, -5, [0.30, 0.36, 1.3], 5, 2.4], [6, 3.0, 5, [0.16, 0.14, 0.55], 5, 3]]) put(...a);
-  for (let r = 0; r < 3; r++) for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2; put(sin(a) * 7.4, 1.4 + r * 1.7, cos(a) * 7.4, [5.5, 3.1, 1.2], 0.26, 0.26); }
+  for (const a of [[-5, 6.0, 3.6, [8.6, 6.4, 3.9], 2.6, 2.2], [-4, 5.6, 2.4, [2.3, 1.7, 1.1], 6, 4], [0, -6, 0, [0.15, 0.085, 0.070], 20, 16], [0, 0.6, -8, [2.2, 1.05, 0.34], 12, 5], [8, 0.4, 0, [0.46, 0.025, 0.080], 16, 7], [-8, 0.2, -2, [0.030, 0.20, 0.27], 14, 7], [0, 0.4, 8, [0.10, 0.09, 0.26], 16, 6], [4, 4.6, -5, [0.30, 0.36, 1.3], 5, 2.4], [6, 3.0, 5, [0.16, 0.14, 0.55], 5, 3]]) put(...a);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2; put(sin(a) * 7.4, 1.4 + r * 1.7, cos(a) * 7.4, [5.5, 3.5, 1.7], 0.26, 0.26); }
   const target = new WebGLCubeRenderTarget(128, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter }); new CubeCamera(0.1, 35, target).update(renderer, box); box.children.forEach(o => { o.geometry.dispose(); o.material.dispose(); }); return target;
 }
 
 export async function createView({ rig, parts, renderer, Character, Fx, halo, touch, calm, skin, cam: camState }) {
   const env = studio(renderer), paint = await PAINT.loadPaint(renderer, env.texture), scene = new Scene(), cam = new PerspectiveCamera(58, 1, 0.12, 1000), SUNWARD = (PAINT.SUN || new Vector3(-0.4, 0.8, -0.44)).clone().normalize(); paint.touch = touch; cam.layers.enable(2);
-  scene.environment = env.texture; scene.environmentIntensity = 0.7; const world = growWorld(scene, paint, parts, { touch, renderer }); let sun = world.sun?.isLight ? world.sun : scene.userData.sun, amb = null; scene.traverse(o => { if (o.isHemisphereLight) amb = o; if (!sun && o.isDirectionalLight) sun = o; }); if (!sun) { sun = new DirectionalLight(0xffe2b4, 2); sun.position.copy(SUNWARD).multiplyScalar(30); scene.add(sun, sun.target); } if (!amb) { amb = new HemisphereLight(0xffd8a8, 0x5a2436, 0.9); scene.add(amb); } const sky0 = amb.intensity, sunI = sun.intensity, envI = scene.environmentIntensity;
+  scene.environment = env.texture; scene.environmentIntensity = 0.7; const world = growWorld(scene, paint, parts, { touch, renderer }); let sun = world.sun?.isLight ? world.sun : scene.userData.sun, amb = null; scene.traverse(o => { if (o.isHemisphereLight) amb = o; if (!sun && o.isDirectionalLight) sun = o; }); if (!sun) { sun = new DirectionalLight(0xffe2b4, 2); sun.position.copy(SUNWARD).multiplyScalar(30); scene.add(sun, sun.target); } if (!amb) { amb = new HemisphereLight(0xc8d4ff, 0x33203c, 0.8); scene.add(amb); } const sky0 = amb.intensity, sunI = sun.intensity, envI = scene.environmentIntensity;
   const hero = new Character(env.texture), body = new Group(), spin = new Group(); hero.furnace = 0.8; hero.calm = calm; hero.setSkin(skin() | 0); hero.uniforms.uReact.value.w = 0; hero.group.position.set(0, -HALF, 0); hero.group.traverse(o => { if (o.isMesh) o.castShadow = true; }); spin.add(hero.group); body.add(spin); scene.add(body); const fill = new PointLight(0xffb066, 0, 11, 1.6); scene.add(fill);
-  const fx = new Fx(scene, halo, touch ? 420 : 680), make = creatures(paint), stage = { make, face: PI, calm, seen: world.seen ? q => world.seen(q) : null }, n0 = scene.children.length, gear = makeRelics(scene, paint, fx, touch, stage); stage.own = scene.children.slice(n0); let foes = null, fable = null; if (make.fable) { fable = make.fable(); scene.add(fable.group); }
+  const fx = new Fx(scene, halo, touch ? 420 : 680), make = creatures(paint), showHud = createShowHud(), stage = { make, face: PI, calm, seen: world.seen ? q => world.seen(q) : null }, n0 = scene.children.length, gear = makeRelics(scene, paint, fx, touch, stage); stage.own = scene.children.slice(n0); const spectacle = createSpectacle({ scene, paint, fx, touch, calm, court, world }); let foes = null, fable = null; if (make.fable) { fable = make.fable(); scene.add(fable.group); }
   const pose = { t: 0, phase: 0, run: 0, air: 0, airTime: 0, jumping: false, grounded: true, form: 0, vy: 0, roll: 0, charge: 0, hasPack: false, wave: 0, attack: 0, cheer: 0, mag: 0, slam: 0, boost: 0, mass: 0, hang: 0 }, pos = new Vector3(), eye = new Vector3(), look = new Vector3(), want = new Vector3(), prior = {}, v = new Vector3(), w = new Vector3(), keeper = new Vector3(), sWant = new Vector3(), sLook = new Vector3(), n3 = new Vector3();
   let scale = 800, portrait = false, aspect = 1, skip = true, mode = '', shake = 0, heroK = 0, punch = 0, far = 0, silkK = 0, silkQ = null, ahead = 0, dist = 9, solidKey = '', px = null, hang = 0, outT = 9, lift = 0, high = 0, winA = null, playK = 0;
   // --- What the camera must not go through: only what stands there now. Silks count as walls.
@@ -75,6 +77,7 @@ export async function createView({ rig, parts, renderer, Character, Fx, halo, to
       const rad = P1 * (6.2 - 1.0 * smooth((g - 0.8) / 1.2) + 2.2 * wide - 2.35 * close + 2.4 * blow), h = 1.5 - 0.7 * smooth((g - 0.7) / 1.2) - 0.75 * wide + 0.1 * close + 1.1 * blow, hx = sin(A), hz = cos(A); v.set(x + hx * rad, max(y + 0.55 + h, altar.y + 0.4), -s + hz * rad); { eye.set(x, y + 1, -s); const f = reach(eye, v); if (f < 1) v.sub(eye).multiplyScalar(max(0.4, f - 0.03)).add(eye); } want.lerp(v, k); v.set(x, y + 0.85 + 2.1 * wide - 0.1 * blow, -s); if (close > 0) v.lerp(gear.home, 0.6 * close); look.lerp(v, k);
       stage.face = A; fov += (portrait ? 6 : 14) * wide * k - (portrait ? 4 : 8) * close * k + 9 * max(0, 1 - abs(g - 4.86) * 4) * k; r = calm ? 0 : 0.06 * sin((g - 1) * 1.3) * k * (1 - smooth((g - 2.3) / 0.3)) - 0.05 * wide * k; }
     else stage.face = rig.yaw();
+    if (!stage.cut && !gift) fov += spectacle.shot(p, t, dt, want, look, cam);
     shake = max(0, shake - dt * 2.4); punch = max(0, punch - dt * 3); if (stage.cut) shake = max(shake, 0.34 * smooth((p.drainT - 2.6) / 0.5) * (1 - smooth((p.drainT - 5) / 1.5))); const qk = calm ? 0 : shake * shake * 0.24; cam.position.set(want.x + qk * sin(t * 71), want.y + qk * sin(t * 93 + 1), want.z); if (punch > 0) { n3.subVectors(look, want).normalize(); cam.position.addScaledVector(n3, punch * 0.4); } cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(r + qk * 0.12 * sin(t * 60)); if (abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     view.shut += ((p.room?.closed ? 1 : 0) - view.shut) * ease(3);
     // --- The company and Fable
@@ -83,7 +86,8 @@ export async function createView({ rig, parts, renderer, Character, Fx, halo, to
     if (fable) { const on = dr > 0.25 && (stage.cut || hypot(s - court.s, x - court.x) < 110); fable.group.visible = on; if (on) { if (fable.follow && T) fable.follow(p, t, dt); else { fable.group.position.set(T?.x ?? court.x, (T?.y ?? court.y) + (T?.u || 0), -(T?.s ?? court.s)); fable.group.rotation.y = T?.yaw || 0; fable.pose?.(t, T || {}, dt); } } }
     gear.frame(p, dt, pos, hero, cam, scale, foes, fable?.group.visible ? fable : null);
     body.visible = !stage.flat && !stage.hidden && !P && !(p.inv > 0 && p.inv < 1.5 && p.mode === 'run' && Math.floor(t * 14) % 2 && p.hits);
-    fx.update(dt); world.frame(p, cam, scale, dt); skip = false;
+    spectacle.frame(p, t, dt, cam, pos);
+    fx.update(dt); world.frame(p, cam, scale, dt); showHud.frame(p, dt); skip = false;
   }
   function effect(name, p, d) {
     if (name === 'land') hero.kickSquash(-5 * (d || 0.4)); if (['jump', 'bounce', 'float', 'seat'].includes(name)) hero.kickSquash(3); if (['spin', 'beat', 'stamp', 'rope', 'sail'].includes(name)) hero.burst(0.5); if (name === 'morph' || name === 'float') hero.morph(); if (name === 'return' || name === 'reset') skip = true; if (name === 'hit' || name === 'hurt') hero.flash = 1.2;
@@ -91,9 +95,9 @@ export async function createView({ rig, parts, renderer, Character, Fx, halo, to
     if (name === 'bang' || name === 'slam' && p.mode === 'gift') { shake = 1.2; hero.kickSquash(-10); hero.burst(1.5); } if (name === 'born') { shake = 0.7; hero.burst(1.4); hero.flash = 0.35; } if (name === 'clasp') { shake = 0.4; hero.kickSquash(-3); } if (name === 'bloom') shake = 0.35; if (name === 'boss') shake = 0.8; if (name === 'unlock') shake = 0.6;
     if (['foe:snap', 'foe:pop', 'foe:ring', 'foe:clapsnap', 'foe:land', 'foe:flash'].includes(name)) shake = max(shake, 0.4); if (['foe:bigfall', 'foe:stomp', 'foe:lock', 'foe:cut', 'foe:blast', 'foe:snip'].includes(name)) shake = 1; if (['foe:hit', 'foe:spit', 'foe:gulp', 'foe:foxbite'].includes(name)) { shake = max(shake, 0.28); hero.kickSquash?.(name === 'foe:gulp' ? 5 : -4); }
     if (['hurt', 'hit', 'lost'].includes(name)) shake = max(shake, 0.6); if (['beat', 'burst'].includes(name)) shake = max(shake, 0.4); if (name === 'pull') punch = 0.4;
-    if (['clang', 'beat', 'dizzy', 'foe:hit'].includes(name) && foes && d) { const c = foes[d.i]; if (c?.mat?.own?.uFlash) c.mat.own.uFlash.value = 1; } gear.effect(name, p, d); world.effect?.(name, p, d);
+    if (['clang', 'beat', 'dizzy', 'foe:hit'].includes(name) && foes && d) { const c = foes[d.i]; if (c?.mat?.own?.uFlash) c.mat.own.uFlash.value = 1; } gear.effect(name, p, d); world.effect?.(name, p, d); showHud.event(name, p, d); spectacle.effect(name, p, d);
   }
   const grade = { lift: [0.004, 0.002, 0.012], gain: [1.05, 1.0, 0.97], mood: [1.12, 0.40, 0.22], ray: [1.1, 0.7, 0.35], light: [SUNWARD.x, SUNWARD.y, SUNWARD.z], power: 0.2 };
-  const dispose = () => { const seen = new Set(); scene.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) if (!seen.has(m)) { seen.add(m); m.dispose(); } o.customDepthMaterial?.dispose?.(); o.shadow?.dispose?.(); o.dispose?.(); }); gear.cut.tex.dispose(); world.dispose?.(); for (const k in paint) paint[k]?.isTexture && paint[k].dispose(); for (const k in paint.u) paint.u[k].value?.isTexture && paint.u[k].value.dispose(); env.dispose(); };
+  const dispose = () => { const seen = new Set(); scene.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) if (!seen.has(m)) { seen.add(m); m.dispose(); } o.customDepthMaterial?.dispose?.(); o.shadow?.dispose?.(); o.dispose?.(); }); showHud.dispose(); gear.cut.tex.dispose(); world.dispose?.(); for (const k in paint) paint[k]?.isTexture && paint[k].dispose(); for (const k in paint.u) paint.u[k].value?.isTexture && paint.u[k].value.dispose(); env.dispose(); };
   const view = { push: 0, shut: 0, stage }; return Object.assign(view, { scene, cam, hero, fx, resize, frame, remember, effect, grade, dispose, paint, world, gear, deep: () => smooth(view.shut || 0), warm: () => renderer.compileAsync(scene, cam) });
 }

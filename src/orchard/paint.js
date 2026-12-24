@@ -2,6 +2,7 @@
 // 3D map of the whole trail, so each pear lights the bark, moss, creatures and metal around it for almost nothing.
 import { Texture, Data3DTexture, DataArrayTexture, BufferGeometry, BufferAttribute, ShaderMaterial, Vector2, Vector3, Vector4, Color, SRGBColorSpace, RepeatWrapping, LinearFilter, LinearMipmapLinearFilter, DoubleSide, FrontSide, RGBAFormat, AdditiveBlending, Matrix4, DepthTexture, UnsignedIntType, WebGLRenderTarget, PerspectiveCamera, Scene, InstancedMesh, Mesh } from '../lib.js';
 import { INDEX, BLOB, TEX } from './store.js';
+import { nightUniforms } from './night.js';
 
 const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 let bytes = null;
@@ -36,7 +37,8 @@ export async function loadPaint(env) {
   const tex = (im, o = {}) => { const t = new Texture(im); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; Object.assign(t, o); t.needsUpdate = true; return t; };
   const c = document.createElement('canvas'); c.width = 512; c.height = 2048; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(pics.detail, 0, 0);
   const layers = new DataArrayTexture(new Uint8Array(x.getImageData(0, 0, 512, 2048).data.buffer), 512, 512, 4); layers.format = RGBAFormat; layers.wrapS = layers.wrapT = RepeatWrapping; layers.magFilter = LinearFilter; layers.minFilter = LinearMipmapLinearFilter; layers.generateMipmaps = true; layers.anisotropy = 4; layers.needsUpdate = true;
-  const u = { uTime: { value: 0 }, uDetail: { value: layers }, uCut: { value: tex(pics.cut) }, uE: { value: null }, uD: { value: null }, uField: { value: new Vector3(1, 1, 1) }, uEnv: { value: env }, uHero: { value: new Vector4(0, 0, 0, 0) }, uHeroC: { value: new Color(0.5, 0.2, 1.1) }, uSee: { value: new Vector4(0, 0, 0, 0) }, uSeeY: { value: new Vector2(0, 1) }, uDawn: { value: 0 }, uHush: { value: 0 }, uDeep: { value: 0 }, uFogC: { value: new Vector3(0.008, 0.036, 0.078) }, uShade: { value: null }, uShadeM: { value: new Matrix4() }, uShadeOn: { value: 0 }, uMoonDir: { value: new Vector3(0.33, 0.60, -0.73).normalize() } };
+  const u = { uTime: { value: 0 }, uDetail: { value: layers }, uCut: { value: tex(pics.cut) }, uE: { value: null }, uD: { value: null }, uField: { value: new Vector3(1, 1, 1) }, uEnv: { value: env }, uHero: { value: new Vector4(0, 0, 0, 0) }, uHeroC: { value: new Color(0.5, 0.2, 1.1) }, uSee: { value: new Vector4(0, 0, 0, 0) }, uSeeY: { value: new Vector2(0, 1) }, uDawn: { value: 0 }, uHush: { value: 0 }, uDeep: { value: 0 }, uFogC: { value: new Vector3(0.008, 0.036, 0.078) }, uShade: { value: null }, uShadeM: { value: new Matrix4() }, uShadeOn: { value: 0 }, uMoonDir: { value: new Vector3(0.33, 0.60, -0.73).normalize() }, uFogF: { value: new Vector3(0.012, 0.082, 0.172) }, uFogS: { value: new Vector3(0.06, 0.13, 0.22) }, uMoonC: { value: new Vector3(0.40, 0.74, 1.42) }, uAmb: { value: new Vector3(1, 1, 1) } };
+  nightUniforms(u);
   return { u, sky: tex(pics.sky), wingU: tex(pics.wingU), wingL: tex(pics.wingL), feeler: tex(pics.feeler), leaves: tex(pics.leaves) };
 }
 
@@ -50,8 +52,8 @@ export const LIGHT = SEE + `
 #define TAPS ${TAPS}
 precision highp sampler3D;
 precision highp sampler2DShadow;
-uniform sampler3D uE, uD; uniform sampler2DShadow uShade; uniform mat4 uShadeM; uniform float uShadeOn; uniform vec3 uField, uFogC; uniform samplerCube uEnv; uniform float uTime, uDawn, uHush, uDeep; uniform vec4 uHero; uniform vec3 uHeroC;
-const vec3 MOON = vec3(.33, .60, -.73);
+uniform sampler3D uE, uD; uniform sampler2DShadow uShade; uniform mat4 uShadeM; uniform float uShadeOn; uniform vec3 uField, uFogC, uFogF, uFogS, uMoonC, uAmb; uniform samplerCube uEnv; uniform float uTime, uDawn, uHush, uDeep; uniform vec4 uHero; uniform vec3 uHeroC;
+const vec3 MOON = vec3(.33, .60, -.73), LUNA = vec3(.3345, .2079, -.9191); // where its light comes from; where it hangs in the sky
 void lamp(vec3 p, out vec3 e, out vec3 d){ vec3 q = (vec3(p.x - (${FIELD.x0.toFixed(1)}), p.y - (${FIELD.y0.toFixed(1)}), ${FIELD.z0.toFixed(1)} - p.z) / ${FIELD.step.toFixed(2)} + .5) / uField;
   e = texture(uE, q).rgb; e = e * e * 5. * (1. - uHush * .82); d = texture(uD, q).rgb * 2. - 1.;
   vec3 h = uHero.xyz - p; float r = dot(h, h); vec3 g = uHeroC * uHero.w / (.5 + r * .9) * (1. - smoothstep(20., 60., r)); d = normalize(d * dot(e, vec3(.4)) + normalize(h + 1e-4) * dot(g, vec3(.4)) + 1e-5) * mix(length(d), .8, .3); e += g; }
@@ -65,19 +67,46 @@ float moonlit(vec3 p, vec3 n){
   return own * mix(.8, s / float(TAPS), edge); }
 // The air: thin and black-blue close by, teal and layered far off, brighter towards the moon.
 vec3 haze(vec3 c, vec3 p, float d){
-  float f = 1. - exp(-pow(max(0., d - 9.) * .0205, 1.5)), low = smoothstep(1.5, -9., p.y) * (1. - uDeep), up = smoothstep(4., 24., p.y); vec3 v = (p - cameraPosition) / max(d, .01);
-  float drift = .5 + .5 * sin(p.x * .11 + uTime * .05 + sin(p.z * .09) * 1.7) * sin(p.z * .13 - uTime * .04 + p.y * .35), sun = pow(max(0., dot(v, normalize(MOON)) * .5 + .5), 6.);
-  vec3 g = mix(uFogC, vec3(.012, .082, .172), smoothstep(14., 66., d)) * (1. - .35 * up); g += vec3(.004, .055, .078) * low * (.6 + .8 * drift) + vec3(.06, .13, .22) * sun * smoothstep(8., 50., d);
-  g = mix(g, mix(vec3(.004, .012, .028), vec3(.008, .062, .080), smoothstep(8., 46., d)) * (.8 + .5 * drift), uDeep); g = mix(g, g * vec3(2.2, 1.35, .9) + vec3(.09, .045, .01), uDawn * .6);
-  c = mix(c, g, clamp(max(f, low * (.35 + .45 * drift) * smoothstep(5., 26., d)), 0., .985)); return mix(c, c * vec3(.42, .30, .78), uHush * .55); }
-vec3 ambient(vec3 n){ return mix(vec3(1.), vec3(.62, .85, 1.0), uDeep) * mix(vec3(.018, .055, .10), vec3(.085, .12, .29), n.y * .5 + .5) + vec3(.05, .022, .06) * max(0., n.z) + uDeep * (vec3(.012, .125, .135) * max(0., .25 - n.y) + vec3(.030, .022, .070) * max(0., n.y)); }
+  float f = 1. - exp(-pow(max(0., d - 11.) * .0172, 1.6)), low = smoothstep(.5, -10., p.y) * (1. - uDeep), up = smoothstep(4., 24., p.y); vec3 v = (p - cameraPosition) / max(d, .01);
+  float drift = .5 + .5 * sin(p.x * .11 + uTime * .05 + sin(p.z * .09) * 1.7) * sin(p.z * .13 - uTime * .04 + p.y * .35), sun = pow(max(0., dot(v, LUNA) * .5 + .5), 12.);
+  vec3 g = mix(uFogC, uFogF, smoothstep(12., 68., d)) * (1. - .30 * up); g += uFogF * low * (.25 + .45 * drift) + uFogS * sun * .42 * smoothstep(10., 60., d);
+  vec3 cave = mix(vec3(.010, .072, .078), vec3(.050, .024, .125), .5 + .5 * sin(p.x * .055 + p.z * .037 + 1.)); g = mix(g, mix(vec3(.004, .010, .026), cave, smoothstep(6., 46., d)) * (.75 + .5 * drift), uDeep); g = mix(g, g * vec3(2.2, 1.35, .9) + vec3(.09, .045, .01), uDawn * .6);
+  c = mix(c, g, clamp(max(f, low * (.20 + .34 * drift) * smoothstep(5., 30., d)), 0., .97)); return mix(c, c * vec3(.42, .30, .78), uHush * .55); }
+vec3 ambient(vec3 n){ return mix(uAmb, vec3(.62, .85, 1.0), uDeep) * mix(vec3(.020, .055, .10), vec3(.085, .12, .29), n.y * .5 + .5) + vec3(.05, .022, .06) * max(0., n.z) + uDeep * (vec3(.012, .125, .135) * max(0., .25 - n.y) + vec3(.030, .022, .070) * max(0., n.y)); }
+`;
+
+// How much of each place there is at a point: lantern road, Tilted Orchard, canopy, court. Smooth, and cheap enough for a vertex.
+export const WAYS = `vec4 ways(vec3 p){ float s = -p.z, tilt = smoothstep(34., 15., length(vec2(p.x - 32., s - 158.))), top = smoothstep(13., 20., p.y) * (1. - tilt), end = smoothstep(236., 262., s) * (1. - top); return vec4(smoothstep(105., 40., s) * (1. - top), tilt, top, end); }
+`;
+// Living rock: folded strata on the walls, loam and moss on the ledges, still puddles in the hollows, veins and lichen that glow. World space, so no two stones match.
+export const STONE = `
+float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
+void stone(vec3 p, vec3 g, float dist, inout vec3 N, out vec3 b, out float ao, out float wet, out vec3 shine){
+  vec3 w = abs(g); w *= w; w *= w; w /= w.x + w.y + w.z + 1e-4; float near = 1. - smoothstep(18., 46., dist), fine = 1. - smoothstep(7., 20., dist);
+  float bend = .60 * sin(p.x * .23 + p.z * .17) + .38 * sin(p.z * .41 - p.x * .13), h = p.y + bend, c1 = .5 + .5 * sin(p.x * .31 + sin(p.z * .23 + 1.) * 1.8 + p.y * .2), c2 = .5 + .5 * sin(p.z * .27 - sin(p.x * .19) * 2.2 + p.y * .33 + 2.);
+  vec3 tx = texture(uDetail, vec3(h * .19, p.z * .075, 0.)).rgb, tz = texture(uDetail, vec3(h * .19, p.x * .075 + .4, 0.)).rgb, ty = texture(uDetail, vec3(p.xz * .092 + bend * .11, 0.)).rgb; float rel = dot(w, vec3(tx.b, ty.b, tz.b));
+  vec3 dn = w.x * vec3(0., tx.x - .5, tx.y - .5) + w.y * vec3(ty.x - .5, 0., ty.y - .5) + w.z * vec3(tz.y - .5, tz.x - .5, 0.);
+  vec2 fq = w.y > max(w.x, w.z) ? p.xz : w.x > w.z ? p.zy : p.xy; vec3 f = textureLod(uDetail, vec3(fq * .55, 1.), clamp(log2(dist * .55), 0., 7.)).rgb; vec3 fn = w.y > max(w.x, w.z) ? vec3(f.x - .5, 0., f.y - .5) : w.x > w.z ? vec3(0., f.y - .5, f.x - .5) : vec3(f.x - .5, f.y - .5, 0.);
+  float band = .5 + .5 * sin(h * 1.7 + rel * 2.4 + c1 * 2.), seam = smoothstep(.90, 1., sin(h * 2.9 + rel * 1.6 + 1.)) * (1. - w.y);
+  b = mix(vec3(.058, .088, .175), vec3(.165, .088, .205), band); b = mix(b, vec3(.045, .160, .170), smoothstep(.45, .95, c2) * .75); b = mix(b, vec3(.36, .19, .11), seam * .62); b *= .22 + 1.45 * rel * rel + .55 * (f.b - .4); ao = .30 + .90 * rel;
+  float top = smoothstep(.45, .85, g.y), side = smoothstep(-.35, .35, g.y);
+  float loam = top * smoothstep(.40, .62, c1 + (f.b - .6) * .7); b = mix(b, vec3(.150, .075, .058) * (.20 + 1.15 * f.b * f.b + .4 * rel), loam * .9);
+  float pool = top * smoothstep(.50, .30, rel + (c2 - .5) * .7 + (.55 - c1) * .5), moss = side * smoothstep(.50, .68, c2 * .62 + f.b * .30 + rel * .16 + top * .12) * (1. - pool);
+  b = mix(b, mix(vec3(.010, .058, .042), mix(vec3(.105, .36, .13), vec3(.30, .42, .07), c1 * .7), f.b * f.b) * (.55 + .8 * rel), moss); ao = mix(ao, .40 + .8 * f.b, moss);
+  wet = max(pool, clamp(smoothstep(.50, .95, c1 * .5 + (1. - rel) * .7), 0., 1.) * .75) * (1. - moss * .9) * near; b *= 1. - .45 * wet;
+  N = normalize(N - (dn * 1.15 * near + fn * (.55 + .75 * moss) * fine) * (1. - .96 * pool)); N = normalize(mix(N, g + vec3(.012 * sin(p.x * 3. + uTime), 0., .012 * cos(p.z * 3. - uTime * .8)), pool * .9));
+  // Veins that a slow pulse runs along, and rosettes of lichen
+  vec2 vq = w.y > .5 ? p.xz : vec2(p.x + p.z, p.y * 1.2); float v = texture(uDetail, vec3(vq * .034 + .21, 0.)).b, fw = fwidth(v) + .002, line = smoothstep(.030 + fw, .004, abs(v - .62)) * smoothstep(.10, .02, fw), halo = smoothstep(.16, .0, abs(v - .62)), where = smoothstep(.40, .85, .5 + .5 * sin(p.x * .19 + sin(p.z * .16) * 2. + p.y * .37)), pulse = .45 + .55 * pow(.5 + .5 * sin(uTime * .8 + vq.x * .35 + vq.y * .22), 3.);
+  vec3 teal = vec3(.03, .95, .82), vio = vec3(.58, .20, 1.45), hue = mix(teal, vio, smoothstep(.3, .7, .5 + .5 * sin(p.x * .11 + p.z * .13 + 2.))); shine = hue * (line * 1.0 * pulse + halo * .08) * where * (1. - moss * .8);
+  if (fine > .01) { vec2 q = fq * .85, i = floor(q), c = q - i - .5 - .22 * vec2(sin(hs(i) * 90.), cos(hs(i + 3.) * 80.)); float k = hs(i + 7.), r = length(c) + .035 * sin(atan(c.y, c.x + 1e-5) * 7. + k * 40.), R = .10 + .16 * fract(k * 17.); if (k > .76) { float disc = smoothstep(R, R * .82, r), ring = .35 + .65 * smoothstep(.35, 1., sin(r / R * 11. - .6)); vec3 lc = mix(teal, vio, step(.88, k)); shine += lc * disc * ring * .42 * fine * (.8 + .2 * sin(uTime + k * 50.)) * (1. - pool); b = mix(b, lc * .22, disc * .7 * (1. - pool)); } }
+  shine *= mix(.30, 1., uDeep); }
 `;
 
 export function woodMaterial(paint, o = {}) {
   const own = { uGlow: { value: 1 }, uFlash: { value: 0 }, uCharge: { value: 0 }, uSleep: { value: 0 } };
   const m = new ShaderMaterial({ uniforms: { ...paint.u, ...own }, side: o.side ?? FrontSide, defines: { ...(o.local ? { LOCAL: 1 } : {}), ...(o.small ? { SMALL: 1 } : {}) },
-    vertexShader: `${SEE}
-attribute vec4 tint, craft; uniform float uTime; varying vec3 vP, vN, vL, vM, vC; varying vec4 vK; varying float vA; flat varying float vKind;
+    vertexShader: `${SEE}${WAYS}
+attribute vec4 tint, craft; uniform float uTime; varying vec3 vP, vN, vL, vM, vC; varying vec4 vK, vW; varying float vA; flat varying float vKind, vH;
 #ifdef USE_INSTANCING_COLOR
 varying vec3 vI;
 #endif
@@ -98,12 +127,13 @@ void main(){
 #ifndef LOCAL
   if (k > 8.5 && k < 9.5) { float s = sin(uTime * 1.5 + w.z * .5 + w.x * .3); w.x += .05 * s * max(0., p.y); w.y += .02 * s; }
 #endif
-  vP = w.xyz; vN = normalize(mat3(m) * normal.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray uDetail; uniform sampler2D uCut; uniform float uGlow, uFlash, uCharge, uSleep; varying vec3 vP, vN, vL, vM, vC; varying vec4 vK; varying float vA; flat varying float vKind;
+  vP = w.xyz; vW = ways(w.xyz); vH = fract(sin(dot(m[3].xz, vec2(12.9898, 78.233))) * 43758.5); vN = normalize(mat3(m) * normal.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray uDetail; uniform sampler2D uCut; uniform float uGlow, uFlash, uCharge, uSleep; varying vec3 vP, vN, vL, vM, vC; varying vec4 vK, vW; varying float vA; flat varying float vKind, vH;
 #ifdef USE_INSTANCING_COLOR
 varying vec3 vI;
 #endif
 ${LIGHT}
+${STONE}
 void main(){
   seen(vP);
   float k = vKind, gloss = vK.y, glow = vK.z, ao = vA; vec3 V = cameraPosition - vP; float dist = length(V); V /= dist;
@@ -112,10 +142,11 @@ void main(){
   base *= vI;
 #endif
   bool bark = k < 1.5 && k > .5, cut = k < 2.5 && k > 1.5, moss = k < 3.5 && k > 2.5, glaze = k < 4.5 && k > 3.5, soft = k < 6.5 && k > 5.5, lantern = k < 7.5 && k > 6.5, skin = k < 8.5 && k > 7.5, leaf = k < 9.5 && k > 8.5, fur = k < 10.5 && k > 9.5, metal = k > 10.5;
-  float broad = 0., wet = 0., grown = 0.; bool rock = bark && base.b > base.r * 1.15;
+  float broad = 0., wet = 0., grown = 0.; bool rock = bark && base.b > base.r * 1.15; vec3 shine = vec3(0.);
+  if (rock) { vec3 sb; float so; float lum = dot(vC, vec3(.33)) / .150; vec3 gn = N; stone(vP, gn, dist, N, sb, so, wet, shine); base = sb * clamp(lum, .45, 1.7); ao = mix(1., ao, .6) * so; gloss = mix(.30, .97, wet); }
   // Fine relief, laid on from three sides.
   float layer = bark || moss ? 1. : fur ? 2. : 3., scale = bark ? (rock ? .36 : .50) : lantern ? 2.3 : moss ? 1.15 : fur ? 1.5 : skin ? 2.4 : 1.6, amt = bark ? (rock ? 1.5 : 1.35) : moss ? 1.1 : fur ? .8 : skin ? .45 : .16; vec3 h = vec3(1.); float val = .5, web = 0.;
-  if (near > .01 && !cut) {
+  if (near > .01 && !cut && !rock) {
     vec3 w = abs(bl); w = w * w * w; w /= w.x + w.y + w.z; vec3 q = vL * scale, squash = bark && !rock ? vec3(1., .20, 1.) : vec3(1.); q *= squash; // bark: long split plates; stone: lumps
 #ifndef LOCAL
     // Break the pattern: bend it with a slow wander, and let the hollows sit deeper than the ridges.
@@ -130,27 +161,29 @@ void main(){
     if (bark) { base *= mix(1., (.10 + 2.0 * val * val + .2 * val) * (.30 + 1.35 * broad), near); base = mix(base, base * vec3(.72, .86, 1.1), smoothstep(.35, .7, broad) * .6); ao *= mix(1., .30 + .95 * val, near); } else if (moss) { base *= mix(1., (.18 + 1.5 * val * val + .2 * val) * (.6 + .8 * broad), near); base = mix(base, base * vec3(1.5, 1.12, .55), smoothstep(.45, .8, val) * near * .7); ao *= mix(1., .35 + .85 * val, near); } else if (fur) { base *= mix(1., .62 + .72 * val, near); }
   }
 #ifndef LOCAL
-  if (bark) { // rain-dark hollows, and moss wherever a surface looks up
+  if (bark && !rock) { // rain-dark hollows, and moss wherever a surface looks up
     float wander = .5 + .5 * sin(vP.x * .71 + sin(vP.z * .53) * 2. + vP.y * .4); wet = smoothstep(.35, .8, wander * .6 + (1. - val) * .5); gloss = mix(gloss, .78, wet * .8); base *= 1. - .38 * wet;
     grown = rock ? 0. : smoothstep(.42, .80, normalize(vN).y * (gl_FrontFacing ? 1. : -1.) + (broad - .5) * .8 + (wander - .5) * .5 + (val - .5) * .3 - .06) * (1. - .75 * uDeep);
     if (grown > .01) { vec3 aw = abs(normalize(vN)); vec2 qm = aw.y > max(aw.x, aw.z) ? vP.xz : aw.x > aw.z ? vP.zy : vP.xy; vec3 t = texture(uDetail, vec3(qm * .8, 1.)).rgb; N = normalize(mix(N, normalize(normalize(vN) + vec3(t.x - .5, 0., t.y - .5) * 1.5), grown)); base = mix(base, mix(vec3(.030, .085, .018), vec3(.20, .34, .045), t.b * t.b) * (.5 + .9 * broad + .2), grown); gloss *= 1. - .8 * grown; ao = mix(ao, .45 + .7 * t.b, grown); } }
 #endif
-  if (cut) { float a = atan(vL.z, vL.x); vec2 q = vec2(cos(a), sin(a)) * min(1., length(vL.xz) / (vK.w * 8.)) * .492 + .5; vec3 c = texture2D(uCut, q).rgb; base = c * vec3(1.0, .92, .86); float g = dot(c, vec3(.5, .4, .1)); gloss = .25 + .35 * g; ao = mix(ao, 1., .5); glow = 0.; }
+  if (moss || leaf) { vec3 tone = mix(vec3(.82, 1.02, .95), vec3(1.25, 1.02, .62), vW.x); tone = mix(tone, vec3(1.75, .60, .66), vW.y * .85); tone = mix(tone, vec3(.72, 1.04, 1.25), vW.z * .8); tone = mix(tone, vec3(1.35, .98, .50), vW.w * .7); base *= tone * (.88 + .24 * vH); }
+  if (cut) { float a = atan(vL.z, vL.x); vec2 q = vec2(cos(a), sin(a)) * min(1., length(vL.xz) / (vK.w * 8.)) * .492 + .5; vec3 c = texture2D(uCut, q).rgb; // honey, cherry, walnut and silver birch, no two alike; damp patches that hold the moon
+    vec3 sort = vH < .34 ? vec3(1.06, .92, .78) : vH < .60 ? vec3(1.05, .78, .74) : vH < .82 ? vec3(.86, .80, .86) : vec3(.92, 1.0, 1.02); sort = mix(sort, vec3(.86, .96, 1.10), vW.z * .7); base = c * sort; float g = dot(c, vec3(.5, .4, .1)), damp = smoothstep(.52, .78, .5 + .25 * sin(vP.x * 1.1 + sin(vP.z * .9 + vH * 9.) * 1.6) + .25 * sin(vP.z * 1.3 - vP.x * .6 + vH * 20.) + (.5 - g) * .25);
+    wet = damp * .8; base *= 1. - .30 * wet; gloss = mix(.25 + .35 * g, .92, wet); ao = mix(ao, 1., .5); glow = 0.; }
   vec3 e, d; lamp(vP + N * .35, e, d); float dl = length(d), nd = dot(N, d) / max(.05, dl), wrap = (moss || fur || leaf || skin) ? .42 : .18;
   float lit = mix(.62, max(0., (nd + wrap) / (1. + wrap)) * 1.55, clamp(dl * 1.15, 0., 1.));
   float sh = uDeep > .95 ? 0. : moonlit(vP, normalize(vN)); float moon = max(0., (dot(N, MOON) + wrap * .5) / (1. + wrap * .5)) * sh, key = max(0., dot(N, normalize(vec3(-.42, .62, .66))));
-  vec3 L = e * lit + vec3(.40, .74, 1.42) * moon * 1.75 * mix(.4, 1., ao) * (1. - uDeep) + vec3(.22, .20, .34) * key * .40 + ambient(N) * 1.35; L += e * .16 * ao; L *= mix(.16, 1., ao);
-  float nv = max(0., dot(N, V)), rim = pow(1. - nv, 3.2);
+  vec3 L = e * lit + uMoonC * moon * 1.75 * mix(.4, 1., ao) * (1. - uDeep) + vec3(.22, .20, .34) * key * .40 + ambient(N) * 1.35; L += e * .16 * ao; L *= mix(.16, 1., ao);
+  float nv = clamp(dot(N, V), 0., 1.), rim = pow(1. - nv, 3.2);
   vec3 col = base * L;
-  if (moss || leaf || fur || skin) { float through = pow(max(0., dot(-V, MOON)), 2.) * (skin ? .5 : 1.1) * sh; col += base * (vec3(.30, .55, 1.) * through + e * max(0., -nd) * (leaf ? .75 : .32)) * mix(ao, 1., .4) * (skin ? vec3(.8, .45, .5) : vec3(.9, 1.25, .6)); col += (base * .55 + vec3(.05, .09, .17)) * rim * (e * .45 + vec3(.16, .32, .72) * (.20 + .80 * max(0., dot(N, MOON) + .35)) * (.3 + .7 * sh)) * (fur ? 1.5 : 1.) * ao; }
+  if (moss || leaf || fur || skin) { float through = pow(max(0., dot(-V, normalize(MOON + LUNA))), 2.) * (skin ? .6 : 1.7) * (.35 + .65 * sh); col += base * (vec3(.30, .55, 1.) * through + e * max(0., -nd) * (leaf ? .75 : .32)) * mix(ao, 1., .4) * (skin ? vec3(.8, .45, .5) : vec3(.9, 1.25, .6)); col += (base * .55 + vec3(.05, .09, .17)) * rim * (e * .45 + uMoonC * .52 * (.20 + .80 * max(0., dot(N, MOON) + .35)) * (.3 + .7 * sh)) * (fur || skin ? 1.9 : 1.15) * ao; }
   // Highlights
   float rough = mix(.75, .16, gloss), a2 = rough * rough * rough * rough; vec3 H1 = normalize(V + MOON), H2 = normalize(V + d / max(.05, dl));
   float n1 = max(0., dot(N, H1)), n2 = max(0., dot(N, H2)), s1 = a2 / (3.14 * pow(n1 * n1 * (a2 - 1.) + 1., 2.)), s2 = a2 / (3.14 * pow(n2 * n2 * (a2 - 1.) + 1., 2.));
   vec3 f0 = metal ? base * 1.15 : vec3(.045); float fr = metal ? .3 + .7 * rim : .04 + .55 * rim;
-  col += (metal ? base : vec3(1.)) * (vec3(.35, .62, 1.2) * min(s1, 14.) * .085 * sh + e * min(s2, 14.) * .06 * dl) * ao * gloss;
-  if (bark && wet > .02) { vec3 R = reflect(-V, N); col += (textureLod(uEnv, R, 2.6).rgb * vec3(.7, .9, 1.1) * .30 + vec3(.02, .05, .10)) * (.06 + .94 * rim) * wet * (1. - grown) * (.35 + .65 * ao); }
-  if (rock && uDeep > .01) { // the low places glow: threads of light in the stone
-    float vd = abs(broad - .36), fw = fwidth(broad), th = (smoothstep(.012 + fw, .0, vd) * 1.5 * smoothstep(.05, .015, fw) + .14 * smoothstep(.09, .0, vd)) * smoothstep(.45, .9, .5 + .5 * sin(vP.x * .31 + sin(vP.z * .27) * 2. + vP.y * .5)); col += mix(vec3(.03, .75, .70), vec3(.38, .14, 1.1), .5 + .5 * sin(vP.x * .13 + vP.z * .17)) * th * (.38 + .2 * sin(uTime * .9 + vP.x * .6 + vP.y)) * uDeep * .8; }
+  col += (metal ? base : vec3(1.)) * (uMoonC * .86 * min(s1, 14.) * .095 * sh + e * min(s2, 14.) * .07 * dl) * ao * gloss;
+  if ((bark || cut) && wet > .02) { vec3 R = reflect(-V, N); col += (textureLod(uEnv, R, rock ? 4.2 : 3.4).rgb * (rock ? vec3(.30, .62, .85) : vec3(.7, .9, 1.1) * .3) + uFogF * .5 + e * .12) * (rock ? .10 + .90 * rim : .06 + .94 * rim) * wet * (1. - grown) * (.35 + .65 * ao); }
+  if (rock) col += shine;
   if (glaze || metal || (skin && gloss > .5)) { vec3 R = reflect(-V, N), env = textureLod(uEnv, R, rough * 6.).rgb; col = metal ? col * .45 + env * base * 1.5 * ao : col + env * fr * (.35 + gloss) * ao; }
   if (lantern) { // skin of a ripe pear with a small sun inside
     float core = pow(nv, 1.6), seams = smoothstep(.42, .08, web) * near, pulse = .92 + .08 * sin(uTime * 1.7 + vP.x * 2. + vP.z); vec3 hot = mix(vec3(.85, .16, .008), vec3(1.9, .74, .085), core * vA) * mix(vec3(1.), base * 1.5, .5);
