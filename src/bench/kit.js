@@ -1,12 +1,47 @@
 // The Maker's workshop: one small box of tools for building models out of merged, vertex-coloured pieces.
-import { BufferGeometry, BufferAttribute, BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, LatheGeometry, TubeGeometry, CatmullRomCurve3, ExtrudeGeometry, Shape, Vector2, Vector3, Matrix4, Euler, Quaternion, Color, Group, Mesh, MeshStandardMaterial, MeshBasicMaterial, mergeGeometries } from '../lib.js';
+import { DataTexture, RepeatWrapping, LinearFilter, LinearMipmapLinearFilter, BufferGeometry, BufferAttribute, BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, LatheGeometry, TubeGeometry, CatmullRomCurve3, ExtrudeGeometry, Shape, Vector2, Vector3, Matrix4, Euler, Quaternion, Color, Group, Mesh, MeshStandardMaterial, MeshBasicMaterial, mergeGeometries } from '../lib.js';
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = k => (k = clamp(k), k * k * (3 - 2 * k)), hash = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 const col = new Color(), M = new Matrix4(), Q = new Quaternion(), E = new Euler(), P = new Vector3(), S = new Vector3();
 export function materials(env) {
-  // a little life in every surface: soft blotches and fine grain, by place in the model
-  const live = (m, amt, rough = 0.12) => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLp; float hK(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); } float nK(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(hK(i), hK(i + vec3(1,0,0)), f.x), mix(hK(i + vec3(0,1,0)), hK(i + vec3(1,1,0)), f.x), f.y), mix(mix(hK(i + vec3(0,0,1)), hK(i + vec3(1,0,1)), f.x), mix(hK(i + vec3(0,1,1)), hK(i + vec3(1,1,1)), f.x), f.y), f.z); }`).replace('#include <color_fragment>', `#include <color_fragment>\nfloat nA = nK(vLp * 2.3) * .6 + nK(vLp * 9.) * .3 + nK(vLp * 31.) * .1; diffuseColor.rgb *= 1. + (nA - .5) * ${(amt * 2).toFixed(3)};`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (nA - .5) * ${(rough * 2).toFixed(3)}, .06, 1.);`); }; m.customProgramCacheKey = () => 'live' + amt + rough; return m; };
+  // A single small mipmapped sheet replaces three octaves of procedural
+  // noise in every lit pixel. Each channel carries a different finish.
+  const N=128, data=new Uint8Array(N*N*4);
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const p=j*N+i, fleck=hash(p+171), u=i*Math.PI*2/N,v=j*Math.PI*2/N;
+    const ring=Math.sin(v*11+.73*Math.sin(3*u)+1.1*Math.sin(v+u*2));
+    data[p*4]=255*(.44*fleck+.56*hash(j*47));
+    data[p*4+1]=255*clamp(.5+ring*.25+.15*Math.sin(22*v+.6*Math.sin(2*u))+.17*(fleck-.5));
+    data[p*4+2]=255*(.53*fleck+.27*hash((j>>3)*96+(i>>3))+.2*hash((j>>1)*128+(i>>1)));
+    data[p*4+3]=255;
+  }
+  const patina=new DataTexture(data,N,N);
+  patina.wrapS=patina.wrapT=RepeatWrapping;patina.generateMipmaps=true;
+  patina.magFilter=LinearFilter;patina.minFilter=LinearMipmapLinearFilter;patina.needsUpdate=true;
+  const live = (m, amt, rough=.12) => {
+    const steel=m.metalness>.8, wood=amt===.26;
+    m.userData.patina=patina;
+    m.onBeforeCompile=s=>{
+      s.uniforms.uFinish={value:patina};
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vGrain;')
+        .replace('#include <begin_vertex>',`#include <begin_vertex>
+        vGrain=vec2(position.x+position.z*.57,position.y-position.z*.91)*${steel?'vec2(.3,1.44)':wood?'vec2(.14,.45)':'vec2(.48,.59)'};`);
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vGrain;uniform sampler2D uFinish;')
+        .replace('#include <color_fragment>',`#include <color_fragment>
+          vec3 coat=texture2D(uFinish,vGrain).rgb;
+          float nA=${steel?'coat.r':wood?'coat.g':'coat.b'};
+          diffuseColor.rgb*=1.+(nA-.5)*${(amt*(steel?2.3:1.68)).toFixed(3)};`)
+        .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+          roughnessFactor=clamp(roughnessFactor+(nA-.5)*${(rough*2).toFixed(3)},.09,1.);`);
+      if(steel)s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        float graze=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        totalEmissiveRadiance+=diffuseColor.rgb*(.068+graze*graze*.21)*vec3(1.1,.9,.62);`);
+    };
+    m.customProgramCacheKey=()=> 'finish'+amt+'-'+rough;
+    return m;
+  };
+
   const std = (roughness, metalness, amt, r) => live(new MeshStandardMaterial({ vertexColors: true, roughness, metalness, envMap: env || null }), amt, r);
-  return { matte: std(0.86, 0, 0.17), gloss: std(0.26, 0, 0.07, 0.05), metal: std(0.30, 1, 0.12, 0.14), cloth: std(0.97, 0, 0.22), wood: std(0.55, 0, 0.26, 0.2), glow: new MeshBasicMaterial({ vertexColors: true }), glass: Object.assign(new MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.34, depthWrite: false, envMap: env || null })), water: new MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.86, envMap: env || null }) };
+  return { matte: std(0.86, 0, 0.17), gloss: std(0.26, 0, 0.07, 0.05), metal: std(0.285, .91, 0.12, 0.14), cloth: std(0.97, 0, 0.22), wood: std(0.55, 0, 0.26, 0.2), glow: new MeshBasicMaterial({ vertexColors: true }), glass: Object.assign(new MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.34, depthWrite: false, envMap: env || null })), water: new MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.86, envMap: env || null }) };
 }
 /* A model. x right, y up, z toward the viewer. For box/cyl/cone y is the BOTTOM of the piece; for ball/torus the middle.
    colour: 0xrrggbb. options o: { m: 'matte'|'gloss'|'metal'|'cloth'|'wood'|'glow'|'glass'|'water', rx, ry, rz (turn about the piece's own origin), k: brightness (glow: 2..6), ao: false }

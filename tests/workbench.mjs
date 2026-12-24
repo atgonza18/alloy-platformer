@@ -75,8 +75,11 @@ for (const w of worlds) {
   assert.equal(p.mode, 'run');
   assert.equal(p.ground?.kind, w.n > 6 ? 'shelf' : 'bench');
   assert.equal(p.last, w.n);
-  for (let k = 0; k < 54; ++k) p.step(STEP, { ...idle, x: w.ex });
+  // The return hop must clear the lock without having to walk away.
+  assert.equal(p.shut, 0);
+  assert.ok(Math.hypot(p.x-w.mx,p.s-w.ms) > 2.2);
+  assert.equal(p.ground.y,w.y);
   for (let k = 0; k < 90 && p.mode === 'run'; ++k) p.step(STEP, { ...idle, x: -w.ex });
   assert.equal(p.ride?.n, w.n, 'Replay ' + w.name);
 }
-console.log('PASS All ten returns land safely and allow replay after leaving the ring');
+console.log('PASS All ten returns land safely and allow immediate replay');

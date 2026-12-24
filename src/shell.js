@@ -1,5 +1,6 @@
 // Runs a level that keeps its own world (Midnight Orchard, The Foldworks) inside the game's own frame:
 // the same camera, readouts, buttons, pause and result screens as every other level.
+import { routeMeter } from './route-meter.js';
 import { freeCam } from './freecam.js';
 import * as lib from './lib.js';
 import { Lux } from './lux.js';
@@ -15,14 +16,18 @@ export async function openShell(host, cfg) {
   const on = (t, e, f, o = true) => { t.addEventListener(e, f, o); cleanup.push(() => t.removeEventListener(e, f, o)); }, own = (id, ev, f) => on($(id), ev, e => { if (!O.active) return; e.preventDefault(); e.stopImmediatePropagation(); f(e); });
   let quest = null, map = null; const p = O.trail = new cfg.Trail((e, d, f) => event(e, d, f)), composer = O.lux = new Lux(renderer, view.scene, view.cam, { touch }), thread = createThread(view.scene, lib, { touch }), SAVE = 'alloy-world-' + cfg.n;
   const bay = cfg.n === 10 ? new BayBudget(touch, host.fixed) : null;
-  const pacer = bay && host.makePacer();
-  if (bay) bay.configure(host.getGraphics(), host.getLimit());
+  // The hub honors the same frame cap and recoverable quality settings as the Bay.
+  const workshop=cfg.n===9 || cfg.n===6;
+  const adaptive=bay || (cfg.hub || workshop ? new BayBudget(touch,host.fixed):null);
+  const tierKey=cfg.hub?'workTier':workshop?'routeTier':'bayTier';
+  const pacer = adaptive && host.makePacer();
+  if (adaptive) adaptive.configure(host.getGraphics(), host.getLimit());
   const none = () => {}, bare = { marks: [], isDone: () => false, show: none, track: none, event: none, update: none, homing: () => null, tracked: () => null, progress: () => ({ done: 0, total: 0, areas: [] }), way: () => null, next: () => null };
   if (cfg.hub) { cfg.start(p, O); quest = O.quest = bare; map = O.map = cfg.createLens({ view, last: () => p.last || 1, onGo: n => { cfg.feel('enter', n, help, p); }, onClose: () => { if (!O.active) return; O.paused = false; clear(); last = 0; O.dirty = true; sfx.unlock(); }, onOpen: () => { O.paused = true; clear(); } }); }
   else { quest = O.quest = createQuest(P, p, { strayName: cfg.strayName }); map = O.map = createMap({ host, parts: P, p, quest, cfg, onWarp: id => p.warp(id), onTrack: () => quest.show(6), onClose: () => { if (!O.active) return; O.paused = false; clear(); last = 0; sfx.unlock(); }, onOpen: () => { O.paused = true; clear(); }, onTrail: () => act.trail() }); }
   const marks = quest.marks, store = () => { if (!p.save) return; try { localStorage.setItem(SAVE, JSON.stringify(p.save())); } catch {} };
   // --- Dressing: the frame of level 4, with this level's words
-  body.remove('l2', 'l3', 'hub', 'mag', 'rippling', 'inflated', 'bossing'); body.add('l4'); 
+  body.remove('l2', 'l3', 'hub', 'mag', 'rippling', 'inflated', 'bossing'); body.add('l4'); if(cfg.n===9)body.add('twinrail'); if(cfg.n===6)body.add('paperland');
   swap('boss-bar', `<b>${cfg.boss}</b><span><i></i><i></i><i></i></span>`); $('boss-bar').hidden = true; const small = document.querySelector('#mass-num + small'); keep.small = small.textContent; small.textContent = '/' + total; put('sector-lbl', cfg.sector); put('sector-name', cfg.name); $('cells').hidden = false; $('garden-guide').className = ''; $('grips').hidden = true; $('catalyst').hidden = true; $('btn-tip').hidden = true; put('btn-magnet', cfg.power.verb); if (cfg.power.second) { const b = $('btn-second') || $('btn-magnet').cloneNode(false); b.id = 'btn-second'; b.textContent = cfg.power.second; b.className = 'tbtn'; b.style.display = 'none'; $('btn-magnet').after(b); } put('btn-attack', 'Attack'); put('btn-jump', 'Jump'); const rip = document.querySelector('#pad-actions .rip-name'); keep.rip = rip.textContent; rip.textContent = cfg.power.second ? `${cfg.power.verb} \u00b7 LT ${cfg.power.second}` : cfg.power.verb; const ripB = rip.parentNode.querySelector('b'); if (cfg.power.second) { ripB.textContent = 'RT'; cleanup.push(() => { ripB.textContent = 'LT'; }); } put('goal-label', 'Cores'); swap('title-eyebrow', `${cfg.sector} / ${cfg.name}`); swap('title-lede', cfg.lede); const sum0 = document.querySelector('#secret-list summary').firstChild; keep.sum = sum0.nodeValue; sum0.nodeValue = 'Maker\u2019s Marks ';
   const forms = [1, 2, 3, 4].map(f => $('form-' + f)); forms.forEach(b => { b.classList.remove('locked', 'dim', 'active'); });
   const dress = () => { ['Melt', 'Spring', 'Ball', 'Float'].forEach((n, i) => { const q = forms[i].querySelector('.chip-name'), k = forms[i].querySelector('.chip-key'); q.textContent = i === 0 && p.form === 1 ? 'Stand' : i === 0 && !usePad && !touch ? 'Slide' : n; k.textContent = usePad ? ['B', 'Y', 'RB', 'A ×2'][i] : touch ? '' : ['SHIFT', 'Z', 'X', 'SPACE ×2'][i]; }); };
@@ -32,7 +37,10 @@ export async function openShell(host, cfg) {
   const flash = () => { const f = $('cine-flash'); if (calm) return; f.classList.remove('go'); f.offsetWidth; f.classList.add('go'); };
   const help = { hitStop: t => { stop = calm ? 0 : t; }, flash, sfx, say: (t, s) => p.say(t, s), banner, get lens() { return map; } };
   function event(e, d, f) {
-    if (!quest) return; view.effect(e, p, d); quest.event(e, d, f); map.event(e, d, f); if (['mark', 'anvil', 'light', 'checkpoint', 'worn', 'unlock', 'stray', 'core', 'oven', 'first-batch'].includes(e)) setTimeout(store, 0); cfg.feel?.(e, d, help, p);
+    if (!quest) return; view.effect(e, p, d); quest.event(e, d, f); map.event(e, d, f); if (cfg.n===6 && e==='catch') store();
+    else if (['mark', 'anvil', 'light', 'checkpoint', 'worn', 'unlock', 'stray', 'core', 'oven', 'first-batch'].includes(e)) setTimeout(store, 0);
+    cfg.feel?.(e, d, help, p);
+    if (cfg.hub && (e === 'drop' || e === 'tourEnd' || e === 'memoryEnd')) store();
     if (e === 'gift') { show('hud', false); show('touch', false); cine('New power', cfg.power.name, cfg.power.line, usePad ? 'Press A to skip' : touch ? 'Tap to skip' : 'Press Space to skip'); }
     if (e === 'born') { $('cine').classList.add('title'); flash(); } if (e === 'stir') $('cine').classList.add('skip'); if (e === 'worn') { cineEnd(); banner(cfg.power.name, cfg.power.how(usePad ? 'LT' : touch ? cfg.power.verb : 'Q')); body.add('mag', 'rippling'); }
     if (e === 'boss') { banner(cfg.boss, cfg.bossLine); $('boss-bar').hidden = false; body.add('bossing'); } if (e === 'won') { banner(cfg.winTitle, cfg.winLine); winT = cfg.winHold || 5.2; } if (e === 'reunion') banner(cfg.reunion[0], cfg.reunion[1]);
@@ -46,22 +54,22 @@ export async function openShell(host, cfg) {
   function size() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     if (w < 2 || h < 2) return;
-    const pr = bay ? bay.ratio(w, h, devicePixelRatio || 1)
+    const pr = adaptive ? adaptive.ratio(w, h, devicePixelRatio || 1)
       : Math.min(devicePixelRatio || 1, touch ? 1.7 : 1.8, Math.sqrt((touch ? 1.05e6 : 1.9e6) / (w * h))) * budget;
-    if (bay) {
-      view.scene.userData.bayTier = bay.tier;
-      composer.level = bay.detail;
+    if (adaptive) {
+      view.scene.userData[tierKey] = adaptive.tier;
+      composer.level = adaptive.detail;
     }
-    if (!bay || canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr) ||
+    if (!adaptive || canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr) ||
       renderer.getPixelRatio() !== pr) renderer.setDrawingBufferSize(w, h, pr);
     composer.setSize(canvas.width, canvas.height, 0);
     view.resize(w, h);
     stamp = '';
   }
-  if (bay) {
-    O.budget = bay;
+  if (adaptive) {
+    O.budget = adaptive;
     O.refreshSettings = () => {
-      if (!bay.configure(host.getGraphics(), host.getLimit())) return;
+      if (!adaptive.configure(host.getGraphics(), host.getLimit())) return;
       pacer.reset();
       last = 0;
       size();
@@ -94,7 +102,7 @@ export async function openShell(host, cfg) {
   function listMarks() { const n = marks.filter(quest.isDone).length; put('secret-count', `${n} / ${marks.length}`); $('secrets').innerHTML = marks.map(m => { const f = quest.isDone(m); return `<li class="${f ? 'found' : ''}"><b>${f || m.kind !== 'find' ? m.name : '???'}</b><span>${f ? 'Stamped' : m.hint || ''}</span></li>`; }).join(''); }
   const act = {
     jump: () => p.jump(), power: () => { if (p.owned || p.mode !== 'run') p.flip(cfg.power.second ? 1 : undefined); else p.say(cfg.power.need, 1.6); }, melt: () => { wantUp = false; p.shape(1); }, second: () => { if (!cfg.power.second) act.power(); else if (p.owned || p.mode !== 'run') p.flip(-1); else p.say(cfg.power.need, 1.6); }, meltDown: () => { wantUp = false; if (p.form !== 1) p.shape(1); }, meltUp: () => { wantUp = p.form === 1; }, spring: () => p.shape(2), ball: () => p.shape(3), float: () => p.jump(), spin: () => p.spin(),
-    trail: () => { if (cfg.hub) { act.map(); return; } if (p.mode === 'run' && !quest.show(8)) hint('No way there yet', 1.6); }, map: () => { if (p.mode === 'run' && !O.paused && !ended) map.open(); },
+    trail: () => { if (cfg.hub) { act.map(); return; } if (p.mode === 'run' && !quest.show(8)) hint('No way there yet', 1.6); }, map: () => { if (cfg.hub && p.mode==='tour') p.finishTour(); if (p.mode === 'run' && !O.paused && !ended) map.open(); },
     retry: () => { if (p.mode === 'run' && !p.won) p.retry ? p.retry() : (p.enter('lost'), p.full = true, event('lost')); },
     pause(v = !O.paused) { if (ended || v === O.paused) return; O.paused = v; clear(); if (v) { sfx.rest(); $('pad-lost').hidden = true; $('secret-list').open = false; $('btn-boss').hidden = true; $('btn-hall').hidden = !!cfg.hub; $('btn-checkpoint').hidden = !!cfg.hub; $('secret-list').hidden = !!cfg.hub; $('btn-restart').hidden = !!cfg.hub; listMarks(); show('pause', true); document.pointerLockElement && document.exitPointerLock(); } else { document.activeElement?.blur(); show('pause', false); padMenu.clear(); sfx.unlock(); last = 0; } },
     skip() { if (p.mode === 'gift' && p.modeAge > 0.4) { p.finishGift(); view.remember(p); rig.snap(); } }
@@ -103,7 +111,7 @@ export async function openShell(host, cfg) {
   function restart() { ended = false; O.paused = false; winT = 0; show('pause', false); show('win', false); show('hud', true); show('touch', true); padMenu.clear(); p.reset(); rig.reset(); quest.track(null); map.reset(); try { localStorage.removeItem(SAVE); } catch {} body.remove('mag', 'rippling', 'bossing'); $('boss-bar').hidden = true; view.effect('reset', p); quest.event('reset'); stamp = ''; sfx.unlock(); sfx.setTrack(cfg.track); last = 0; host.sectorCard(cfg.sector, cfg.name); }
   function finish() {
     ended = true; O.paused = true; const pr = quest.progress(), best = host.onWin(p.runTime, [...p.found].map(q => P.cores.indexOf(q))), score = 65 * pr.done / Math.max(1, pr.total) + Math.max(0, 20 - 4 * p.deaths) + Math.max(0, 15 - 2 * p.hits), rank = score >= 92 ? 'S' : score >= 74 ? 'A' : score >= 52 ? 'B' : 'C';
-    put('win-time', fmtTime(p.runTime)); put('win-best', fmtTime(best || p.runTime)); put('win-cores', `${p.found.size} / ${P.cores.length}`); put('win-mass', `${p.caught.size} / ${total}`); put('win-deaths', String(p.deaths)); put('win-secrets', `${pr.done} / ${pr.total}`); put('win-rank', rank); $('win-rank').dataset.r = rank; put('win-eyebrow', cfg.sector + ' complete'); put('win-note', pr.done < pr.total ? `Still out there: ${pr.areas.filter(a => a.done < a.total).slice(0, 3).map(a => `${a.name} (${a.total - a.done})`).join(', ')}.` : cfg.allHome); put('win-next', ''); keep.h2 ??= $('win').querySelector('h2').textContent; $('win').querySelector('h2').textContent = cfg.winTitle; keep.next ??= $('btn-next').textContent; put('btn-next', 'Return to the Hall'); $('win-mass').previousElementSibling.textContent = 'Drops'; $('win-secrets').previousElementSibling.textContent = 'Marks'; show('hud', false); show('touch', false); show('win', true);
+    put('win-time', fmtTime(p.runTime)); put('win-best', fmtTime(best || p.runTime)); put('win-cores', `${p.found.size} / ${P.cores.length}`); put('win-mass', `${p.caught.size} / ${total}`); put('win-deaths', String(p.deaths)); put('win-secrets', `${pr.done} / ${pr.total}`); put('win-rank', rank); $('win-rank').dataset.r = rank; put('win-eyebrow', cfg.sector + ' complete'); put('win-note', pr.done < pr.total ? `Still out there: ${pr.areas.filter(a => a.done < a.total).slice(0, 3).map(a => `${a.name} (${a.total - a.done})`).join(', ')}.` : cfg.allHome); put('win-next', ''); keep.h2 ??= $('win').querySelector('h2').textContent; $('win').querySelector('h2').textContent = cfg.winTitle; keep.next ??= $('btn-next').textContent; put('btn-next', $('btn-hall').textContent); $('win-mass').previousElementSibling.textContent = 'Drops'; $('win-secrets').previousElementSibling.textContent = 'Marks'; show('hud', false); show('touch', false); show('win', true);
   }
   O.close = () => {
     if (!O.active) return; O.active = false; cleanup.forEach(f => f()); clear(); map.dispose(); thread.dispose(); store(); for (const id in keep.html) $(id).innerHTML = keep.html[id]; small.textContent = keep.small; document.querySelector('#secret-list summary').firstChild.nodeValue = keep.sum; rip.textContent = keep.rip; if (keep.h2) { $('win').querySelector('h2').textContent = keep.h2; put('btn-next', keep.next); $('win-mass').previousElementSibling.textContent = 'Mass'; $('win-secrets').previousElementSibling.textContent = 'Secrets'; }
@@ -122,7 +130,7 @@ export async function openShell(host, cfg) {
   own('btn-pause', 'click', () => act.pause()); own('btn-resume', 'click', () => act.pause(false)); own('btn-checkpoint', 'click', () => { act.pause(false); act.retry(); }); own('btn-restart', 'click', restart); own('btn-again', 'click', restart); own('btn-hall', 'click', () => host.onHall()); own('btn-next', 'click', () => host.onHall()); own('btn-title', 'click', () => host.onExit()); on(document.querySelector('#pause .skins'), 'click', () => setTimeout(() => { view.hero.setSkin(host.skin()); O.dirty = true; }), false);
   on($('cine'), 'pointerdown', act.skip);
   const turn = (dx, dy, k) => { cam.lookX = cam.lookY = 0; cam.recenter = null; cam.dragX -= dx * k; cam.dragY += dy * k; cam.steer = 0; cam.manualT = 2.2; };
-  on(canvas, 'pointerdown', e => { if (!live()) return; e.stopImmediatePropagation(); if (p.mode === 'gift') { act.skip(); return; } if (cfg.hub && p.mode === 'ride') { p.jump(); return; } if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch {} } });
+  on(canvas, 'pointerdown', e => { if (!live()) return; e.stopImmediatePropagation(); if (p.mode === 'gift') { act.skip(); return; } if (cfg.hub && ['ride','memory','tour'].includes(p.mode)) { p.jump(); return; } if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch {} } });
   on(canvas, 'pointermove', e => { if (!live()) return; if (document.pointerLockElement === canvas) { turn(e.movementX, e.movementY, 26e-4); return; } if (e.pointerId === lookId) { turn(e.clientX - lx, e.clientY - ly, e.pointerType === 'touch' ? 75e-4 : 5e-3); lx = e.clientX; ly = e.clientY; } }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(canvas, n, e => { if (e.pointerId === lookId) lookId = null; }); on(canvas, 'dblclick', () => { if (live() && !touch) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch {} });
   function setPad(v) { if (v !== usePad) { usePad = v; stamp = ''; } if (v) host.onPad(true); }
   function gamepad(now) {
@@ -134,14 +142,19 @@ export async function openShell(host, cfg) {
   }
   const input = { x: 0, s: 0 };
   function steer(dt) {
-    stick.paint(); keyboardAxes(axes, keys, host.layout()); if (usePad || pad.active) { axes.x = Math.max(-1, Math.min(1, axes.x + pad.look.x)); axes.y = Math.max(-1, Math.min(1, axes.y + pad.look.y)); } rig.turn(axes, dt); let f = axes.forward + stick.y + pad.move.y, s = axes.side + stick.x + pad.move.x; const l = Math.hypot(f, s); if (l > 1) f /= l, s /= l; forward = f; const y = cam.yaw, sn = Math.sin(y), cs = Math.cos(y); input.x = -sn * f + cs * s; input.s = cs * f + sn * s; input.look = cam.yaw; input.hold = !!(keys.KeyQ || keys.KeyK || keys.KeyE || (pad.held || 0) & (PAD.LT | PAD.RT) || $('btn-magnet')?.classList.contains('down')); O.test && Object.assign(input, O.test);
+    stick.paint(); keyboardAxes(axes, keys, host.layout()); if (usePad || pad.active) { axes.x = Math.max(-1, Math.min(1, axes.x + pad.look.x)); axes.y = Math.max(-1, Math.min(1, axes.y + pad.look.y)); } rig.turn(axes, dt); let f = axes.forward + stick.y + pad.move.y, s = axes.side + stick.x + pad.move.x; const l = Math.hypot(f, s); if (l > 1) f /= l, s /= l; forward = f; const y = view.moveYaw ?? cam.yaw, sn = Math.sin(y), cs = Math.cos(y); input.x = -sn * f + cs * s; input.s = cs * f + sn * s; input.look = y; if (cfg.hub) { input.side=s; input.forward=f; } input.hold = !!(keys.KeyQ || keys.KeyK || keys.KeyE || (pad.held || 0) & (PAD.LT | PAD.RT) || $('btn-magnet')?.classList.contains('down')); O.test && Object.assign(input, O.test);
     if (wantUp) p.form === 1 ? p.shape(1) : wantUp = false; if (p.form !== 1) wantUp = false; view.push = forward;
   }
+  const instrument=workshop ? routeMeter({cfg,p,body,$,put,cleanup,touch}) : null;
   function hud() {
     const k = [p.caught.size, p.found.size, p.hp, p.lit, p.boss, p.owned, p.form, usePad, p.saved?.size].join(); if (k !== stamp) { stamp = k; put('mass-num', String(p.caught.size)); $('vial-fill').style.transform = $('vial-fill').style.transform = `scaleY(${p.caught.size / total})`; $('forge-fill').style.transform = `scaleX(${p.owned ? 1 : 0})`; $('power-status').hidden = !p.owned; put('pow-name', cfg.power.name); put('forge', p.owned ? usePad ? cfg.power.second ? 'RT / LT' : 'LT' : touch ? 'READY' : cfg.power.second ? 'E / Q' : 'Q' : ''); $('core-stars').innerHTML = coreRow(p.found.size, P.cores.length); put('core-count', `${p.found.size}/${P.cores.length}`); $('cells').querySelectorAll('i').forEach((c, i) => c.classList.toggle('on', i < p.hp)); $('cells').classList.toggle('low', p.hp === 1); $('boss-bar').querySelectorAll('i').forEach((c, i) => c.classList.toggle('gone', i >= 3 - p.lit)); forms.forEach((b, i) => { b.classList.remove('locked'); b.classList.toggle('active', p.form === i + 1); b.setAttribute('aria-pressed', String(p.form === i + 1)); }); body.toggle('mag', p.owned); body.toggle('rippling', p.owned); body.toggle('inflated', false); dress(); seat(); }
     const c = Math.floor(p.runTime), t = Math.floor(c / 60) + ':' + String(c % 60).padStart(2, '0'); if (t !== clock) put('timer', clock = t);
     if (!buttonWatch && touch && cfg.power.second && (seatN = (seatN + 1) % 24) === 0) seat();
-    const g = $('garden-guide'), hide = p.mode !== 'run' && p.mode !== 'ride' || p.won, o = hide ? '' : p.objective(), hot = !hide && cfg.hot.includes(o), msg = hide ? '' : p.noticeT > 0 && !hot ? p.notice : o, key = !msg || msg !== o ? '' : cfg.key(o, usePad, touch); if (g.hidden !== !msg) g.hidden = !msg; if (msg) { put('garden-action', msg); put('garden-key', key); g.classList.toggle('duel', hot); g.classList.toggle('urgent', hot); } if (touch) $('btn-magnet').classList.toggle('flash', hot && cfg.powerHot.test(o));
+    const g = $('garden-guide'), hide = p.mode !== 'run' && p.mode !== 'ride' || p.won, o = hide ? '' : p.objective(), hot = !hide && (cfg.hot.includes(o) || !!(o && (workshop && p.boss || cfg.n===6 && (p.glide || p.guardT>0 || p.crane)))), msg = hide ? '' : p.noticeT > 0 && !hot ? p.notice : o, key = !msg || msg !== o ? '' : cfg.key(o, usePad, touch); if (g.hidden !== !msg) g.hidden = !msg; if (msg) {
+      // On a phone the key itself already says Fold, Jump, or Melt.
+      const label=cfg.n===6 && touch && !usePad && key && msg.startsWith(key+' ') ? msg.slice(key.length+1) : msg;
+      put('garden-action', label); put('garden-key', key); g.classList.toggle('duel', hot); g.classList.toggle('urgent', hot); } if (touch) $('btn-magnet').classList.toggle('flash', hot && cfg.powerHot.test(o));
+    instrument?.(usePad,hot,o);
   }
   // --- The next thing to do, shown right on the picture: a lamp over the spot, or an arrow at the edge when it is out of sight
   let sign = null, signT = '', sx = 0, sy = 0; const signV = new lib.Vector3();
@@ -159,11 +172,11 @@ export async function openShell(host, cfg) {
       // Compile each material with the real lighting and target format. A tiny
       // scissor keeps hidden overdraw out of the full-size buffer during warmup.
       const rt = composer.readBuffer;
-      if (bay) { rt.scissor.set(0, 0, 4, 4); rt.scissorTest = true; }
+      if (adaptive) { rt.scissor.set(0, 0, 4, 4); rt.scissorTest = true; }
       renderer.setRenderTarget(rt);
       renderer.render(s, view.cam);
     } catch (e) { console.warn('first look', e); } finally {
-      if (bay) {
+      if (adaptive) {
         const rt = composer.readBuffer;
         rt.scissor.set(0, 0, rt.width, rt.height); rt.scissorTest = false;
       }
@@ -171,12 +184,12 @@ export async function openShell(host, cfg) {
   }
   // --- The clock
   O.advance = (dt, now = performance.now()) => { gamepad(now); if (O.paused) return; steer(dt); if (stop > 0) stop -= dt; else { acc = Math.min(acc + dt, 0.09); while (acc >= cfg.STEP) { view.remember(p); p.step(cfg.STEP, input); acc -= cfg.STEP; } } view.frame(p, stop > 0 ? dt * 0.1 : dt, acc / cfg.STEP, rig); quest.update(dt); if (!cfg.hub) thread.update(p, dt, quest); hud(); beaconHud(dt); map.hud(dt); map.show(!cineOn && !ended); host.fadeNotes(dt); if (winT > 0 && (winT -= dt) <= 0) finish(); };
-  O.draw = () => { composer.time = p.t; if (cfg.look2) { const k = (p.drain || 0) > 0.5; if (k !== O.dusk) { O.dusk = k; composer.grade(k ? cfg.look2.grade : cfg.look.grade); } } composer.beams = 1 - (view.deep?.() || 0); composer.render(); };
+  O.draw = () => { composer.time = p.t; if (cfg.look2) { const k = (p.drain || 0) > 0.5; if (k !== O.dusk) { O.dusk = k; composer.grade(k ? cfg.look2.grade : cfg.look.grade); } } composer.beams = 1 - (view.deep?.() || 0); composer.render(); view.afterDraw?.(composer); };
   O.tick = now => {
     if (cfg.hub && map.isOpen) { map.frame?.(1 / 60); O.dirty = false; last = now; gamepad(now); return; }
-    if (bay) {
+    if (adaptive) {
       // Paused menus still read gamepads. Only redraw the scene after a change.
-      if (!O.paused && !pacer.due(now, bay.limit)) return;
+      if (!O.paused && !pacer.due(now, adaptive.limit)) return;
       const dt = last && !O.paused ? Math.min((now - last) / 1000, .3) : 1 / 60;
       last = now;
       O.advance(Math.min(dt, .065), now);
@@ -185,10 +198,10 @@ export async function openShell(host, cfg) {
         if (O.dirty) { O.dirty = false; O.draw(); }
         return;
       }
-      if (bay.sample(dt)) {
+      if (adaptive.sample(dt)) {
         // Only the pixel-budget tiers resize and invalidate the drawing buffer.
-        if (view.scene.userData.bayTier >= 3 || bay.tier >= 3) size();
-        else { view.scene.userData.bayTier = bay.tier; composer.level = bay.detail; }
+        if (view.scene.userData[tierKey] >= 3 || adaptive.tier >= 3) size();
+        else { view.scene.userData[tierKey] = adaptive.tier; composer.level = adaptive.detail; }
       }
       O.dirty = false;
       O.draw();
@@ -198,6 +211,8 @@ export async function openShell(host, cfg) {
   O.act = act; O.input = input;
   take();
   if (bay) host.setLoad(.61, 'Lighting the waterfront');
+  if(workshop) host.setLoad(.64, cfg.n===9 ? 'Raising steam' : 'Folding the mountains');
+  if (cfg.hub) host.setLoad(.72, 'Lighting the miniatures');
   try { await view.warm(); } catch {}
   if (cfg.warmOwned) p.owned = true;
   view.frame(p, 1 / 60, 1, rig);
@@ -213,7 +228,12 @@ export async function openShell(host, cfg) {
     if (!bay || bay.mode === 'sharp') firstLook();
   }
   p.owned = false; view.effect('reset', p); rig.reset();
-  if (cfg.hub) { cfg.start(p, O); body.add('bench'); cam.yaw = Math.PI - p.yaw; if (p.queue.length) p.modeAge = 0; } try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (o && p.load && !host.fixed) { p.load(o); view.remember(p); rig.snap(); resumed = !cfg.hub; } } catch {} view.frame(p, 1 / 60, 1, rig); O.draw();
+  if (cfg.hub) { cfg.start(p, O); body.add('bench'); cam.yaw = Math.PI - p.yaw; if (p.queue.length) p.modeAge = 0; } try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (o && p.load && !host.fixed) { p.load(o); view.remember(p); rig.snap(); resumed = !cfg.hub; } } catch {}
+  if (cfg.hub) {
+    p.welcome(host.hall.from); view.remember(p);
+    host.setLoad(.94, 'Polishing the silver');
+  }
+  view.frame(p, 1 / 60, 1, rig); O.draw();
   if (bay) {
     // The Bay has its own loading title. Revealing the HUD would replay
     // the previous world's card, e.g. "The Workbench" across the ferry.
@@ -223,8 +243,16 @@ export async function openShell(host, cfg) {
     if (document.hidden) act.pause(true);
     host.setLoad(1, 'Thimble Bay');
   }
+  if(workshop) {
+    $('sector-card').classList.remove('go');
+    host.setLoad(.95, cfg.n===9 ? 'All aboard' : 'Turning the page');
+    await readyToPresent(renderer);
+    if (document.hidden) act.pause(true);
+    host.setLoad(1, cfg.name);
+  }
   sfx.setTrack(cfg.track); sfx.unlock(); show('hud', true); show('touch', true); hud();
-  if (!bay) host.sectorCard(cfg.sector, cfg.name);
+  if (!bay && !cfg.hub && !workshop) host.sectorCard(cfg.sector, cfg.name);
+  if (cfg.hub) $('sector-card').classList.remove('go');
   if (resumed) hint('Picked up where you left off. Restart is in the pause menu.', 4);
   return O;
 }

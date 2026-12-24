@@ -48,12 +48,27 @@ export async function createView({ rig, parts, renderer, Character, Fx, halo, to
   function fightCam(p, T, x, y, s, dt) {
     const st = T.state, f = F.front, cy = court.y, back = portrait ? 13 : 10.4, onHim = s > f - 1 || y > cy + 4.2; let k = 1; const set = (a, b, c, d, e, g) => { bossW.set(a, b, -c); bossL.set(d, e, -g); };
     if (st === 'edge') { const u = smooth((T.t || 0) / 3); set(mix(17, 13, u), cy + mix(0.5, 3.6, u), f + mix(47, 44, u), 0, cy + 0.6, f + mix(36, 33, u)); return 1; }
-    if (st === 'see') { set(portrait ? 13 : 10.5, cy + 10, f - (portrait ? 14 : 7), mix(0, x, 0.25), cy + 6.2, f + 9); return 1; } if (st === 'faint') { set(portrait ? 6 : 7.5, cy + 6.6, f - (portrait ? 21 : 12), 0, cy + (portrait ? 5.4 : 4.6), f + 3); return 1; }
+    if (st === 'see') { set(portrait ? 13 : 10.5, cy + 10, f - (portrait ? 14 : 7), mix(0, x, 0.25), cy + 6.2, f + 9); return 1; } if (st === 'faint' && T.t<1.17) { set(portrait ? 6 : 7.5, cy + 6.6, f - (portrait ? 21 : 12), 0, cy + (portrait ? 5.4 : 4.6), f + 3); return 1; }
     if (st === 'fly') { set(9, max(cy + 12, y + 3), s - 13, x, y, s + 3); return 0.9; }
-    if (p.act === 3 || T.act === 3 || ['wheels', 'reverse', 'slide'].includes(st)) { if (s < f + 22) return 0; const u = st === 'slide' ? 1 : 0; set(x * (portrait ? 0.7 : 0.35) + 1.2 * u, max(y, cy + 7.8) + mix(5.4, 7.5, u), min(s, f + 33) - (portrait ? 13.5 : 9.6), x * (portrait ? 0.6 : 0.4), cy + 6.6, f + 38); return 1; }
+    // Hold both ends of an Echo swap in shot. Reframing from each new
+    // position makes the correct button feel like a camera teleport.
+    const slim=clamp((1.15-aspect)/.65);
+    if ((p.act===3 || T.act===3 || ['wheels','reverse','slide','hug','faint'].includes(st)) && s>f+21) {
+      const hug=st==='hug'||st==='faint', slide=st==='slide', target=hug?28.7:31.55;
+      set(x*.13 + (hug?-2.5:.2), cy+(hug?11.3:14.55)+slim*4+(slide?2:0),
+        f+target-10.7-slim*7, x*.09, cy+6.25, f+target+(hug?1.5:2.05));return 1;
+    }
+    if (p.act===2 && s>f+5) {
+      const a=smooth((s-f-5)/11),ahead=mix(s+3.3,f+21.7,a);
+      set(x*.32,cy+12.7+slim*4.4+a*2.8,min(s,f+20)-10-slim*8,x*.16,cy+7.5,ahead);
+      return smooth((s-f-5)/4);
+    }
     if (onHim) return 0;
-    // On the turntable: from behind him, low enough to look up at the great face, never outside the gap between the engines
-    const back2 = min(back, max(6.5, s - (court.s - court.r) + 11)), cz = s - back2, wx = abs(x); set(portrait ? clamp(x * 1.02, -10, 10) : clamp(x * 0.42, -7, 7), cy + (portrait ? 5.8 : 4.7) + max(0, y - cy) * 0.45, cz, x * (portrait ? 0.55 : 0.30), cy + (portrait ? 3.4 : 3.9) + max(0, y - cy) * 0.3, mix(s, f + 2, 0.6)); if (wx > 9) k = 0.95; return k;
+    const relay=T.relay, two=relay?.stage==='parry'||p.echo?.state==='wait';
+    const dolly=two?(portrait?6.55:3.95):1.4;
+    set(x*(portrait?(two?.35:.74):two?.12:.31), cy+(portrait?7.8:6.5)+max(0,y-cy)*.32,
+      s-back-dolly-slim*3, x*(portrait?(two?.30:.64):two?.08:.19), cy+(portrait?3.0:2.9)+max(0,y-cy)*.3,
+      mix(s,f+2,.49));return k;
   }
 
   function frame(p, dt, a, rig) {
@@ -80,11 +95,26 @@ export async function createView({ rig, parts, renderer, Character, Fx, halo, to
     const onHim = bossy && T && s > F.front - 1; if (onHim && free && camState) { camState.yaw += wrap(-camState.yaw) * ease(1.6); camState.pitch += (0.36 - camState.pitch) * ease(2); }
     rig.place(px, v, dt, want, look, { side: 1, forward: view.push || 0, boss: null, lift: 1, room: inRoom ? p.room : null, closed: inRoom, aspect });
     if (wide > 0.01) { n3.subVectors(want, look); const len = n3.length(); if (len > 3) { w.copy(want).addScaledVector(n3, (portrait ? 0.30 : 0.22) * wide); w.y += 0.15 * wide; const f = reach(look, w); if (f >= 1) want.copy(w); else if (f * w.distanceTo(look) > len) want.copy(look).addScaledVector(n3.subVectors(w, look), max(0, f - 0.02)); } sky += ((moving || !free ? 0.75 : 0.95) - sky) * ease(1.5); look.y += sky * wide * clamp(len / 7); }
+    // Hurdles sit immediately behind the landing. Rise over the luggage,
+    // instead of letting the collision boom run into the back of Kiln.
+    if(!bossy && !inRoom && !gift && !p.won && free && !p.tube && !p.watching && p.mode==='run' && y>-.65 && y<8){
+      const len=want.distanceTo(v), amt=1-smooth((len-3.4)/3.35);
+      if(amt>.001){
+        const a=rig.yaw();
+        w.set(x+sin(a)*6.35,y+4.9,-s+cos(a)*6.35);
+        if(cos(a)>.73 && x<-2.8 && s>52 && s<67){
+          // The crate wall is optional. Keep the lens on Kiln's side
+          // even when he jumped over it without smashing the parcels.
+          w.z=min(w.z,-52.65);w.y=y+5.9;
+        }
+        want.lerp(w,amt);look.lerp(w.set(x,y+.86,-s-1.15),amt);
+      }
+    }
     if (paint.u.uSee) { const on = gift ? 1 - smooth(g / 0.6) : 1; paint.u.uSee.value.set(x, y + HALF, -s, on * (p.mode === 'lost' || stage.cut ? 0 : 1)); paint.u.uSeeY.value.set(y, y + 1.4); }
     let fov = portrait ? 72 : 58, r = 0; const sp = hypot(p.vx, p.vs); far += ((p.form === 3 ? clamp((sp - 9) / 12) : 0) + (p.onSnow && p.form === 3 ? 0.5 : 0) - far) * ease(2.5); if (!calm) fov += far * 6;
     // The train leans a little in the curves; so does the picture
     if (!calm && !inRoom) r += 0.010 * sin(t * 0.085) + 0.004 * sin(t * 1.9);
-    if (bossy && T && T.x !== undefined) { const kk = free ? fightCam(p, T, x, y, s, dt) : 0; bossK += ((kk > 0 ? kk : 0) - bossK) * (snap ? 1 : ease(kk ? 2.4 : 4)); if (bossK > 0.004) { if (kk && camState) { camState.yaw += wrap(-camState.yaw) * ease(3); camState.steer = 0; } if (kk || bossK > 0.5) { const sharp = snap ? 1 : ease(5); keeper.lerp(bossL, sharp); eye.lerp(bossW, sharp); } w.copy(eye); n3.set(x, y + 1.1, -s); const f = reach(n3, w); if (f < 1 && !['edge', 'see', 'faint'].includes(T.state)) w.sub(n3).multiplyScalar(max(0.35, f - 0.03)).add(n3); want.lerp(w, smooth(bossK)); look.lerp(keeper, smooth(bossK)); if (!portrait && !onHim) lens += (11 * clamp((F.front - s - 11) / 14) - lens) * ease(2); } else { eye.copy(want); keeper.copy(look); } } else if (!p.won) { bossK = 0; eye.copy(want); keeper.copy(look); }
+    if (bossy && T && T.x !== undefined) { const kk = free ? fightCam(p, T, x, y, s, dt) : 0; bossK += ((kk > 0 ? kk : 0) - bossK) * (snap ? 1 : ease(kk ? 2.4 : 4)); if (bossK > 0.004) { if (kk && camState) { camState.yaw += wrap(-camState.yaw) * ease(3); camState.steer = 0; } if (kk || bossK > 0.5) { const sharp = snap ? 1 : ease(5); keeper.lerp(bossL, sharp); eye.lerp(bossW, sharp); } w.copy(eye); n3.set(x, y + 1.1, -s); const f = reach(n3, w); if (p.act < 2 && f < 1 && !['edge', 'see', 'faint'].includes(T.state)) w.sub(n3).multiplyScalar(max(0.35, f - 0.03)).add(n3); want.lerp(w, smooth(bossK)); look.lerp(keeper, smooth(bossK)); if (!portrait && !onHim) lens += (4 * clamp((F.front - s - 11) / 14) - lens) * ease(2); } else { eye.copy(want); keeper.copy(look); } } else if (!p.won) { bossK = 0; eye.copy(want); keeper.copy(look); }
     if (!bossy || onHim) lens += (0 - lens) * ease(3); fov -= lens * smooth(bossK);
     // The end: his face and the heart of steam, then wide over both trains while they bump, then the two of them
     if (p.won && T) { const f = F.front, cy = court.y, P1 = portrait ? 2.1 : 1, KW = [[0, 6.5 * P1, cy + 6.8, f - 9 * P1, 0, cy + 6, f + 5], [1.7, 7.5 * P1, cy + 7.6, f - 10.5 * P1, 0, cy + 6.2, f + 4], [3.2, 24, cy + 19, f + 10, 1, cy + 0.5, f - 24], [4.4, 21, cy + 16, f + 2, 1, cy + 1, f - 20], [6.0, -4.4 * P1, cy + 12.6, f - 8.2 * P1, 0, cy + 7.6, f + 4], [12, -6.4 * P1, cy + 12.6, f - 11 * P1, 0, cy + 7.0, f + 4]]; let i = 0; while (i < KW.length - 2 && g > KW[i + 1][0]) i++; const A = KW[i], B = KW[i + 1], u = smooth((g - A[0]) / (B[0] - A[0])), q = A.map((c, k) => mix(c, B[k], u)), k = snap ? 1 : smooth(g / 0.9); want.lerp(w.set(q[1], q[2], -q[3]), k); look.lerp(w.set(q[4], q[5], -q[6]), k); }
@@ -92,7 +122,7 @@ export async function createView({ rig, parts, renderer, Character, Fx, halo, to
     { const dT = p.drainT || 0, was = stage.cut; stage.cut = !!p.watching; if (stage.cut) { const q = ride(dT); want.set(q[1], q[2], -q[3]); look.set(q[4], q[5], -q[6]); r = calm ? 0 : q[7]; fov = calm ? 60 : q[8] + (portrait ? 14 : 0); const run = smooth((dT - 1) / 1.5) * (1 - smooth((dT - 6) / 1)); if (!calm) { want.x += 0.05 * run * sin(t * 23); want.y += 0.05 * run * sin(t * 31); } } if (was !== stage.cut) { rig.snap(); punch = 0; } }
     if (gift) { // round him while the snow stops and turns; back and low when they come running from all sides; close when the cuff shuts; behind for the jolt
       const P1 = portrait ? 1.35 : 1, k = smooth(g / 0.9) * (1 - smooth((g - 5.75) / 1.0)), A = 0.55 + 0.6 * smooth((g - 0.3) / 1.8) - 0.9 * smooth((g - 2.0) / 1.3) + 0.35 * smooth((g - 4.6) / 1.0), run = smooth((g - 1.1) / 0.7) * (1 - smooth((g - 3.0) / 0.35)), close = smooth((g - 3.0) / 0.30) * (1 - smooth((g - GT.born - 0.4) / 0.4)), blow = smooth((g - 4.45) / 0.4);
-      const rad = P1 * (6.0 + 3.0 * run - 2.7 * close + 2.6 * blow), h = 1.4 + 1.0 * run - 0.6 * close + 1.2 * blow; v.set(x + sin(A) * rad, max(y + 0.5 + h, altar.y + 0.4), -s + cos(A) * rad); eye.set(x, y + 1, -s); const f = reach(eye, v); if (f < 1) v.sub(eye).multiplyScalar(max(0.4, f - 0.03)).add(eye); want.lerp(v, k); v.set(x, y + 0.85 + 0.2 * run, -s); if (close > 0) v.lerp(gear.home, 0.75 * close); look.lerp(v, k);
+      const rad = P1 * (6.0 + 2.6 * run - 1.78 * close + 2.6 * blow), h = 1.4 + 1.0 * run - 0.6 * close + 1.2 * blow; v.set(x + sin(A) * rad, max(y + 0.5 + h, altar.y + 0.4), -s + cos(A) * rad); eye.set(x, y + 1, -s); const f = reach(eye, v); if (f < 1) v.sub(eye).multiplyScalar(max(0.4, f - 0.03)).add(eye); want.lerp(v, k); v.set(x, y + 0.85 + 0.2 * run, -s); if (close > 0) v.lerp(gear.home, 0.75 * close); look.lerp(v, k);
       stage.face = A; fov += (portrait ? 5 : 10) * run * k - (portrait ? 4 : 8) * close * k + 10 * max(0, 1 - abs(g - 4.86) * 4) * k; if (!calm) r += 0.05 * sin((g - 1) * 1.3) * k * (1 - close); }
     else stage.face = rig.yaw();
     shake = max(0, shake - dt * 2.4); punch = max(0, punch - dt * 3); kick = max(0, kick - dt * 2.2); if (stage.cut) shake = max(shake, 0.42 * smooth((p.drainT - 2.0) / 0.6) * (1 - smooth((p.drainT - 5.6) / 0.8)));
@@ -102,7 +132,11 @@ export async function createView({ rig, parts, renderer, Character, Fx, halo, to
     foes.forEach((c, i) => { if (!c) return; const f = p.foes[i], fx_ = f.x ?? f.d.x, fs = f.s ?? f.d.s, on = (stage.cut ? false : hypot(fs - s, fx_ - x) < (touch ? 42 : 62)) && !(f.dead && f.t > 1.2 && !f.sat && !f.friend) && !f.off && seen(p, f, y) && (() => { try { return has(p, f.d); } catch { return true; } })(); c.group.visible = on; if (!on) return; if (make.place) make.place(c, f, t, dt); else { c.group.position.set(fx_, (f.y0 ?? f.d.y) + (f.u || 0), -fs); c.group.rotation.set(0, f.yaw || 0, 0); c.pose(t, f, dt); } });
     make.stage?.(scene, p, t, dt, cam);
     if (tol) { const on = dr > 0.35 && !!T && (stage.cut || hypot(s - F.front, x - court.x) < 230); tol.group.visible = on; if (on) { if (tol.follow) tol.follow(p, t, max(dt, 1 / 150), cam); else { tol.group.position.set(T.x ?? 0, (T.y ?? court.y), -(T.s ?? F.front)); tol.group.rotation.y = T.yaw ?? PI; tol.pose?.(t, T, dt); } } }
-    if (birds) { joyT = max(0, joyT - dt); let n = 0; const R = touch ? 26 : 44; if (!stage.cut) for (let i = 0; i < riders.length && n < NB; i++) { const q = riders[i]; let bx = q.x, by = q.y, bs = q.s; if (q.on !== undefined) { const f = (MAP.passers || []).find(u => u.id === q.on), a = f && passerAt(f, t); if (!a || !has(p, f)) continue; bx = f.x + q.x; bs = a.s + q.s; by = f.y + q.y; } const d = hypot(bx - x, bs - s), dy = abs(by - y); if (d > R || !has(p, q)) continue; const rm = q.on === undefined ? q.rm ??= (MAP.rooms || []).find(u => abs(q.x - u.x) < u.w / 2 && abs(q.s - u.s) < u.d / 2 && q.y < (u.y1 ?? -0.6) && q.y > (u.y0 ?? -7) - 0.6) || 0 : 0; if (rm && rm.id !== p.room?.id && !cars.open?.(rm.id)) continue; const near = d < 7 && dy < 4, fast = near && p.spinT > 0 && d < 3; let ps = q.pose; if (ps !== 'sleep' || joyT > 0 || p.mode === 'gift') { if (fast) ps = 'duck'; else if (joyT > 0 || p.won || (p.cheer ?? 0) > 0.6) ps = 'cheer'; else if (p.draining && dr < 1) ps = 'hat'; else if (near && ps !== 'sit' && (t * 0.3 + i * 0.37) % 1 < 0.6) ps = 'wave'; } birds.set(n++, i, bx, by, -bs, (q.yaw || 0), { pose: ps, look: near || joyT > 0 ? [x, y + 0.7, -s] : undefined, joy: near ? 0.8 : 0.3 }, t, dt); } for (let j = n; j < NB; j++) birds.hide?.(j); birds.done?.(); }
+    if (birds) { joyT = max(0, joyT - dt); let n = 0; const R = touch ? 26 : 44; if (!stage.cut) for (let i = 0; i < riders.length && n < NB; i++) { const q = riders[i]; let bx = q.x, by = q.y, bs = q.s; if (q.on !== undefined) { const f = (MAP.passers || []).find(u => u.id === q.on), a = f && passerAt(f, t); if (!a || !has(p, f)) continue; bx = f.x + q.x; bs = a.s + q.s; by = f.y + q.y; } const d = hypot(bx - x, bs - s), dy = abs(by - y); if (d > R || !has(p, q)) continue;
+      // Discard riders behind the camera before animating each bird.
+      n3.set(bx,by+.8,-bs).applyMatrix4(cam.matrixWorldInverse);
+      if(n3.z>2 || abs(n3.x)>-n3.z/cam.projectionMatrix.elements[0]+3 ||
+          abs(n3.y)>-n3.z/cam.projectionMatrix.elements[5]+3)continue; const rm = q.on === undefined ? q.rm ??= (MAP.rooms || []).find(u => abs(q.x - u.x) < u.w / 2 && abs(q.s - u.s) < u.d / 2 && q.y < (u.y1 ?? -0.6) && q.y > (u.y0 ?? -7) - 0.6) || 0 : 0; if (rm && rm.id !== p.room?.id && !cars.open?.(rm.id)) continue; const near = d < 7 && dy < 4, fast = near && p.spinT > 0 && d < 3; let ps = q.pose; if (ps !== 'sleep' || joyT > 0 || p.mode === 'gift') { if (fast) ps = 'duck'; else if (joyT > 0 || p.won || (p.cheer ?? 0) > 0.6) ps = 'cheer'; else if (p.draining && dr < 1) ps = 'hat'; else if (near && ps !== 'sit' && (t * 0.3 + i * 0.37) % 1 < 0.6) ps = 'wave'; } birds.set(n++, i, bx, by, -bs, (q.yaw || 0), { pose: ps, look: near || joyT > 0 ? [x, y + 0.7, -s] : undefined, joy: near ? 0.8 : 0.3 }, t, dt); } birds.mesh.count=n;birds.mesh.visible=n>0;if(n)birds.done?.(); }
     if (tiny) { const m = MAP.mini, r7 = p.room?.id === 'toy' || p.room?.kind === 'toy', on = r7 && !stage.cut; tiny.visible = on; if (on) { const q = cars.toy?.at?.(x, s, y), k = m.k * 2.6; if (q) v.set(q.x, q.y, q.z ?? -q.s); else v.set(m.x + (x - 0) * m.k, m.y + (y + 6.4) * m.k, -(m.s + (s - 160) * m.k)); tiny.matrixWorld.makeRotationY(stage.bodyYaw).scale(w.setScalar(k)).setPosition(v); } }
     gear.frame(p, dt, pos, hero, cam, scale);
     body.visible = !stage.hidden && !(stage.cut && p.mode !== 'run') && !(p.inv > 0 && p.inv < 1.5 && p.mode === 'run' && Math.floor(t * 14) % 2 && p.hits);
@@ -113,6 +147,8 @@ export async function createView({ rig, parts, renderer, Character, Fx, halo, to
   function effect(name, p, d) {
     if (name === 'land') hero.kickSquash(-5 * (d || 0.4)); if (['jump', 'bounce', 'float', 'bed', 'scoop', 'puff'].includes(name)) hero.kickSquash(3); if (['spin', 'beat', 'bell'].includes(name)) hero.burst(0.5); if (name === 'morph' || name === 'float') hero.morph(); if (name === 'return' || name === 'reset') skip = true; if (name === 'hit' || name === 'hurt') hero.flash = 1.2;
     if (['tune', 'light', 'pair', 'scoop', 'unlock', 'won', 'reunion', 'stray', 'swap'].includes(name)) joyT = max(joyT, name === 'swap' ? 0.9 : 2.6); if (name === 'echo') { hero.burst(0.5); kick = 0.6; } if (name === 'swap') { swapT = 0; remember(p); kick = 1; hero.flash = 0.5; hero.burst(0.9); hero.kickSquash(4); punch = 0.5; } if (name === 'pair' || name === 'light') { shake = max(shake, 0.6); punch = 0.5; } if (name === 'scoop') { kick = 1; shake = 0.5; } if (name === 'snowland') shake = max(shake, 0.35); if (name === 'whistle' || name === 'tunnel') shake = max(shake, 0.4); if (name === 'clank') shake = max(shake, 0.12); if (name === 'sneeze') { shake = 0.6; hero.kickSquash(3); } if (name === 'globe') shake = max(shake, 0.4);
+    if (name === 'vault') {hero.kickSquash(6);hero.burst(d?.perfect?1.13:.63);kick=calm?0:.31;}
+    if (name === 'relayHit') {hero.burst(.54);shake=max(shake,.21);}
     if (name === 'bang' || name === 'slam' && p.mode === 'gift') { shake = 1.2; hero.kickSquash(-10); hero.burst(1.5); kick = 1; } if (name === 'born') { shake = 0.7; hero.burst(1.4); hero.flash = 0.35; } if (name === 'clasp') { shake = 0.45; hero.kickSquash(-3); } if (name === 'boss') shake = 0.8; if (name === 'unlock') shake = 0.8;
     if (['foe:snap', 'foe:slam', 'foe:slide', 'foe:hop', 'foe:shoulder', 'foe:clonk'].includes(name)) shake = max(shake, 0.4); if (['foe:plop', 'foe:burp', 'foe:bite', 'foe:blow', 'foe:sneeze', 'foe:both9', 'foe:reverse', 'foe:act'].includes(name)) shake = max(shake, 0.9); if (['foe:hit', 'foe:spit', 'foe:gulp', 'foe:punch'].includes(name)) { shake = max(shake, 0.28); hero.kickSquash?.(name === 'foe:gulp' ? 5 : -4); }
     if (['hurt', 'hit', 'lost'].includes(name)) shake = max(shake, 0.6); if (['beat', 'burst'].includes(name)) shake = max(shake, 0.4); if (name === 'pull') punch = 0.4;

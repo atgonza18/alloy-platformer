@@ -56,10 +56,28 @@ vec3 sky(){ return mix(uSkyC, vec3(.10, .32, .60) * (.4 + 1.6 * past(vP.z * .4, 
 `;
 // The solid things of a room
 export function snug(paint, light, o = {}) {
-  air.uGrain.value ||= grain(); const m = new ShaderMaterial({ vertexColors: true, side: o.side ?? FrontSide, defines: o.bones ? { BONES } : {}, uniforms: { ...light, ...air, uFlash: { value: 0 }, uHoleR: { value: o.hole ?? 1.5 }, ...(o.bones ? { uB: { value: o.bones } } : {}) }, vertexShader: VERT, fragmentShader: `varying vec3 vP, vN, vC, vF, vL; ${HOLE} ${PASS} ${LIT} uniform float uFlash, uHoleR; float h1(float n){ return fract(sin(n * 91.7) * 4375.85); } float h2(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.2))) * 437.58); }
+  air.uGrain.value ||= grain(); const m = new ShaderMaterial({ vertexColors: true, side: o.side ?? FrontSide, defines: o.bones ? { BONES } : {}, uniforms: { ...light, ...air, uInk: o.uInk || {value:null}, uFlash: { value: 0 }, uHoleR: { value: o.hole ?? 1.5 }, ...(o.bones ? { uB: { value: o.bones } } : {}) }, vertexShader: VERT, fragmentShader: `varying vec3 vP, vN, vC, vF, vL; ${HOLE} ${PASS} ${LIT} uniform sampler2D uInk; uniform float uFlash, uHoleR; float h1(float n){ return fract(sin(n * 91.7) * 4375.85); } float h2(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.2))) * 437.58); }
 vec2 face(vec3 q, vec3 n){ vec3 a = abs(n); return a.y > a.x && a.y > a.z ? q.xz : a.x > a.z ? q.zy : q.xy; }
 void main(){ hole(vP, vP.y > -1.75 || abs(vP.x - uCar.x) > uCar.z - .4 || abs(vP.z - uCar.y) > uCar.w - .5 ? 3.4 : uHoleR); vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.), V = normalize(cameraPosition - vP), alb = vC, glow = vec3(0.); float k = floor(vF.z + .5), rough = vF.y, metal = 0., coat = 0., nap = 0., soft = 0., fw; vec2 q = face(vP, N); vec4 g1 = texture2D(uGrain, q * .21), g2 = texture2D(uGrain, q * 1.1 + .3);
-if (k < .5) { metal = 1.; alb *= .85 + .3 * g1.r; rough += (g2.r - .5) * .18; }
+// Applied enamel stamps and woven runners use the existing room pass.
+if(k>20.5) {
+          vec4 ink=texture2D(uInk,vC.rg); if(ink.a<.38)discard;
+          alb=ink.rgb*ink.rgb;metal=.19;coat=.52;rough=.29;glow=alb*.085;
+        } else if(k>19.5) {
+          vec2 loom=abs(vL.xz);
+          float hem=abs(loom.x-1.07);
+          float knot=abs(fract(loom.y*1.86)-.5)*.54;
+          float line=abs(hem+knot-.145);
+          float aa=max(.005,fwidth(loom.y)*.66);
+          float weave=1.-smoothstep(.013,.013+aa,line);
+          weave+=1.-smoothstep(.014,.014+aa,abs(hem-.214));
+          weave+=1.-smoothstep(.024,.024+aa,hem+knot);
+          float band=1.-smoothstep(.153,.165,hem);
+          alb*=.83+.34*g1.r-.39*band;
+          alb=mix(alb,vec3(.80,.50,.18),min(1.,weave)*(1.-smoothstep(.045,.14,aa))*.72);
+          alb*=.74+.28*g2.r+.18*g2.b;
+          nap=.83; rough=1.;
+        } else if (k < .5) { metal = 1.; alb *= .85 + .3 * g1.r; rough += (g2.r - .5) * .18; }
 else if (k < 1.5) { nap = 1.; alb *= .78 + .22 * g1.r + .28 * g2.g; }
 else if (k < 2.5) { float w = (vL.x + vL.y * 1.3 + vL.z) * 34., s = 1. - smoothstep(.5, 2., fwidth(w)); alb *= mix(1.04, .6 + .7 * abs(sin(w)), s) * (.85 + .3 * g2.r); }
 else if (k < 3.5) { coat = 1.; alb *= .92 + .16 * g1.r; }

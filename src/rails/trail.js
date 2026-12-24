@@ -107,11 +107,143 @@ export class Twin {
     const a = (this.memI - this.memN + MEM) % MEM * N, q = this.past ||= {}; q.x = m[a]; q.s = m[a + 1]; q.y = m[a + 2]; q.yaw = m[a + 3]; q.form = m[a + 4]; }
   get rec() { return { n: this.memN, max: MEM, t: this.memN * STEP }; }
   get recorded() { return this.memN * STEP; }
-  forget() { this.memI = this.memN = 0; this.past = null; }
-  popEcho() { const e = this.echo; if (!e || e.state === 'pop') return; e.state = 'pop'; e.popT = 0; e.spin = 0; this.lift_(false); this.event('echopop', e); }
-  // Out of the past he comes: the last four seconds are copied, so nothing he does now can change them.
-  call() { const n = this.memN; if (n < 30) { this.event('noecho'); return false; } const m = this.mem, a = (this.memI - n + MEM) % MEM, tape = new Float64Array(n * N); for (let i = 0; i < n; i++) { const o = (a + i) % MEM * N; tape.set(m.subarray(o, o + N), i * N); }
-    const e = this.echo = { t: 0, i: 0, len: n * STEP, n, tape, hold: HOLD, age: 0, x: tape[0], s: tape[1], y: tape[2], yaw: tape[3], form: tape[4], vx: 0, vy: 0, vs: 0, phase: tape[8], roll: tape[9], ground: !!tape[10], spin: 0, spinId: tape[12], struck: true, state: 'run', popT: 0, swapped: false, trail: [], ox: 0, os: 0, oy: 0, on: null, held: null, px: tape[0], ps: tape[1], py: tape[2] }; this.lift_(true); this.castT = 1; this.event('echo', e); return true; }
+  forget() {
+    this.memI = this.memN = 0; this.past = this.relay = null;
+    this.vaulted = false; this.vaultFlash = 0;
+  }
+  popEcho() {
+    const e = this.echo;
+    if (!e || e.state === 'pop') return;
+    this.relay = null;
+    e.state = 'pop'; e.popT = 0; e.spin = 0;
+    this.lift_(false); this.event('echopop', e);
+  }
+  // Two ways to cast the same partner. A replay copies the circular recording
+  // in at most two chunks. A fixed partner needs just one pose and a clock.
+  call(anchor = null, target = null) {
+    if (this.boss && !this.memN && !anchor) anchor = 'brake';
+    const n = anchor ? 1 : this.memN;
+    if (!anchor && n < (this.boss ? 1 : 30)) { this.event('noecho'); return false; }
+    const tape = new Float64Array(n * N), vault = anchor === 'vault';
+    if (anchor) {
+      tape[0] = this.x; tape[1] = this.s; tape[2] = this.y - (vault ? HEAD[0] : 0);
+      tape[3] = this.yaw; tape[4] = vault ? 0 : this.form;
+      tape[8] = this.phase; tape[9] = this.roll; tape[10] = this.ground ? 1 : 0;
+      tape[12] = this.spinId || 0; tape[13] = -1;
+    } else {
+      const a = (this.memI - n + MEM) % MEM, first = min(n, MEM - a);
+      tape.set(this.mem.subarray(a * N, (a + first) * N));
+      if (n > first) tape.set(this.mem.subarray(0, (n - first) * N), first * N);
+    }
+    const hold = vault ? 1.95 : anchor === 'pedal' || anchor === 'bell' ? 7.4 : HOLD;
+    const e = this.echo = {
+      t: anchor ? STEP : 0, i: anchor ? 1 : 0, len: n * STEP, n, tape,
+      hold, holdMax: hold, age: 0, anchor, target, perfect: vault && abs(this.vy) <= 2.5 && this.jumping && this.form !== 4,
+      x: tape[0], s: tape[1], y: tape[2], yaw: tape[3], form: tape[4], vx: 0, vy: 0, vs: 0,
+      phase: tape[8], roll: tape[9], ground: !!tape[10], spin: 0, spinId: tape[12], struck: true,
+      state: anchor ? 'hold' : 'run', popT: 0, swapped: false, trail: [], ox: 0, os: 0, oy: 0,
+      on: null, held: null, px: tape[0], ps: tape[1], py: tape[2]
+    };
+    if (anchor && (this.ground?.mover || this.ground?.ferry)) this.pin_(e, this.ground, e.x, e.s, e.y);
+    this.lift_(true); this.castT = 1; this.event('echo', e);
+    return true;
+  }
+  // Switchline. One button, same swap when a twin is out. Grounded casts on
+  // marked hardware leave the partner there, other grounded casts replay.
+  castSwitchline() {
+    if (this.boss || this.swim || this.stun || this.won) return this.call();
+    if (!this.ground) {
+      if (this.canVault() && !this.soon()) {
+        this.call('vault');
+        const e = this.echo;
+        this.vaulted = true; this.vaultFlash = 0.42;
+        this.coyote = this.jumpQ = this.air = this.liftT = this.floatT = 0;
+        if (this.form === 4) { this.form = 0; this.event('morph', 0); }
+        this.vy = e.perfect ? 14.9 : 13.5;
+        this.jumping = true;
+        // Reward the top of a jump with a little more carry, never take away
+        // rail momentum or force a running player to fly past a landing.
+        if (e.perfect && hypot(this.vx, this.vs) < 8) { this.vx *= 1.1; this.vs *= 1.1; }
+        this.event('vault', { x: this.x, s: this.s, y: this.y, perfect: e.perfect });
+        return true;
+      }
+      return this.call();
+    }
+    for (const q of pedals) {
+      if (!has(this, q) || hostOf(q)?.gone || this.pulled.has(q.pair ?? q.id)) continue;
+      const [x, s, y] = at(this, q);
+      if (abs(this.y - y) < 0.7 && hypot(this.x - x, this.s - s) < (q.r || 1.2) + 0.25) return this.call('pedal', q);
+    }
+    // A player who has already struck a bell may be recording the old timed
+    // duet. Do not steal that cast. A quiet bell accepts a stationary partner.
+    const a = this.seek();
+    if (a?.kind === 'bell' && a.ref.pair != null && !this.pulled.has(a.ref.pair) &&
+        !this.spinT && this.t - (this.bellT[a.ref.id] ?? -9) > 1.25) return this.call('bell', a.ref);
+    return this.call();
+  }
+  canVault() {
+    return !this.vaulted && !this.ground && this.air > 0.085 && !this.updraft && !this.swim &&
+      !this.stun && !this.busy && !this.boss && !this.pinned && this.vy < 12 && this.vy > -24;
+  }
+  // The HUD reads this only while the cuff is worn. All clocks derive from
+  // fixed-step simulation time, so pausing the game freezes every indicator.
+  get linkStatus() {
+    const e = this.liveEcho(), q = this.relay;
+    let kind = 'record', fill = this.memN / MEM, seconds = this.recorded;
+    const ready = !!(this.owned && !this.busy && this.cool <= 0 && !this.echo?.held &&
+      (e || this.boss || this.memN >= 30 || this.canVault()));
+    const perfect = !!(e ? e.perfect : this.canVault() && this.jumping && this.form !== 4 && abs(this.vy) <= 2.5);
+    if (q) { kind = 'pulse'; seconds = max(0, q.T - q.t); fill = q.k; }
+    else if (e?.state === 'run') { kind = 'replay'; seconds = max(0, e.len - e.t); fill = seconds / e.len; }
+    else if (e) {
+      kind = e.swapped ? 'swap' : e.anchor === 'vault' ? 'vault' : 'anchor';
+      seconds = max(0, e.hold); fill = seconds / (e.holdMax || HOLD);
+    }
+    return { kind, fill: clamp(fill), seconds, ready, perfect };
+  }
+  // Strike sends one charge from the live cuff to its partner. It can scoop
+  // loose drops and catch a foe in a crossfire. Core and story pickups always
+  // need Kiln himself. A matching bell can resonate through a partition, but
+  // a blocked line can't collect, hit enemies or bypass any intervening gate.
+  sendRelay() {
+    const e = this.liveEcho();
+    if (!e || e.eaten || !this.owned) return;
+    const x = this.x, s = this.s, y = this.y + 0.68;
+    const d = hypot(e.x - x, e.s - s, e.y + 0.68 - y);
+    if (d < 1.15 || d > 26) return;
+    const clear = this.clear(x, s, y, e.x, e.s, e.y + 0.68);
+    if (!clear && !this.boss && e.anchor !== 'bell') return;
+    this.relay = { x, s, y, t: 0, k: 0, T: 0.12 + d * 0.011, hit: new Set(),
+      physical: clear && !this.boss, echo: e, perfect: e.perfect && this.vaultFlash > 0 };
+    this.event('relay', this.relay);
+  }
+  stepRelay(dt) {
+    const q = this.relay, e = this.liveEcho();
+    if (!q) return;
+    if (!e || q.echo !== e || e.eaten || q.k >= 1) { this.relay = null; return; }
+    q.t += dt; q.k = min(1, q.t / q.T);
+    q.x = mix(this.x, e.x, q.k); q.s = mix(this.s, e.s, q.k);
+    q.y = mix(this.y + 0.68, e.y + 0.68, q.k);
+    if (q.physical && !this.boss && this.strikeFoe) {
+      const r = q.perfect ? 2.4 : 1.32;
+      for (const f of this.foes) {
+        if (f.dead || f.off || f.friend || f.done || f.kind === 'pudding' || q.hit.has(f) ||
+            abs(f.s - q.s) > r || abs(f.d.y + f.u + 0.72 - q.y) > r ||
+            (f.x - q.x) ** 2 + (f.s - q.s) ** 2 > r * r || hypot(f.x - this.x, f.s - this.s) < 1.85) continue;
+        if (this.strikeFoe(f, { kind: f.kind, way: 'echo' }, e.x - this.x, e.s - this.s)) {
+          q.hit.add(f); this.event('relayHit', { x: f.x, s: f.s, y: f.d.y + f.u + 0.7 });
+        }
+      }
+    }
+    if (q.k < 1) return;
+    e.relayAt = this.t;
+    if (!this.boss) {
+      const b = e.anchor === 'bell' ? e.target : this.seek(e)?.ref;
+      if (b && bells.includes(b) && has(this, b) && !hostOf(b)?.gone &&
+          this.t - (this.bellT[b.id] ?? -9) > 0.2) this.ring_(b, e);
+    }
+    this.event('relayEnd', e);
+  }
   solidEcho() { const e = this.echo; return e && e.state !== 'pop' && !e.held && e.form !== 1 ? e : null; }
   liveEcho() { const e = this.echo; return e && e.state !== 'pop' && !e.held ? e : null; }
   // The place on its head follows it.
@@ -121,8 +253,11 @@ export class Twin {
     if (e.state === 'run') { const m = e.tape, o = e.i * N, ci = m[o + 13], c = ci >= 0 && !movers[ci].gone ? movers[ci] : null, wasUp = !e.ground, wasV = e.vy; let x = m[o], s = m[o + 1], y = m[o + 2];
       if (c) { e.ox = c.x + m[o + 14] - x; e.os = c.s + m[o + 15] - s; e.oy = c.y + m[o + 16] - y; } else if (e.ox || e.os || e.oy) { const k = hypot(e.ox, e.os, e.oy) > 7 ? 0 : exp(-dt * 7); e.ox *= k; e.os *= k; e.oy *= k; if (hypot(e.ox, e.os, e.oy) < 1e-3) e.ox = e.os = e.oy = 0; } e.on = c;
       e.x = x + e.ox; e.s = s + e.os; e.y = y + e.oy; e.yaw = m[o + 3]; e.form = m[o + 4]; e.vx = m[o + 5]; e.vs = m[o + 6]; e.vy = m[o + 7]; e.phase = m[o + 8]; e.roll = m[o + 9]; e.ground = !!m[o + 10]; e.spin = m[o + 11]; if (m[o + 12] !== e.spinId) { e.spinId = m[o + 12]; e.struck = false; this.event('echospin', e); }
-      if (e.ground && wasUp && wasV < -4) this.bump(e, -wasV); e.i++; e.t = e.i * STEP; if (e.i >= e.n) { e.state = 'hold'; e.vx = e.vs = e.vy = 0; if (this.ground?.mover) this.pin_(e, this.ground, e.x, e.s, e.y); else if (c) this.pin_(e, c, e.x, e.s, e.y); else e.on = null; this.event('echohold', e); } }
-    else { e.hold -= dt; e.spin = max(0, e.spin - dt); if (e.on) { if (e.on.gone) { this.popEcho(); return; } e.x = e.on.x + e.rx; e.s = e.on.s + e.rs; e.y = e.on.y + e.ry; } if (e.hold <= 0) { this.popEcho(); return; } }
+      if (e.ground && wasUp && wasV < -4) this.bump(e, -wasV); e.i++; e.t = e.i * STEP; if (e.i >= e.n) { e.state = 'hold'; e.vx = e.vs = e.vy = 0; if (c) this.pin_(e, c, e.x, e.s, e.y); else e.on = null; this.event('echohold', e); } }
+    else {
+      // A single-pedal gate releases its partner once Kiln is safely through.
+      if (e.target?.lesson === 3 && this.s > 122.6) e.hold = min(e.hold, 0.15);
+      e.hold -= dt; e.spin = max(0, e.spin - dt); if (e.on) { if (e.on.gone) { this.popEcho(); return; } e.x = e.on.x + e.rx; e.s = e.on.s + e.rs; e.y = e.on.y + e.ry; } if (e.hold <= 0) { this.popEcho(); return; } }
     if (e.held) { e.x = e.held.x; e.s = e.held.s; e.y = e.held.y; } if (!Number.isFinite(e.x + e.s + e.y)) { this.popEcho(); return; }
     if (this.count % 5 === 0) { e.trail.push({ x: e.x, s: e.s, y: e.y }); if (e.trail.length > 12) e.trail.shift(); } this.lift_(false); if (e.held) return;
     // Its blow and its weight are as real as his
@@ -134,12 +269,12 @@ export class Twin {
   // Is there room for him at this place, in this shape?
   fits(x, s, y, form = this.form) { return !this.solidAt(x, s, y + 0.03, 0.34, HEAD[form] - 0.06); }
   swap() {
-    const e = this.echo; if (e.held) { this.event('deny'); return false; } let to = null, form = this.form; for (const f of this.form === 1 ? [1] : [this.form, 1]) { for (const [dx, ds, dy] of NUDGE) if (this.fits(e.x + dx, e.s + ds, e.y + dy, f)) { to = { x: e.x + dx, s: e.s + ds, y: e.y + dy }; form = f; break; } if (to) break; } if (!to) { this.event('deny'); this.say('No room there for the two of you', 1.4); return false; }
+    const e = this.echo; if (e.held) { this.event('deny'); return false; } const returnY = e.y + (e.anchor === 'vault' ? HEAD[0] : 0); let to = null, form = this.form; for (const f of this.form === 1 ? [1] : [this.form, 1]) { for (const [dx, ds, dy] of NUDGE) if (this.fits(e.x + dx, e.s + ds, returnY + dy, f)) { to = { x: e.x + dx, s: e.s + ds, y: returnY + dy }; form = f; break; } if (to) break; } if (!to) { this.event('deny'); this.say('No room there for the two of you', 1.4); return false; }
     const from = { x: this.x, s: this.s, y: this.y, yaw: this.yaw, form: this.form, phase: this.phase, roll: this.roll, ground: this.ground }, g = this.ground; if (g) this.leave(g); if (g === this.echoRef) from.ground = null;
-    if (form !== this.form) { this.form = form; this.event('morph', form); } if (e.ground && this.vy < 0) this.vy = 0; this.x = to.x; this.s = to.s; this.y = this.py = to.y; this.ground = null; this.coyote = e.ground ? 0.11 : 0; this.air = e.ground ? 0 : 0.13; this.jumping = !e.ground; this.floated = false; this.updraft = this.mant = this.grind = null; this.liftT = 0; this.room = this.roomAt(this.x, this.s, this.y); this.swim = null; this.inv = max(this.inv, 0.25); this.cool = 0.22; this.castT = 1;
-    Object.assign(e, { x: from.x, s: from.s, y: from.y, yaw: from.yaw, form: from.form === 4 ? 0 : from.form, phase: from.phase, roll: from.roll, ground: !!from.ground, vx: 0, vs: 0, vy: 0, spin: 0, state: 'hold', t: e.len, hold: e.swapped ? max(0.6, e.hold) : HOLD, swapped: true, trail: [], ox: 0, os: 0, oy: 0 }); if (from.ground?.mover) this.pin_(e, from.ground, e.x, e.s, e.y); else e.on = null; this.lift_(true); this.event('swap', { from, to, echo: e }); return true; }
+    if (form !== this.form) { this.form = form; this.event('morph', form); } if (e.ground && this.vy < 0) this.vy = 0; if (e.anchor === 'vault') this.vy = max(4.5, this.vy); this.relay = null; this.x = to.x; this.s = to.s; this.y = this.py = to.y; this.ground = null; this.coyote = e.ground ? 0.11 : 0; this.air = e.ground ? 0 : 0.13; this.jumping = !e.ground; this.floated = false; this.updraft = this.mant = this.grind = null; this.liftT = 0; this.room = this.roomAt(this.x, this.s, this.y); this.swim = null; this.inv = max(this.inv, 0.25); this.cool = 0.22; this.castT = 1;
+    Object.assign(e, { x: from.x, s: from.s, y: from.y, yaw: from.yaw, form: from.form === 4 ? 0 : from.form, phase: from.phase, roll: from.roll, ground: !!from.ground, vx: 0, vs: 0, vy: 0, spin: 0, state: 'hold', t: e.len, hold: e.swapped ? max(0.6, e.hold) : HOLD, holdMax: HOLD, anchor: null, target: null, perfect: false, swapped: true, trail: [], ox: 0, os: 0, oy: 0 }); if (from.ground?.mover) this.pin_(e, from.ground, e.x, e.s, e.y); else e.on = null; this.lift_(true); this.event('swap', { from, to, echo: e }); return true; }
   // Who stands here? 1 Kiln, 2 the echo, 3 both
-  weigh(x, s, y, r, tall = 0.7) { let k = 0; if (this.mode === 'run' && this.ground && abs(this.y - y) < tall && hypot(this.x - x, this.s - s) < r + 0.25) k = 1; const e = this.liveEcho(); if (e && (e.ground || e.state === 'hold') && abs(e.y - y) < tall && hypot(e.x - x, e.s - s) < r + 0.25) k |= 2; return k; }
+  weigh(x, s, y, r, tall = 0.7) { let k = 0; if (this.mode === 'run' && this.ground && abs(this.y - y) < tall && hypot(this.x - x, this.s - s) < r + 0.25) k = 1; const e = this.liveEcho(); if (e && e.anchor !== 'vault' && (e.ground || e.state === 'hold') && abs(e.y - y) < tall && hypot(e.x - x, e.s - s) < r + 0.25) k |= 2; return k; }
 
   // ================= Things made for two =================
   gadgets(dt) {
@@ -154,7 +289,9 @@ export class Twin {
     // See-saws
     for (const d of TIPS) { const long = d.w >= d.d, R = max(d.w, d.d) / 2, U = b => clamp((long ? b.x - d.x : b.s - d.s) / R, -1, 1); let m = 0; const e = this.liveEcho(); if (this.ground === d) m += U(this); if (e && e.ground && inside(d, e.x, e.s, 0.2) && abs(e.y - d.y) < 1.4) m += U(e); if (!d.leaning) d.leaning = -0.6; const want = abs(m) < 0.06 ? sign(d.slope || -1) * 0.5 : clamp(m * 2, -1, 1); d.slope = near(d.slope, -want * min(0.2, 0.9 / R), dt * 0.9); this.tipA[d.id] = d.slope; }
     this.dancing(dt); }
-  paired(id, kind, L) { this.pulled.add(id); this.event('pair', { id, kind, x: L[0].x, s: L[0].s, y: L[0].y, list: L }); for (const w of new Set(L.flatMap(q => ids(q.does)))) this.does({ id, does: w }); }
+  paired(id, kind, L) {
+    if (this.echo?.target?.pair === id && this.echo.state === 'hold') this.echo.hold = min(this.echo.hold, 0.5);
+    this.pulled.add(id); this.event('pair', { id, kind, x: L[0].x, s: L[0].s, y: L[0].y, list: L }); for (const w of new Set(L.flatMap(q => ids(q.does)))) this.does({ id, does: w }); }
   ring_(q, who) { this.bellT[q.id] = this.t; this.event('bell', q, who === this ? 1 : 2); const id = q.pair ?? q.id, L = bells.filter(b => (b.pair ?? b.id) === id); if (!this.pulled.has(id) && L.every(b => this.t - (this.bellT[b.id] ?? -9) <= JOLT)) this.paired(id, 'bell', L); }
   toyNear(q, b, r = 0) { const m = q.model; return hypot(m.x - b.x, m.s - b.s) < (q.r || 0.9) + 0.45 + r && abs(m.y - b.y) < 1.8; }
   push(q) { this.toyC[q.id] = 1.7; this.toyTo[q.id] = this.toyTo[q.id] ? 0 : 1; this.event('toy', q, { k: this.toyTo[q.id] }); }
@@ -228,12 +365,12 @@ export class Twin {
   // About to land? Then the press was meant for the next jump, not for the wings.
   soon() { if (this.vy > -2) return false; const y = this.y, f = this.surface(this.x, this.s, 0.05); this.py = this.y; return !!f && y - f.y < -this.vy * 0.13 && y - f.y > -0.5; }
   shape(n) { if (this.busy || this.pinned) return; if (this.hang) this.unhook(0); this.form = this.form === n ? 0 : n; this.floatT = 0; this.event('morph', this.form); }
-  spin() { if (this.busy || this.spinC > 0 || this.pinned || this.hang) return; if (this.form) { this.form = 0; this.event('morph', 0); } this.spinT = 0.34; this.spinC = 0.5; this.spinId = (this.spinId || 0) + 1; this.struck = false; this.event('spin'); }
+  spin() { if (this.busy || this.spinC > 0 || this.pinned || this.hang) return; if (this.form) { this.form = 0; this.event('morph', 0); } this.spinT = 0.34; this.spinC = 0.5; this.spinId = (this.spinId || 0) + 1; this.struck = false; this.event('spin'); this.sendRelay(); }
   retry() { if (this.mode === 'run' && !this.won) { this.full = true; this.drop(); this.enter('lost'); this.event('lost', 'retry'); } }
   drop() { this.dvx = this.dvs = 0; this.arc = this.tube = this.swim = this.hang = null; this.crank = 0; }
   // The power button: he comes out of the past, or the two change places. Also in the air, also while falling, never in the way of a jump.
   flip() {
-    if (this.mode !== 'run' || this.watching) return; if (!this.owned) { this.say('You need the cuff for that', 1.6); return; } if (this.arc || this.tube) return; if (this.hang) this.unhook(0); if (this.cool > 0) { this.pinQ = 0.16; return; } this.pinQ = 0; const e = this.echo; if (e && e.state !== 'pop') { this.swap(); this.cool = 0.22; return; } if (this.call()) this.cool = 0.22; }
+    if (this.mode !== 'run' || this.watching) return; if (!this.owned) { this.say('You need the cuff for that', 1.6); return; } if (this.arc || this.tube) return; if (this.hang) this.unhook(0); if (this.cool > 0) { this.pinQ = 0.16; return; } this.pinQ = 0; const e = this.echo; if (e && e.state !== 'pop') { this.swap(); this.cool = 0.22; return; } if (this.castSwitchline()) this.cool = 0.22; }
   // Let him sing: the third one opens the tunnel.
   wind(n, k) { if (this.lights.has(n)) return; this.sails[n] = min(1, this.sails[n] + k); this.event('sail', { n, k: this.sails[n] }); if (this.sails[n] >= 0.995) this.raise(n); }
 
@@ -291,7 +428,7 @@ export class Twin {
   board(g) { const m = 1 / STEP, x = (g.vx || 0) * m, s = (g.vs || 0) * m; if (hypot(x, s) > 26) return; this.vx -= x; this.vs -= s; }
   arrive(d, y, impact) {
     this.dvx = this.dvs = 0; const first = d !== this.ground, air = this.air; if (first) { if (this.ground) this.leave(this.ground); this.board(d); } this.ground = d; this.y = y; this.vy = this.air = 0; this.jumping = this.floated = false; this.liftT = 0; this.mant = null; if (this.form === 4) { this.form = 0; this.event('morph', 0); } if (impact > 4) { this.event(d === this.snowRef ? 'snowland' : 'land', min(1, impact / 16)); if (d.tip) this.bump(this, impact); if (this.globe > 0.5 && impact > 6) { this.shake = 1; this.event('globe', { shake: true }); } }
-    if (d === this.echoRef) { if (first && air > 0.1) { this.stack++; this.event('stack', this.stack); if (this.stack >= 3) this.feat('head'); } return; } if (d === this.snowRef) return;
+    if (d === this.echoRef) { if (first && air > 0.1) { this.stack++; this.event('stack', this.stack); if (this.stack >= 3) this.feat('head'); } return; } this.vaulted = false; if (d === this.snowRef) return;
     if (d.kind in SOFT && this.form !== 1) { const still = !this.input || hypot(this.input.x, this.input.s) < 0.1, calm = d.kind === 'seat' || d.kind === 'bed', top = d.power || SOFT[d.kind]; if (!calm || impact > 4.6) { const v = this.jumpQ > 0 ? top * (calm ? 1.24 : 1.1) : calm && still ? min(top, impact * 0.72) : top; if (v > 3.6) { this.vy = v; this.jumpQ = 0; this.leave(d); this.ground = null; this.coyote = 0; this.jumping = true; this.air = 0.05; d.hit = this.t; this.sprung(d); if (d.fling) { this.vx = d.fling[0]; this.vs = d.fling[1]; if (d.fling[2]) this.vy = d.fling[2]; this.liftT = 0.45; this.liftX = this.vx; this.launchV = this.vs; } if (this.form && !calm) this.form = 0; this.event(d.sound || (d.kind === 'bed' ? 'bed' : 'bounce'), d); this.visit(d); return; } } }
     if (d.ferry) { const q = d.passer; this.passerOn = q; if (first) { this.event('passer', q); if (!this.ridden.has(q.id)) { this.ridden.add(q.id); if (ferries.every(f => this.ridden.has(f.passer.id))) this.feat('passers'); } } return; } if (d.kind === 'plate' && first) this.event('plate', d);
     this.visit(d); if (d.i < 0 || !decks[d.i]) return; if (REST.has(d.kind) && !d.mover && !d.tip && has(this, d) && !(d.state === 0 && this.unlocked) && d.pop === undefined) this.safe = d; if (d.cp && d !== this.checkpoint && d !== COURT) { this.checkpoint = d; if (!this.rested.has(d)) { this.rested.add(d); const h = this.hp; this.hp = 3; this.event('checkpoint', h < 3); } }
@@ -299,7 +436,14 @@ export class Twin {
   }
   sprung(d) { if (BEDS.includes(d)) { this.bedded.add(d.id); if (this.bedded.size >= BEDS.length) this.feat('beds'); } }
   gather() {
-    for (const [q, c] of PLACED) { if (this.caught.has(q)) continue; const k = rides(q) ? place(q) : c; if (abs(k[1] - this.s) < 2 && has(this, q) && !(q.on && hostOf(q)?.gone) && (this.x - k[0]) ** 2 + (this.s - k[1]) ** 2 + (this.y + 0.6 - k[2]) ** 2 < 1.7) { this.caught.add(q); this.event('drop', k); } }
+    const beam = this.relay?.physical && !this.boss ? this.relay : null;
+    for (const [q, c] of PLACED) {
+      if (this.caught.has(q)) continue;
+      const k = rides(q) ? place(q) : c;
+      const near = abs(k[1] - this.s) < 2 && (this.x - k[0]) ** 2 + (this.s - k[1]) ** 2 + (this.y + 0.6 - k[2]) ** 2 < 1.7;
+      const swept = beam && abs(k[1] - beam.s) < 2 && (beam.x - k[0]) ** 2 + (beam.s - k[1]) ** 2 + (beam.y - k[2]) ** 2 < 2.25;
+      if ((near || swept) && has(this, q) && !(q.on && hostOf(q)?.gone)) { this.caught.add(q); this.event('drop', k); }
+    }
     const got = q => { const k = q.on ? at(this, q) : [q.x, q.s, q.y]; return abs(k[1] - this.s) < 2 && has(this, q) && (this.x - k[0]) ** 2 + (this.s - k[1]) ** 2 + (this.y + 0.6 - k[2]) ** 2 < 2.5; };
     for (const q of cores) if (!this.found.has(q) && got(q)) { this.found.add(q); this.event('core', q); const i = cores.indexOf(q), m = marks.find(m => m.core === i); if (m) this.finish(m); }
     for (const q of strays) if (!this.saved.has(q) && !(q.cage && !this.pulled.has(q.cage)) && got(q)) { this.saved.add(q); this.event('stray', q); const m = marks.find(m => m.stray === q.i); if (m) this.finish(m); this.say(q.name + ' found. ' + this.saved.size + ' of ' + strays.length + ' Calves', 2.6); }
@@ -308,7 +452,7 @@ export class Twin {
   get mid() { return 0.6; }
   finishGift() { this.x = ALTAR.x; this.s = ALTAR.s; this.y = this.py = ALTAR.y; this.yaw = PI; this.form = 0; this.ground = ALTAR; this.safe = this.checkpoint = ALTAR; this.vx = this.vs = this.vy = this.castT = 0; this.enter('run'); this.forget(); this.inv = 0.6; this.event('worn'); this.finish(marks.find(m => m.story === 1) || 'power'); }
   gifting(dt) { // The snow stands still, then falls up; he rises, and the Kilns of the last minute run into him from every side; the cuff snaps shut, time starts again with a jolt.
-    const t = this.modeAge, d = ALTAR, g = smooth(t / 0.9), rise = smooth((t - 1.0) / 1.6), dive = clamp((t - 4.3) / 0.5); this.x = mix(this.g0.x, d.x, g); this.s = mix(this.g0.s, d.s, g); this.y = d.y + (2.2 + 0.5 * smooth((t - 3.9) / 0.4)) * rise * (1 - dive * dive) + 0.05 * sin(t * 3) * rise * (1 - dive); this.yaw = this.g0.yaw + ang(PI, this.g0.yaw) * g + TAU * smooth((t - 1.4) / 2.0) + TAU * smooth((t - 3.55) / 0.75); this.vy = 0; this.ground = t < 1 || t >= 4.8 ? d : null; this.air = max(0, t - 1); this.castT = t > 4.75 ? max(0, 1 - (t - 4.75) / 0.6) : 0;
+    const t = this.modeAge, d = ALTAR, g = smooth(t / 0.9), rise = smooth((t - 1.0) / 1.6), dive = clamp((t - 4.3) / 0.5); this.x = mix(this.g0.x, d.x, g); this.s = mix(this.g0.s, d.s, g); this.y = d.y + (2.2 + 0.5 * smooth((t - 3.9) / 0.4)) * rise * (1 - dive * dive) + 0.05 * sin(t * 3) * rise * (1 - dive); this.yaw = this.g0.yaw + ang(PI, this.g0.yaw) * g + (PI+.39)*smooth((t-1.22)/1.64)+(PI-.39)*smooth((t-4.03)/.81); this.vy = 0; this.ground = t < 1 || t >= 4.8 ? d : null; this.air = max(0, t - 1); this.castT = t > 4.75 ? max(0, 1 - (t - 4.75) / 0.6) : 0;
     for (const [k, at] of [['stir', 0.9], ['lift', 1.0], ['melt', 1.05], ['bloom', 2.6], ['clasp', 3.3], ['born', 3.6], ['snap', 4.3], ['bang', 4.8]]) if (t >= at && t - dt < at) this.event(k); if (t >= GIFT) this.finishGift(); }
 
   // ================= Flying by himself: the caboose's scoop, the steam, a sneeze =================
@@ -350,10 +494,10 @@ export class Twin {
     if (this.mode === 'lost') { for (const f of this.foes) f.t += dt; if (this.modeAge > (this.full ? 0.95 : 0.6)) { this.spawn(this.full); this.event('return', this.full); } return; }
     if (this.mode === 'pour') { if (this.modeAge > POUR) this.poured(); return; } if (this.mode === 'gift') { this.gifting(dt); return; }
     if (this.won) { if (!this.reunited && this.modeAge > 1.6 && this.saved.size === strays.length) { this.reunited = true; this.event('reunion'); } this.vx = this.vs = this.vy = 0; const f = this.floorAt(this.x, this.s, this.y + 0.4); if (f.ref) if (this.y > f.y + 0.02) this.y = max(f.y, this.y - 7 * dt); else { this.y = f.y; this.ground = f.ref; } this.creatures(dt); this.fight(dt); return; }
-    this.runTime += dt; for (const k of ['cool', 'stun', 'jumpQ', 'coyote', 'inv', 'spinT', 'spinC', 'liftT', 'guardT', 'tubeC']) this[k] = max(0, this[k] - dt); if (this.pinQ > 0) { this.pinQ -= dt; if (this.cool <= 0) this.flip(); } if (this.mant && (this.mant.t -= dt) <= 0) this.mant = null; const wasOn = this.passerOn; this.passerOn = this.ground?.ferry ? this.ground.passer : null; if (wasOn && !this.passerOn) this.event('passeroff', wasOn);
+    this.runTime += dt; for (const k of ['vaultFlash', 'cool', 'stun', 'jumpQ', 'coyote', 'inv', 'spinT', 'spinC', 'liftT', 'guardT', 'tubeC']) this[k] = max(0, this[k] - dt); if (this.pinQ > 0) { this.pinQ -= dt; if (this.cool <= 0) this.flip(); } if (this.mant && (this.mant.t -= dt) <= 0) this.mant = null; const wasOn = this.passerOn; this.passerOn = this.ground?.ferry ? this.ground.passer : null; if (wasOn && !this.passerOn) this.event('passeroff', wasOn);
     this.py = this.y; this.airs(dt); if (this.arc) this.arcing(dt); else if (this.tube) this.posting(dt); else if (this.hang) this.hanging(dt); else { const T = TANKS.length ? this.tankAt(this.x, this.s, this.y) : null; if (T) this.swimming(dt, input, T); else { if (this.swim) { this.swim = null; this.air = 0.13; this.jumping = true; } this.legs(dt, input); if (this.mode === 'run' && this.form === 1 && TUBES.length) this.intoTube(); if (this.mode === 'run' && HOOKS.length) this.hook_(); } }
     if (this.mode !== 'run') return; if (!Number.isFinite(this.x + this.s + this.y + this.vx + this.vs + this.vy)) { this.spawn(false); return; } if (!this.arc && !this.tube) this.falling(dt); if (!this.arc) this.sweeps(dt); this.announce();
-    if (this.mode !== 'run') return; if (this.spinT > 0 && this.spinT < 0.27 && !this.struck) this.struck = this.strike(this); this.gadgets(dt); this.gather(); if (this.count % 4 === 0) this.aim = this.seek();
+    if (this.mode !== 'run') return; if (this.spinT > 0 && this.spinT < 0.27 && !this.struck) this.struck = this.strike(this); this.stepRelay(dt); this.gadgets(dt); this.gather(); if (this.count % 4 === 0) this.aim = this.seek();
     if (!this.owned && this.ground === ALTAR && hypot(this.x - ALTAR.x, this.s - ALTAR.s) < 2.4) { this.owned = true; this.checkpoint = this.safe = ALTAR; this.hp = 3; this.g0 = { x: this.x, s: this.s, yaw: this.yaw }; this.vx = this.vs = this.jumpQ = this.form = 0; this.enter('gift'); this.event('gift'); return; }
     if (!show) this.creatures(dt); if (this.mode === 'run') this.touchMarks(); if (this.mode === 'run' && this.boss) this.fight(dt); if (this.mode === 'run') this.record();
   }
@@ -373,7 +517,14 @@ export class Twin {
   legs(dt, input) {
     if (this.form === 4 && (this.floatT -= dt) <= 0) { this.form = 0; this.floatT = 0; this.event('morph', 0); } let g = this.ground; const snow = g === this.snowRef, ice = g?.kind === 'ice';
     if (g) { this.coyote = 0.11; if (g.gone) { this.leave(g); this.ground = g = null; } else { const x = this.x, s = this.s; if (g.vx || g.vs) { this.x += g.vx; this.s += g.vs; } if (g.belt) { this.x += g.belt[0] * dt; this.s += g.belt[1] * dt; } if (g.spin) { const a = g.spin * dt, X = this.x - g.x, S = this.s - g.s, c = cos(a), q = sin(a); this.x = g.x + X * c - S * q; this.s = g.s + X * q + S * c; this.yaw += a; } if (g === this.echoRef && this.solidAt(this.x, this.s, g.y + 0.05, BODY - 0.1, HEAD[this.form])) { this.x = x; this.s = s; this.ground = g = null; } } }
-    if (this.jumpQ && this.coyote && !this.stun && !this.pinned) { const k = this.form; if (k === 1) { this.form = 0; this.event('morph', 0); } this.vy = [9.65, 9.65, 13, 8.8, 9.65][k]; if (snow) this.vy = [11.6, 11.6, 15.7, 17, 11.6][k]; if (g === this.echoRef) { this.vy = k === 2 ? 14.4 : 12.2; this.event('shoulders'); } if (g?.kind === 'seat' || g?.kind === 'bed') { this.vy = max(this.vy * 1.12, (g.power || SOFT[g.kind]) * (g.kind === 'bed' ? 1.04 : 0.9)); g.hit = this.t; this.sprung(g); this.event(g.kind === 'bed' ? 'bed' : 'bounce', g); } this.leave(g); this.ground = null; this.grind = null; this.coyote = this.jumpQ = this.air = 0; this.jumping = true; this.event('jump', snow ? 'snow' : undefined); }
+    if (this.jumpQ && this.coyote && !this.stun && !this.pinned) { const k = this.form; if (k === 1) { this.form = 0; this.event('morph', 0); } this.vy = [9.65, 9.65, 13, 8.8, 9.65][k]; if (snow) this.vy = [11.6, 11.6, 15.7, 17, 11.6][k]; if (g === this.echoRef) { this.vy = k === 2 ? 14.4 : 12.2; this.event('shoulders'); }
+      // As the last demo gate stays open, tension in the line gives a
+      // forward-running jump a forgiving launch across the coupling.
+      if (this.liveEcho()?.target?.lesson === 3 && this.s > 110 && this.s < 113.8 && this.vs > 3) {
+        this.vs = max(9.45, this.vs);
+        this.vy = max(this.vy, 10.8);
+        this.event('vault', { x: this.x, s: this.s, y: this.y, perfect: false });
+      } if (g?.kind === 'seat' || g?.kind === 'bed') { this.vy = max(this.vy * 1.12, (g.power || SOFT[g.kind]) * (g.kind === 'bed' ? 1.04 : 0.9)); g.hit = this.t; this.sprung(g); this.event(g.kind === 'bed' ? 'bed' : 'bounce', g); } this.leave(g); this.ground = null; this.grind = null; this.coyote = this.jumpQ = this.air = 0; this.jumping = true; this.event('jump', snow ? 'snow' : undefined); }
     // --- Along the ground, along a rail, through the air. In the air he steers from the speed that carries him.
     const DX = this.ground ? 0 : this.dvx || 0, DS = this.ground ? 0 : this.dvs || 0; if (DX || DS) { this.vx -= DX; this.vs -= DS; }
     const im = hypot(input.x, input.s), ux = im > 1 ? input.x / im : input.x, us = im > 1 ? input.s / im : input.s, rail = this.ground?.kind === 'rail' ? this.ground : null, sp = (this.ground === this.snowRef ? [7, 5, 6, 20, 6] : [7, 6.2, 5.7, 9, 6])[this.form]; let v = hypot(this.vx, this.vs);
@@ -399,10 +550,40 @@ export class Twin {
     if (this.won || this.mode === 'gift' || this.boss || this.draining || this.arc || this.tube) return ''; const a = this.aim, e = this.liveEcho(), D = this.dance; if (this.swim) return this.swim.t < 6 ? 'Jump: swim up. Melt: dive' : '';
     if (TUNE.length && !D.done && this.owned && tiles.some(q => abs(q.x - this.x) < 7 && abs(q.s - this.s) < 7 && abs(q.y - this.y) < 1.5)) { if (D.i < HALF) return 'Dance the lit tiles, quick, in one breath'; return D.with ? 'Dance on! The gold tiles are yours' : 'Echo: now dance on with yourself'; }
     const pg = plugs.find(q => !q.broken && hypot(q.x - this.x, q.s - this.s) < 4.6 && abs((q.y ?? q.y0) - this.y) < 2 && has(this, q)); if (pg && ['knot', 'crate', 'rock', 'slot'].includes(pg.kind)) return { knot: 'Melt through the slit', slot: 'Melt through the low gap', crate: 'Roll through the crates as a ball', rock: 'Strike the cracked boards' }[pg.kind]; const k = gates.find(q => !q.broken && hypot(q.x - this.x, q.s - this.s) < 6.5 && abs(q.y - this.y) < 2.4 && has(this, q)); if (k) return { slot: 'Melt through the low gap', ledge: 'Turn into a spring and jump', crate: 'Roll through the crates as a ball' }[k.kind] || '';
-    if (this.owned) { const w = pedals.find(q => q.pair !== undefined && !this.pulled.has(q.pair) && !this.held.has(q.pair) && has(this, q) && (([x, s, y]) => hypot(x - this.x, s - this.s) < 7 && abs(y - this.y) < 2)(at(this, q))); if (w) { const mine = q => (q.by || 0) & 1, pair = pedals.filter(q => q.pair === w.pair), on = pair.find(mine); if (e) return on && e.state !== 'pop' ? 'Stay on it. Your echo is on its way' : 'Now stand on the other pedal'; return on ? this.press[on.id] > 0.99 && this.t - (this.pedT ??= this.t) > 1.2 ? 'Echo: then run to the other pedal' : 'Stand on it for a moment' : (this.pedT = undefined, 'Two pedals. You are two'); }
-      const b = a?.kind === 'bell' && a.ref.pair !== undefined && !this.pulled.has(a.ref.pair); if (b) return e ? 'Strike together with your echo' : 'Strike the bell, then Echo'; }
+    if (this.owned) {
+      if (e?.target?.lesson === 3 && this.s < 122.6) {
+        if (this.y < -0.85) return 'Echo again to swap back to the roof';
+        return this.s < 112 ? 'Run to the edge. Your twin boosts your jump' : this.s < 113.6 ? 'Jump across!' : 'Run through the gate';
+      }
+      if (e?.target?.pair === 'pump' && this.held.has('pump')) return 'Ride the pumpcar. Spring onto the bridge';
+      if (e?.target && this.pulled.has(e.target.pair)) return 'Linked!';
+      if (e?.anchor === 'vault' && !this.ground && this.vy > 0) return e.perfect ? 'Perfect vault! Strike to pulse the line' : 'Echo again to swap back';
+      if (this.s > 83 && this.s < 93.4 && abs(this.x + 9) < 6 && this.y > -0.3 && this.y < 4.65 && !e) {
+        if (this.ground) return 'Jump, then Echo at the peak to vault';
+        return this.canVault() && abs(this.vy) < 3 ? 'Echo now for a high vault!' : 'Echo in the air to vault';
+      }
+      const w = pedals.find(q => q.pair !== undefined && !this.pulled.has(q.pair) && !this.held.has(q.pair) &&
+        has(this, q) && (([x, s, y]) => hypot(x - this.x, s - this.s) < 7 && abs(y - this.y) < 2)(at(this, q)));
+      if (w) {
+        const pair = pedals.filter(q => q.pair === w.pair), on = pair.find(q => (q.by || 0) & 1);
+        if (e?.anchor === 'pedal' && e.target?.pair === w.pair) return 'Run to the other pedal';
+        if (e) return on ? 'Stay on it. Your echo is on its way' : 'Now stand on the other pedal';
+        return on ? 'Echo leaves your twin on this pedal' : 'Stand on a pedal, then use Echo';
+      }
+      if (this.held.has('les3') && this.s < 112 && !e) return 'Echo here to hold the gate open';
+      if (a?.kind === 'bell' && a.ref.pair != null && !this.pulled.has(a.ref.pair)) {
+        if (e?.target === a.ref) return 'Go to the other bell, then Strike';
+        if (e) return 'Strike to ring both bells';
+        return this.t - (this.bellT[a.ref.id] ?? -9) <= 1.25 ? 'Echo to replay that strike' : 'Echo here, then Strike at the other bell';
+      }
+      if (e?.anchor === 'bell' && !this.pulled.has(e.target?.pair)) return 'Strike at the other bell to ring both';
+    }
     if (a) { if (a.kind === 'sail') return a.ref.needs && !this.met(a.ref.needs) ? a.ref.hint || '' : 'Strike the whistle'; if (a.kind === 'lever' || a.kind === 'crank') return a.ref.two ? 'Strike it together with your echo' : 'Strike the lever'; if (a.kind === 'cage') return 'Strike the lock'; if (a.kind === 'lamp') return 'Strike the lamp'; if (a.kind === 'toy') return 'Strike the toy: the real one moves too'; if (a.kind === 'bell') return 'Strike the bell'; }
-    if (this.onSnow) return this.form === 3 ? 'Surf! Jump back on to the running boards' : 'Turn into a ball and surf, or ride back to the net'; if (e && this.owned && this.stack < 1 && e.state === 'hold') return 'Echo again: change places. Or jump on its head'; if (this.owned) return !this.unlocked ? 'Wake the Signal Whistles: ' + this.lights.size + ' of 3' : 'Tolliver is out there. Cross to the round wagon'; return ALTAR.s - this.s < 22 ? 'Something is ticking. Touch it' : 'Follow the silver drops';
+    if (this.onSnow) return this.form === 3 ? 'Surf! Jump back on to the running boards' : 'Turn into a ball and surf, or ride back to the net'; if (e && this.owned && !a && hypot(this.x - e.x, this.s - e.s) > 2.5) {
+      if (this.y < e.y - 1.5) return 'Echo again to swap back';
+      if (!this.relay) return 'Strike to sweep the line. Echo to swap';
+    }
+    if (e && this.owned && this.stack < 1 && e.state === 'hold') return 'Echo again: change places. Or jump on its head'; if (this.owned) return !this.unlocked ? 'Wake the Signal Whistles: ' + this.lights.size + ' of 3' : 'Tolliver is out there. Cross to the round wagon'; return ALTAR.s - this.s < 22 ? 'Something is ticking. Touch it' : 'Follow the silver drops';
   }
 }
 const OFTEN = q => ids(q.does).some(w => w === 'shake' || w === 'sneeze' || /^whistle/.test(w));

@@ -19,8 +19,14 @@ It needs a browser with WebGL 2. There is nothing to install.
 9. The Twinrail Express
 10. Thimble Bay
 
-The Quicksilver Hall joins them: each level hangs there as a mirror you step into. The numbered
-buttons on the title and pause screens also start any level directly.
+The Maker’s Workbench joins all ten sectors. Walk into a brass ring or use **M** to open the Lens.
+In Melt or Ball, steer forward along the silver river and lean left or right at a fork. Take the
+last right toward the red pincushion to reach the upper shelf. Move sideways along its rail and
+steer toward a miniature to enter. A jump releases you from the silver.
+
+Each cleared world raises a hanging weight. All ten lead to the rafters, where the last drops
+are hidden. Collect all 55 to cast the Maker’s key. Attack near the engraved drawer to replay
+the reveal. The older mirror room is still available with the URL option `?hall=old`.
 
 ## How to play
 
@@ -110,15 +116,17 @@ Change those files, not `index.html`: a build overwrites it.
 | `index.html` | The built game, the page the browser opens |
 | `audio/`, `orchard.json` | Music and sound; models and textures for Midnight Orchard. Loaded while playing |
 | `page.html`, `tail.html` | The page, its styles and menus; the level buttons |
-| `src/game.js` | The main game: loop, input, movement, camera, the Hall and levels 1 to 4 |
+| `src/game.js` | Game loop, input, movement, camera, profiles, the legacy hall and levels 1 to 4 |
 | `src/orchard/`, `src/foldworks/`, `src/sunspool/`, `src/velvet/`, `src/rails/`, `src/bay/` | Levels 5 to 10 |
-| `src/shell.js` | The frame shared by levels 5 to 10 |
+| `src/shell.js` | Shared controls, HUD and timing for the Workbench and levels 5 to 10 |
+| `src/bench/` | Workshop, route steering, miniatures, Lens, camera sequences and drawer |
+| `tests/` | Run `node tests/workbench.mjs`, `node tests/river.mjs` and `node tests/bay.mjs` |
 | `src/lib.js` | Three.js |
 | `build.mjs` | The build script |
 
 ## Address options for testing
 
-- `?level=1` to `?level=4` start in that level as a guest; `?level=0` starts in the Hall
+- `?level=1` to `?level=4` start in that level as a guest; `?level=0` starts at the Workbench
 - `&unlock=1` turns on every form and power
 - `&pr=1` draws at a fixed pixel ratio
 

@@ -1,4 +1,6 @@
 // The paper folk as small puzzles: each has a tell, a guard and three ways past it. arm(Fold) puts them into the level. No graphics here.
+import { installPleat } from './pleat.js';
+export { pleatBot, pleatDuel, pleatStep } from './pleat.js';
 import { clamp, mix, smooth, OPEN } from './trail.js';
 const { sin, cos, PI, max, min, abs, hypot, atan2, sign } = Math, TAU = PI * 2, ang = (a, b) => atan2(sin(a - b), cos(a - b)), near = (x, t, m) => x + clamp(t - x, -m, m);
 export const KINDS = ['snip', 'swift', 'whirl', 'crumple'], WAYS = { time: 'timing', form: 'a new shape', world: '' };
@@ -80,7 +82,11 @@ export function arm(Trail) {
       if (f.t > 1.7) { for (const v of this.foes) if (v !== f && !v.dead && hypot(v.x - f.x, v.s - f.s) < 2.6 && abs(v.d.y - f.d.y) < 1.5) this.strikeFoe(v, f, v.x - f.x, v.s - f.s); this.event('foe:pop', f); this.beat(f, 'beat', null, 7); } },
 
     creatures(dt) {
-      const p = this; this.foeTops.length = 0; for (const f of this.foes) {
+      const p = this;
+      // Stamps hit the page, and fan launches must reach their landing
+      // before a foe can bounce Kiln. Mounts also use liftT for steering.
+      const landing = p.dive || p.fanDestination;
+      this.foeTops.length = 0; for (const f of this.foes) {
         f.t += dt; if (f.state === 'gulped' || f.state === 'mount' && f.dead) { if (f.state === 'gulped' && this.gulp?.f !== f || f.state === 'mount' && f.out && this.riding?.f !== f) this.close(f); continue; } if (f.state === 'shot' || f.state === 'flung') { this.flying(f, dt); continue; } if (f.dead) continue;
         const d = f.d, far = hypot(d.s - p.s, d.x - p.x), pu = p.y - d.y, dx = p.x - f.x, ds = p.s - f.s, r = hypot(dx, ds), on = abs(p.x - d.x) < d.w / 2 + 0.3 && abs(p.s - d.s) < d.d / 2 + 0.3 && pu < 2.6 && pu > -0.4, go = st => { f.state = st; f.t = 0; }, face = (rate = 7) => { f.yaw += ang(atan2(p.x - f.x, -(p.s - f.s)), f.yaw) * min(1, dt * rate); };
         const hold = (m = 0.6) => { const X = d.w / 2 - m, S = d.d / 2 - m, x = d.x + clamp(f.x - d.x, -X, X), s = d.s + clamp(f.s - d.s, -S, S), e = (x !== f.x || s !== f.s) && [x !== f.x, s !== f.s]; f.x = x; f.s = s; return e; }, L = () => { const l = hypot(p.x - f.x, p.s - f.s) || 1; f.hx = (p.x - f.x) / l; f.hs = (p.s - f.s) / l; }, hit = p.guardT > 0 && p.owned, strike = p.spinT > 0, falling = p.vy < -1.5, v = hypot(p.vx, p.vs), ball = p.form === 3 && v > 4;
@@ -90,7 +96,7 @@ export function arm(Trail) {
         if (f.state === 'flat') { if (f.t > 6) { this.beat(f, 'beat', 'time'); continue; } if (f.t > 0.12) this.top(f, 'trampoline', 0.1, 2.3); continue; }
         if (f.state === 'box') { if (f.t > 9) { this.event('foe:pop', f); this.beat(f, 'beat', null, 8); continue; } f.x += f.px * dt; f.s += f.ps * dt; const w = hypot(f.px, f.ps); f.px *= 1 - 1.6 * dt; f.ps *= 1 - 1.6 * dt; if (hold(0.6)) { f.px *= -0.4; f.ps *= -0.4; } if (w > 3) for (const v of this.foes) if (v !== f && !v.dead && v.d === d && hypot(v.x - f.x, v.s - f.s) < 1.3) { this.strikeFoe(v, f, f.px, f.ps); f.px *= 0.5; f.ps *= 0.5; } if (f.t > 0.3) this.top(f, 'top', 0.98, 1.1);
           if (p.mode !== 'run') continue; if (p.form === 1 && r < 0.95 && abs(pu) < 0.6 && f.t > 0.45 && !p.gulp) { this.swallow(f); continue; } if (strike && r < 1.7 && abs(pu) < 1.2 && w < 2) { this.knock(f, -dx, -ds, 11); this.event('foe:tock', f); } const X = 0.92 - abs(dx), S = 0.92 - abs(ds); if (p.form !== 1 && X > 0 && S > 0 && pu < 0.8 && pu > -0.6) { if (X < S) p.x += sign(dx || 1) * X; else p.s += sign(ds || 1) * S; } continue; }
-        if (f.state === 'gum') { f.u = max(0, abs(sin(f.t * 7)) * 0.55 * (f.t > 0.35 ? 1 : 0)); if (f.t < 0.5 && !f.px) this.knock(f, -dx || 1, -ds || 1, 4); else if (Math.floor(f.t * 1.4) !== Math.floor((f.t - dt) * 1.4)) { const a = f.seed * 3 + f.t * 5; this.knock(f, cos(a) + (d.x - f.x) * 0.3, sin(a) + (d.s - f.s) * 0.3, 3.2); } f.x += f.px * dt; f.s += f.ps * dt; f.px *= 1 - 1.4 * dt; f.ps *= 1 - 1.4 * dt; hold(0.7); f.yaw += dt * 5 * sin(f.t * 2.3); if (f.t > 7) { f.u = 0; go('idle'); f.rest = 0.9; continue; } if (p.mode !== 'run' || r > 1.9 || pu < -0.6 || pu > 1.9) continue; if (p.form === 1 && r < 1.05 && f.t > 0.55 && !p.gulp) { this.learn('snip', 'form'); this.swallow(f); } else if (strike && r < 1.8 || r < 0.9 && (falling && pu > 0.3 || ball)) { if (falling) { p.vy = 9.2; p.ground = null; p.jumping = true; } this.fling(f, 'form'); } continue; }
+        if (f.state === 'gum') { f.u = max(0, abs(sin(f.t * 7)) * 0.55 * (f.t > 0.35 ? 1 : 0)); if (f.t < 0.5 && !f.px) this.knock(f, -dx || 1, -ds || 1, 4); else if (Math.floor(f.t * 1.4) !== Math.floor((f.t - dt) * 1.4)) { const a = f.seed * 3 + f.t * 5; this.knock(f, cos(a) + (d.x - f.x) * 0.3, sin(a) + (d.s - f.s) * 0.3, 3.2); } f.x += f.px * dt; f.s += f.ps * dt; f.px *= 1 - 1.4 * dt; f.ps *= 1 - 1.4 * dt; hold(0.7); f.yaw += dt * 5 * sin(f.t * 2.3); if (f.t > 7) { f.u = 0; go('idle'); f.rest = 0.9; continue; } if (p.mode !== 'run' || landing || r > 1.9 || pu < -0.6 || pu > 1.9) continue; if (p.form === 1 && r < 1.05 && f.t > 0.55 && !p.gulp) { this.learn('snip', 'form'); this.swallow(f); } else if (strike && r < 1.8 || r < 0.9 && (falling && pu > 0.3 || ball)) { if (falling) { p.vy = 9.2; p.ground = null; p.jumping = true; } this.fling(f, 'form'); } continue; }
 
         if (f.kind === 'overleaf') { this.overleaf(f, dt, { d, far, on, r, dx, ds, pu, go, face, hold, hit, strike, falling, ball }); continue; }
         if (far > 24 && f.kind !== 'swift') { if (far > 30 && f.state !== 'idle' && f.state !== 'ball') this.home(f); continue; }
@@ -116,7 +122,8 @@ export function arm(Trail) {
           else if (f.state === 'stand') { face(5); if (on) { L(); f.x += f.hx * 1.9 * dt; f.s += f.hs * 1.9 * dt; f.gait = (f.gait || 0) + dt * 9; hold(0.6); } if (f.t > 2.3) go('fold'); }
           else if (f.state === 'fold') { if (f.t > 0.5) { go('ball'); f.rest = 0.35; } }
         }
-        if (p.mode !== 'run' || p.riding?.f === f) continue; const gap = pu - f.u, wide = WIDE[f.kind], top = TOP[f.kind], close = gap > -1.7 && gap < top + 0.6, X = p.x - f.x, S = p.s - f.s, R = hypot(X, S), touch = R < wide && gap > (p.form === 1 ? -0.35 : -1.3) && gap < top, bounce = (v = 9.2) => { p.vy = v; p.ground = null; p.jumping = true; p.floated = false; p.coyote = 0; };
+        if (p.mode !== 'run' || p.riding?.f === f || landing) continue;
+        const gap = pu - f.u, wide = WIDE[f.kind], top = TOP[f.kind], close = gap > -1.7 && gap < top + 0.6, X = p.x - f.x, S = p.s - f.s, R = hypot(X, S), touch = R < wide && gap > (p.form === 1 ? -0.35 : -1.3) && gap < top, bounce = (v = 9.2) => { p.vy = v; p.ground = null; p.jumping = true; p.floated = false; p.coyote = 0; };
         if (f.kind === 'swift') {
           if (d === court) { if (hit && R < wide + 1.15 && close || strike && R < wide + 0.95 && close) this.beat(f, hit ? 'parry' : 'beat'); else if (touch) { if (falling && gap > 0.12) { bounce(); this.beat(f); } else if (p.form !== 1) this.hurt(X || 0.1, S || -1); } continue; }
           if (p.form === 2 && !p.ground && R < 1.65 && gap > -1.1 && gap < 2.1 && !p.riding) { this.mount(f, 'swift'); this.say('Steer it. Jump off any time', 2); continue; }
@@ -175,11 +182,13 @@ export function arm(Trail) {
         else { const T = f.leafTop ||= {}; Object.assign(T, { kind: 'trampoline', x: q.x, s: q.s, y: d.y + 0.12, w: 2.9, d: 2.9, r: 0.1, i: d.i, area: d.area, power: 17.5, foe: f }); this.foeTops.push(T); if (q.t > 4.2) { f.leaf = null; missed(); } } }
       if (!run || f.state === 'fall') return; const R = hypot(p.x - f.x, p.s - f.s);
       if (f.state === 'slam' || f.state === 'sleep') { if (R < big && pu < 1.6 && p.form !== 1 && R > 0.01) { p.x += (p.x - f.x) / R * (big - R); p.s += (p.s - f.s) / R * (big - R); } if (strike && R < 2 && f.state === 'slam') this.bonk(f, p.x - f.x, p.s - f.s, false); return; }
-      if (R < big + 0.3 && falling && pu > BIG.high - 1.0 && pu < BIG.high + 0.5) { p.vy = 12; p.ground = null; p.jumping = true; p.floated = false; if (f.page === 2) { this.rip(f); } else this.event('clang', f); return; }
+      // The Overleaf is solid. Its rebound ends the dive and restores steering.
+      if (R < big + 0.3 && falling && pu > BIG.high - 1.0 && pu < BIG.high + 0.5) { p.dive = null; p.vy = 12; p.ground = null; p.jumping = true; p.floated = false; if (f.page === 2) { this.rip(f); } else this.event('clang', f); return; }
       if (R < big && pu < BIG.high - 0.9 && pu > -1 && R > 0.01) { p.x += (p.x - f.x) / R * (big - R); p.s += (p.s - f.s) / R * (big - R); }
       if ((strike || ball) && R < big + 0.9 && pu < BIG.high) this.bonk(f, p.x - f.x, p.s - f.s, false);
     }
   });
+  installPleat(Trail);
   Trail.foeWays = LEFT; return Trail;
 }
 

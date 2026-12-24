@@ -8,12 +8,16 @@ arm(Fold);
 export async function openFoldworks(host) {
   return openShell(host, {
     lede: 'Everything here is a page, and some pages have rooms in them. Find the gauntlets, unfold the secrets, and bring Pleat her eight lost cranelets.', n: 6, sector: 'Sector 6', name: 'The Foldworks', Trail: Fold, STEP, parts: Fold.parts, createView, track: 8, look: LOOKS.foldworks, lightName: 'Brass Pin set', doorName: 'The last page turns',
-    power: { verb: 'Fold', name: 'Crease Gauntlets', line: 'Every page has something under it', how: k => `${k} · fold glowing seams, launch from fans, raise a windbreak`, need: 'You need the jade fans for that' }, boss: 'Pleat', bossLine: 'She cannot let go of the bridge', winTitle: 'The bridge holds', winLine: 'Pleat is free',
+    power: { verb: 'Fold', name: 'Crease Gauntlets', line: 'Every page has something under it', how: k => `${k} · glide in the air. Strike to dive onto a page`, need: 'Find the Crease Gauntlets first' }, boss: 'Pleat', bossLine: 'She cannot let go of the bridge', winTitle: 'The bridge holds', winLine: 'Pleat is free',
     strayName: 'Cranelet', strayIcon: '<path fill="currentColor" d="m3 12 10 3 6-11 2 11 8-4-7 8 3 8-9-6-6 4 1-7Z"/>', allHome: 'All eight cranelets are back with Pleat.', reunion: ['Home again', 'All eight cranelets, back in the nest'],
     hot: ['Melt under her wing', 'Jump the crease', 'Keep moving', 'Fold now to catch the ribbon', 'Fold to spring up', 'Fold before her gust'], powerHot: /^Fold/, key: (o, pad, touch) => /^Strike/.test(o) ? pad ? 'X' : touch ? 'Attack' : 'F' : /^Fold/.test(o) ? pad ? 'LT' : touch ? 'Fold' : 'Q' : /melt/i.test(o) ? pad ? 'B' : touch ? 'Melt' : 'Shift' : /spring/i.test(o) ? pad ? 'Y' : touch ? 'Spring' : 'Z' : /ball|roll/i.test(o) ? pad ? 'RB' : touch ? 'Ball' : 'X' : /^Jump/.test(o) ? pad ? 'A' : touch ? 'Jump' : 'Space' : '',
-    feel(e, d, h) { if (['foe:crack', 'foe:coat', 'foe:pop', 'foe:finale', 'foe:rip', 'foe:bigfall', 'foe:hit'].includes(e)) h.hitStop(0.06); if (e === 'clasp') h.hitStop(0.09); if (e === 'slam') h.hitStop(0.07); if (['beat', 'clang', 'parry', 'burst'].includes(e)) h.hitStop(0.05); if (e === 'worn') h.say('Fold the sheet at a glowing seam', 3.5); },
+    feel(e, d, h) { if (['foe:crack', 'foe:coat', 'foe:pop', 'foe:finale', 'foe:rip', 'foe:bigfall', 'foe:hit'].includes(e)) h.hitStop(0.06); if (e === 'clasp') h.hitStop(0.09); if (e === 'slam') h.hitStop(0.07); if (['beat', 'clang', 'parry', 'burst'].includes(e)) h.hitStop(0.05); if (e === 'worn') h.say('On land, Fold then Strike to send a crane', 3.5); },
     sound(e, d, p, sfx) {
       foeSound(e, d, p, sfx);
+      if (['paperCast','paperGlide','paperDive'].includes(e)) {sfx.swish();return;}
+      if (e==='paperBoost'){sfx.dash();return;}
+      if (e==='paperStamp'){sfx.slam();return;}
+      if (e==='paperHit'){sfx.enemyPop();return;}
     const paper = (v = 1, at = 0) => { sfx.noise(0.11, 5200, 1900, { vol: 0.2 * v, q: 1.3, delay: at }); sfx.noise(0.07, 2600, 5600, { vol: 0.12 * v, q: 2, delay: at + 0.05 }); }, sheet = (f = 150, v = 1) => { sfx.tone(f, f * 0.8, 0.6, { vol: 0.16 * v, type: 'triangle', rev: 0.4 }); sfx.tone(f * 2.76, f * 2.5, 0.3, { vol: 0.06 * v }); sfx.noise(0.3, 1800, 500, { vol: 0.14 * v, q: 2 }); };
     switch (e) {
       case 'jump': p.form === 2 ? sfx.boing() : sfx.jump(); break; case 'land': sfx.land(d); break; case 'drop': sfx.droplet(false); break; case 'core': sfx.core(); break; case 'morph': if (p.mode !== 'gift') d ? sfx.morph() : sfx.unmorph(); break; case 'float': sfx.inflate(); break; case 'spin': sfx.swish(); break; case 'bounce': sfx.boing(); sheet(220, 0.6); break;

@@ -2,6 +2,8 @@
 import { Group, Mesh, SphereGeometry, BufferGeometry, BufferAttribute, Float32BufferAttribute, Vector3, CatmullRomCurve3, DoubleSide, LatheGeometry, Vector2, TorusGeometry, DynamicDrawUsage, MeshStandardMaterial, MeshBasicMaterial, InstancedMesh, Matrix4, Quaternion, Euler, Color, CircleGeometry, RingGeometry, AdditiveBlending } from '../lib.js';
 import { foilMaterial, eyeMaterial, TONES } from './paint.js';
 import { playing, BIG } from './foes.js';
+import { flight } from './flight.js';
+import { pinion } from './pinion.js';
 const { sin, cos, PI, min, max, abs, hypot } = Math, TAU = PI * 2, clamp = (x, a = 0, b = 1) => max(a, min(b, x)), ease = x => (x = clamp(x), x * x * (3 - 2 * x)), back = x => { x = clamp(x); return 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2; }, mix = (a, b, k) => a + (b - a) * k;
 const V = (x, y, z) => [x, y, z], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], lerp = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
@@ -212,6 +214,24 @@ export function creatures(paint) {
   // ---------------------------------------------------------------- Pleat
   function pleat() {
     const c = shell(), m = c.m, em = eyeMaterial(paint, [0.03, 0.16, 0.85]); c.eye = em; const bird = joint(c.body), hull = joint(bird, 0, 3.15, 0);
+    const signals = flight(c.group);
+    // An enamel seal and two paper tassels, hinged on her breastbone.
+    const jewel=joint(hull,0,.03,.94);
+    const mount=new Folds(), stone=new Folds();
+    for(const s of [-1,1]) {
+      mount.bar([0,.21,.24],[s*.63,.62,-.23],.044,.083,4)
+        .bar([s*.34,.03,.17],[0,-.42,.15],.043,.057,4)
+        .bar([0,.44,.21],[s*.34,.03,.17],.047,.043,4);
+      stone.face([[0,.33,.21],[s*.27,.03,.18],[0,-.3,.19],[0,.04,.36]]);
+    }
+    put(jewel,mount.make(),m.gold); put(jewel,stone.make(),m.jade);
+    const tassels=[-1,1].map(s=>{
+      const joint9=joint(hull,s*.31,-.28,.92), f=new Folds();
+      f.spike([[0,0,.08],[-.13,-.31,0],[0,-.31,.2],[.13,-.31,0]],[.14*s,-1.0,0]);
+      f.spike([[0,0,.08],[-.11,-.23,.12],[0,-.30,.27],[.11,-.23,.12]],[-.10*s,-.77,.16]);
+      put(joint9,f.make(),m.red);
+      return joint9;
+    });
     // body: a boat of ivory sheet, narrow at the tail, keeled at the chest
     const ring = (z, y, w, h, k = 0.15) => [V(0, y + h, z - k), V(w * 0.72, y + h * 0.55, z), V(w, y - h * 0.10, z + k), V(w * 0.52, y - h * 0.80, z), V(0, y - h * 1.12, z + k * 0.6), V(-w * 0.52, y - h * 0.80, z), V(-w, y - h * 0.10, z + k), V(-w * 0.72, y + h * 0.55, z)];
     put(hull, new Folds().loft([ring(-1.75, -0.18, 0.10, 0.12), ring(-1.1, -0.08, 0.50, 0.42), ring(-0.25, 0.02, 0.74, 0.68), ring(0.55, 0.22, 0.68, 0.72), ring(1.12, 0.52, 0.40, 0.48, 0.06)]).make(), m.ivory);
@@ -224,15 +244,13 @@ export function creatures(paint) {
     const thigh = new Folds().loft([[V(-0.26, 0.15, 0.22), V(0.26, 0.15, 0.22), V(0.24, 0.15, -0.26), V(-0.24, 0.15, -0.26)], [V(-0.09, -1.02, 0.08), V(0.09, -1.02, 0.08), V(0.08, -1.02, -0.08), V(-0.08, -1.02, -0.08)]]).make(), shin = new Folds().bar(V(0, 0, 0), V(0, -1.62, 0), 0.075, 0.058, 6).make();
     const legs = [-1, 1].map(s => { const h = joint(bird, s * 0.40, 2.72, -0.10); put(h, thigh, m.ivory); const k = joint(h, 0, -1.05, 0); put(k, kg, m.gold); put(k, shin, m.gold); const f = joint(k, 0, -1.62, 0); put(f, kg, m.gold, 0, 0.02, 0).scale.setScalar(0.72); put(f, foot, m.gold, 0, -0.20, 0); return { s, h, k, f }; });
     // wings: a folded arm, a gold pivot, and a great concertina that really opens
-    const NP = 18, wings = [-1, 1].map(s => {
+    m.fan = foilMaterial(paint,{vertexColors:true,side:DoubleSide,glowColor:[.75,.19,.045]});
+    const wings = [-1, 1].map(s => {
       const arm = joint(hull, s * 0.58, 0.55, 0.15), hand = joint(arm, s * 1.12, 0.42, 0); put(arm, new Folds().loft([[V(0, 0.26, 0.10), V(0, -0.02, 0.22), V(0, -0.34, 0), V(0, 0, -0.18)], [V(s * 0.55, 0.42, 0.08), V(s * 0.55, 0.16, 0.24), V(s * 0.55, -0.14, 0), V(s * 0.55, 0.14, -0.14)], [V(s * 1.12, 0.58, 0.04), V(s * 1.12, 0.40, 0.17), V(s * 1.12, 0.22, 0), V(s * 1.12, 0.40, -0.10)]]).make(), m.red);
       const q = (w, z) => Array.from({ length: 14 }, (_, i) => V(cos(i * TAU / 14) * w, sin(i * TAU / 14) * w, z)); put(hand, new Folds().loft([q(0.34, 0.14), q(0.31, 0.24)], { flat: 1 }).loft([q(0.22, 0.24), q(0.10, 0.36)], { flat: 1 }).loft([q(0.30, -0.14), q(0.2, -0.24)], { flat: 1 }).make(), m.gold);
-      const F = { red: new Folds(), copper: new Folds(), gold: new Folds() }, G = {}; F.red.flip = F.copper.flip = s < 0;
-      const fill = (open, bend, lift) => { for (const k in F) F[k].clear(); const from = 1.72 + lift, span = mix(0.42, 2.85, open), R = [];
-        for (let i = 0; i <= NP; i++) { const u = i / NP, a = from - span * u, rid = i % 2 ? 1 : -1, len = (3.15 + 0.95 * sin(PI * clamp(u * 1.08 + 0.10)) + (i >= NP - 1 ? 0.5 : 0)) * (i % 2 ? 0.93 : 1.0), z = rid * mix(0.30, 0.15, open), cup = r => -0.10 * r * r * (0.5 + 0.6 * bend) + 0.18 * r * sin(u * 3), P = (r, zz) => V(s * cos(a) * r, sin(a) * r, zz * (0.25 + r / 3.6) + cup(r) * 0.35 - bend * 0.16 * r * u); R.push([P(0.24, z * 0.6), P(len * 0.56, z * 1.25), P(len, z), P(len + 0.10, z)]); }
-        for (let i = 0; i < NP; i++) { const a = R[i], b = R[i + 1], f = i >= NP - 4 && i !== NP - 3 ? F.copper : F.red; f.face([a[0], b[0], b[1], a[1]]); if (i % 2) { f.face([a[1], b[1], b[2]]); f.face([a[1], b[2], a[2]]); } else { f.face([a[1], b[1], a[2]]); f.face([b[1], b[2], a[2]]); } F.gold.face([a[2], b[2], b[3], a[3]]); }
-        for (let i = 0; i <= NP; i += 2) F.gold.bar(R[i][0], R[i][2], 0.026, 0.012, 3); F.gold.bar(R[0][0], R[0][3], 0.05, 0.03, 4); F.gold.bar(R[NP][0], R[NP][3], 0.05, 0.03, 4); for (const k in F) G[k] = F[k].live(G[k]); };
-      fill(0.9, 0, 0); for (const k in F) put(hand, G[k], m[k]).frustumCulled = false; return { s, arm, hand, fill }; });
+      const fill = pinion(hand,m.fan,s);
+      return {s,arm,hand,fill};
+    });
     // neck: folded collars along a living curve
     const pts = Array.from({ length: 6 }, () => new Vector3()), curve = new CatmullRomCurve3(pts), neck = new Folds(), dirv = new Vector3(), at = new Vector3(); let ng = null, nm = null; const NR = 16;
     const bendNeck = () => { neck.clear(); const rings = []; let ux = [1, 0, 0]; for (let i = 0; i <= NR; i++) { const u = i / NR; curve.getPoint(u, at); curve.getTangent(u, dirv); const d = [dirv.x, dirv.y, dirv.z]; ux = unit(sub(ux, d.map(q => q * dot(ux, d)))); const uy = cross(d, ux), r = mix(0.42, 0.215, u ** 0.6) * (1 + 0.03 * (i % 2)); rings.push(Array.from({ length: 6 }, (_, k) => { const a = (k + (i % 2) * 0.5) * TAU / 6; return add(add([at.x, at.y, at.z], ux, cos(a) * r), uy, sin(a) * r * 1.08); })); } neck.loft(rings); ng = neck.live(ng); if (!nm) { nm = put(hull, ng, m.ivory); nm.frustumCulled = false; } };
@@ -241,22 +259,109 @@ export function creatures(paint) {
     put(head, new Folds().loft([H(-0.42, 0.10, 0.17, 0.20), H(-0.10, 0.08, 0.34, 0.36), H(0.24, 0.0, 0.31, 0.30), H(0.55, -0.08, 0.15, 0.17)]).make(), m.ivory);
     put(head, new Folds().spike([V(0, 0.13, 0.50), V(0.16, 0.0, 0.50), V(0.10, -0.10, 0.52), V(-0.10, -0.10, 0.52), V(-0.16, 0.0, 0.50)], V(0, -0.20, 1.95)).make(), m.gold); const jaw = joint(head, 0, -0.10, 0.50); put(jaw, new Folds().spike([V(0.12, 0.02, 0), V(0.09, -0.11, 0.02), V(-0.09, -0.11, 0.02), V(-0.12, 0.02, 0)], V(0, -0.12, 1.36)).make(), m.copper); const tip = joint(head, 0, -0.17, 1.72); c.beak = tip;
     const crown = joint(head, 0, 0.30, -0.02); put(crown, (() => { const f = new Folds(); [[0, 1.05, -0.30, 0.19], [-0.38, 0.88, -0.22, 0.17], [0.38, 0.88, -0.22, 0.17], [-0.64, 0.54, -0.32, 0.14], [0.64, 0.54, -0.32, 0.14]].forEach(([x, y, z, w]) => { const bx = x * 0.42, b = -abs(x) * 0.25; f.spike([V(bx - w, b, 0.14), V(bx, b + 0.05, 0.26), V(bx + w, b, 0.14), V(bx, b, -0.18)], V(x, y, z)); }); return f.face([V(0, 0.02, 0.44), V(0.15, 0.03, 0.18), V(0, 0.16, 0.16), V(-0.15, 0.03, 0.18)]).make(); })(), m.red);
-    for (const s of [-1, 1]) { eye(head, em, s * 0.235, 0.075, 0.165, 0.165, s * 0.72); put(head, new Folds().face([V(s * 0.11, 0.09, 0.47), V(s * 0.38, 0.27, 0.16), V(s * 0.34, 0.33, 0.02), V(s * 0.10, 0.19, 0.36)]).make(), m.red); put(head, new Folds().face([V(s * 0.14, -0.05, 0.42), V(s * 0.375, -0.06, 0.17), V(s * 0.36, -0.13, 0.12), V(s * 0.15, -0.11, 0.40)]).make(), m.ivory); }
+    for (const s of [-1, 1]) { eye(head, em, s * 0.249, 0.073, 0.185, 0.184, s * 0.67); put(head, new Folds().face([V(s * 0.11, 0.09, 0.47), V(s * 0.38, 0.27, 0.16), V(s * 0.34, 0.33, 0.02), V(s * 0.10, 0.19, 0.36)]).make(), m.red); put(head, new Folds().face([V(s * 0.14, -0.05, 0.42), V(s * 0.375, -0.06, 0.17), V(s * 0.36, -0.13, 0.12), V(s * 0.15, -0.11, 0.40)]).make(), m.ivory); }
+    // Five gold vein tips are part of the moving crown, not billboards.
+    const filigree=new Folds();
+    for (const [x,y,z] of [[0,1.05,-.30],[-.38,.88,-.22],[.38,.88,-.22],[-.64,.54,-.32],[.64,.54,-.32]]) {
+      filigree.bar([x*.42,-abs(x)*.25+.05,.27],[x,y,z],.031,.012,4);
+      filigree.spike([[x-.066,y-.052,z],[x,y-.052,z+.072],[x+.066,y-.052,z],[x,y-.052,z-.072]],[x,y+.115,z]);
+    }
+    put(crown,filigree.make(),m.gold);
+    // Combine fixed parts at each joint once. The eye spheres and moving
+    // foil remain independent. Preserve paper creases and flat normals.
+    function combineSheets(parent, material) {
+      const parts=parent.children.filter(c=>c.isMesh && c.material===material);
+      if(parts.length<2) return;
+      const merged=new Folds();
+      for(const o of parts) {
+        o.updateMatrix();
+        const attrs=o.geometry.clone().applyMatrix4(o.matrix).attributes;
+        merged.p.push(...attrs.position.array);
+        merged.e.push(...attrs.edge.array);
+        merged.n.push(...attrs.normal.array);
+        parent.remove(o);
+      }
+      put(parent,merged.make(),material);
+    }
+    combineSheets(head,m.red);
+    combineSheets(head,m.ivory);
+    for (const {k,f} of legs) {
+      combineSheets(k,m.gold);
+      combineSheets(f,m.gold);
+    }
+    // Only silhouette parts need another submission to the sun map.
+    // Eyes, jewels and overlapping accents cast inside the larger sheets.
+    bird.traverse(o=>{
+      if(o.isMesh && (o.parent===jewel || o.geometry.index || o.geometry.attributes.position.count<32))
+        o.castShadow=false;
+    });
     // the loose strip in her beak
     const NS = 9, foil = new Folds(); foil.flip = true; let fg = null, fm = null; const a = new Vector3(), end = new Vector3();
-    const strip = (t, e) => { foil.clear(); c.group.updateMatrixWorld(true); tip.getWorldPosition(a); c.body.worldToLocal(a); const pull = ease(e.pull || 0), to = e.to; if (to) end.set(to.x, to.y, to.z); else end.set(-3.6 - 0.5 * sin(t * 0.7), 0.5, 3.3 + 0.3 * sin(t * 0.9)); const E = [], L = 1 - pull;
-      for (let i = 0; i <= NS; i++) { const u = i / NS, px = mix(a.x, end.x, u) + L * 0.35 * sin(u * 6 - t * 2.0) * u, py = mix(a.y, end.y, u) - L * sin(PI * u) + L * 0.22 * sin(u * 8 - t * 2.6) * u, pz = mix(a.z, end.z, u) + L * 0.3 * cos(u * 5 - t * 1.7) * u, w = 0.08 + 0.46 * min(1, u * 3.2) * (1 - 0.5 * u ** 4), k = (i % 2 ? 1 : -1), f = 0.26 * (1 - 0.6 * pull) * min(1, u * 4); E.push([V(px - w, py + k * f, pz + k * f * 1.2), V(px + w, py + k * f * 0.2 + 0.2 * w, pz - k * f)]); }
+    const strip = (t, e, q, p) => {
+      foil.clear();
+      c.group.updateMatrixWorld(true);
+      tip.getWorldPosition(a);
+      c.body.worldToLocal(a);
+      const pull = ease(e.pull || 0), to = e.to;
+      if (q?.target) {
+        // Carry the next ribbon ABOVE the matching brass post. It dips to
+        // meet the player during the flight. A fresh strip peels off the bill
+        // as soon as the previous one has been secured at its own post.
+        const h=q.target, land=p.mode==='ride' && !p.latched ? ease(clamp(p.modeAge/.47)):0;
+        const appear=ease(clamp((p.t-q.tiedAt)/.8));
+        end.set(h.x,h.y + (1-land)*(1.43+.19*sin(t*2)), -h.s);
+        c.body.worldToLocal(end);
+        end.lerp(a,1-appear);
+      } else if (to) end.set(to.x, to.y, to.z);
+      else end.set(-3.6 - .5*sin(t*.7),.5,3.3 + .3*sin(t*.9));
+      const E = [], L = 1 - pull;
+      for (let i = 0; i <= NS; i++) { const u = i / NS, px = mix(a.x, end.x, u) + L * 0.35 * sin(u * 6 - t * 2.0) * u, py = mix(a.y, end.y, u) - L * sin(PI * u) + L * 0.22 * sin(u * 8 - t * 2.6) * u, pz = mix(a.z, end.z, u) + L * 0.3 * cos(u * 5 - t * 1.7) * u, w = 0.058 + 0.266 * min(1, u * 3.2) * (1 - 0.5 * u ** 4), k = (i % 2 ? 1 : -1), f = 0.26 * (1 - 0.6 * pull) * min(1, u * 4); E.push([V(px - w, py + k * f, pz + k * f * 1.2), V(px + w, py + k * f * 0.2 + 0.2 * w, pz - k * f)]); }
       for (let i = 0; i < NS; i++) { const p = E[i], q = E[i + 1]; if (i % 2) foil.face([p[0], p[1], q[1]]).face([p[0], q[1], q[0]]); else foil.face([p[0], p[1], q[0]]).face([p[1], q[1], q[0]]); } fg = foil.live(fg); if (!fm) { fm = put(c.body, fg, m.red); fm.frustumCulled = false; } };
-    let warn = 0, cast = 0, joy = 0;
-    c.pose = (t, e, dt = 1 / 60) => {
+    let warn=0, cast=0, joy=0, bank=0, lift=0, bob=0, gaze=0;
+    c.pose = (t, e, dt = 1/60, p=null) => {
+      const q=p?.boss ? p.pleat:null, stage=q?.stage, a=p?.atk;
+      const ribbon=q ? p.t-q.tiedAt:9;
+      const relief=ribbon<1.6 ? sin(PI*clamp(ribbon/1.6)) : 0;
+      const stroke=a?clamp((a.t-a.lead+.15)/.64):0;
+      const sweep=a?.kind==='wing', throw9=a?.kind==='darts', crease=a?.kind==='wave';
+      const side=stage==='sweep' ? -1 : stage==='wing' ? 1:0;
+      const tap=sin(stroke*PI);
+      const lookAt=q?clamp((p.x+.2*p.vx)*.107,-.73,.73):0;
+      gaze+=(lookAt-gaze)*(1-Math.exp(-dt*6.3));
+      bank+=((side*(sweep?(.88*tap-.38*warn):.13)+.27*gaze+.25*relief)-bank)*(1-Math.exp(-dt*7.7));
+      lift+=((relief*.39+(crease?.27*tap:0)+(p?.won?.63+.24*sin(t*6):0))-lift)*(1-Math.exp(-dt*5));
+      bob+=(((throw9?.41:0)*tap + relief*.19)-bob)*(1-Math.exp(-dt*12));
       const k = 1 - Math.exp(-dt * 12); warn += ((e.warn || 0) - warn) * k; cast += ((e.cast || 0) - cast) * min(1, k * 2); joy += ((e.joy || 0) - joy) * k * 0.6; c.group.visible = true; lit(m, 0.35 * warn); for (const q in m) if (m[q].own?.uFlash) m[q].own.uFlash.value *= 0.88; const freed = e.freed || 0, strain = (1 - freed / 3) * (1 - joy), b = t * (1.5 + 1.2 * strain), breath = sin(b), step = joy * sin(t * 6);
-      bird.rotation.set(0.05 * breath * strain - 0.10 * warn + 0.24 * cast, 0.52 + 0.05 * sin(t * 0.6), 0.03 * sin(b * 0.7) + 0.05 * step); bird.position.set(0.06 * strain * sin(t * 9), 0.05 * breath + 0.18 * abs(step) * joy, 0);
-      const flap = joy * 0.35 * sin(t * 5); for (const { s, arm, hand, fill } of wings) { const w = s > 0 ? 0 : 0.7, f = sin(b - w), open = clamp(mix(0.80 + 0.10 * f, 0.97, warn) - 0.42 * cast + 0.1 * joy + flap * 0.5); fill(open, 0.5 * f + 1.2 * cast - 0.8 * warn + flap, 0.12 * f + 0.22 * warn - 0.5 * cast + flap * 0.4 + (s < 0 ? 0.10 : -0.12)); arm.rotation.set(0, s * (0.24 - 0.30 * warn + 0.75 * cast) - 0.52, s * (0.16 * f + 0.28 * warn - 0.30 * cast + flap + (s < 0 ? 0.16 : 0))); hand.rotation.set(-0.06 * f, -s * (0.10 + 0.35 * warn - 0.55 * cast), s * 0.08 * f); }
-      const tug = strain * (0.6 + 0.4 * sin(t * 3.1)), dip = (e.nod || 0) + 0.35 * cast - 0.18 * warn, trn = e.turn || 0; [[0, 0.42, 0.95], [-0.10, 1.12, 1.42 + 0.15 * cast], [-0.62, 2.20, 1.10 - 0.25 * warn], [-0.62, 3.35 - 0.1 * dip, 0.80 - 0.35 * warn + 0.4 * cast], [0.02 + trn * 0.2, 3.98 - 0.25 * dip, 1.16 - 0.35 * warn + 0.75 * cast], [0.50 + trn * 0.45, 3.52 - 0.62 * dip - 0.14 * tug, 1.66 - 0.35 * warn + 1.05 * cast - 0.08 * tug]].forEach((q, i) => pts[i].set(q[0], q[1] + 0.03 * sin(b - i), q[2])); bendNeck();
-      head.position.copy(pts[5]); head.rotation.set(0.42 + 0.7 * dip + 0.06 * tug * sin(t * 7) - 0.3 * joy, trn * 1.1 - 0.95, 0.10 * sin(t * 0.8) + 0.14 * strain * sin(t * 1.9)); jaw.rotation.x = 0.06 + 0.05 * strain + 0.30 * warn + 0.5 * cast + 0.4 * joy * max(0, sin(t * 9)); crown.rotation.x = -0.10 - 0.30 * warn + 0.05 * sin(b * 1.3) + 0.2 * cast; crown.scale.setScalar(1 + 0.12 * warn); look(em, trn * 0.4, -0.15 - 0.2 * strain); lid(em, joy > 0.5 ? 0.12 : 0.28 + 0.10 * warn);
+      bird.rotation.set(.05*breath*strain-.1*warn+.24*cast + .18*bob,
+        .46+.05*sin(t*.6)+.23*gaze+.22*bank, .03*sin(b*.7)+.05*step-.28*bank);
+      bird.position.set(.04*strain*sin(t*8)+.26*bank, .05*breath+.18*abs(step)*joy + lift, .22*tap);
+      jewel.rotation.z=.08*sin(2.3*t) - bank*.26;
+      tassels.forEach((j,i)=>{
+        j.rotation.x=.09*sin(t*4+i)+.23*warn-.73*cast-.32*relief;
+        j.rotation.z=.16*sin(t*2.4+i*.56)+.51*bank+(i?1:-1)*(.16+.31*tap);
+      });
+      const flap=joy*.38*sin(t*5.8), wingbeat=(crease?.51:0)*tap;
+      for(const {s,arm,hand,fill} of wings) {
+        const f=sin(b-(s>0?0:.7)), drive=side===s ? 1:.25;
+        const thrust=drive*tap*(sweep?1:.3), fold=throw9 ? .27*tap : 0;
+        const open=clamp(mix(.78+.105*f,.98,warn)-.27*cast-.26*thrust+.11*joy+flap*.45-fold);
+        fill(open,.48*f+1.1*cast-.81*warn+flap+.37*thrust,
+          .12*f+.22*warn-.46*cast+flap*.43+(s<0?.11:-.12)+.28*relief);
+        arm.rotation.set(.18*wingbeat,s*(.22-.29*warn+.65*cast+.49*thrust)-.46,
+          s*(.15*f+.3*warn-.24*cast+flap+(s<0?.15:0)+.42*relief-.22*thrust));
+        hand.rotation.set(-.055*f+.23*thrust,-s*(.09+.32*warn-.51*cast-.23*thrust),s*(.09*f+wingbeat));
+      }
+      const tug = strain * (0.6 + 0.4 * sin(t * 3.1)), dip = (e.nod || 0) + .35 * cast - .18 * warn - .62 * relief + bob, trn = (e.turn || 0)*.64 + .30*gaze; [[0, 0.42, 0.95], [-0.10, 1.12, 1.42 + 0.15 * cast], [-0.62, 2.20, 1.10 - 0.25 * warn], [-0.62, 3.35 - 0.1 * dip, 0.80 - 0.35 * warn + 0.4 * cast], [0.02 + trn * 0.2, 3.98 - 0.25 * dip, 1.16 - 0.35 * warn + 0.75 * cast], [0.50 + trn * 0.45, 3.52 - 0.62 * dip - 0.14 * tug, 1.66 - 0.35 * warn + 1.05 * cast - 0.08 * tug]].forEach((q, i) => pts[i].set(q[0], q[1] + 0.03 * sin(b - i), q[2])); bendNeck();
+      head.position.copy(pts[5]); head.rotation.set(0.42 + 0.7 * dip + 0.06 * tug * sin(t * 7) - 0.3 * joy, trn * .83 - .77, bank * .32 + .10 * sin(t * 0.8) + 0.14 * strain * sin(t * 1.9)); jaw.rotation.x = 0.06 + 0.05 * strain + 0.30 * warn + 0.5 * cast + 0.4 * joy * max(0, sin(t * 9)); crown.rotation.x = -0.10 - 0.30 * warn + 0.05 * sin(b * 1.3) + 0.2 * cast; crown.scale.setScalar(1 + 0.12 * warn); const blinkTime=(t+.31)%3.74, blink=1-clamp(abs(blinkTime-.12)/.105);
+      look(em,clamp(.39*gaze+.54*trn+.08*sin(t*1.7),-.63,.63),-.22-.12*strain+.35*relief);
+      lid(em,max(blink,.16+.14*warn+.34*relief+.27*joy));
       for (const { j, s } of tk) j.rotation.set(0.24 - 0.10 * breath - 0.35 * warn - abs(s) * 0.02, s * (0.12 + 0.05 * breath + 0.05 * warn), 0);
       for (const { s, h, k: kn, f } of legs) { const up = s > 0 ? clamp(0.9 * warn * (1 - cast) + joy * max(0, step)) : joy * max(0, -step), brace = strain * 0.10 * s; h.rotation.set(0.38 - 1.05 * up + 0.12 * brace, 0, s * 0.04); kn.rotation.x = -0.55 + 1.75 * up; f.rotation.x = 0.17 - 0.35 * up; h.position.z = -0.10 + 0.35 * brace; }
-      strip(t, e); fm.visible = !e.loose; };
+      const loose = !e.loose && !p?.won && (!q || !!q.target);
+      if (loose) strip(t,e,q,p);
+      if (fm) fm.visible = loose;
+      signals(p,t);
+    };
     return c;
   }
   // Cranelet: Pleat's chick, a palm of ivory paper with a red cap and wings too quick for it.

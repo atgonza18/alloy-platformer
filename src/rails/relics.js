@@ -13,7 +13,7 @@ export const GT = { stir: 0.9, lift: 1.0, bloom: 2.6, clasp: 3.3, born: 3.6, ban
 export const SUN = PAINT.SUN; // one object: it moves to the evening in the middle of the tunnel
 export const here_ = (p, o, gone = p.drain > 0.02 ? 1 : 0) => { try { if (p.has) return p.has(o); } catch { /* the plain rule below */ } return (o.state === undefined || o.state === gone) && (!o.needs || !p.met || p.met(o.needs)); };
 // Stuffs come from WORLD's paint box
-const TN = PAINT.TONES, C = { ...TN, lamp: { tone: [1.0, 0.70, 0.34], metal: 0, rough: 2.6, kind: 7 }, ember: { tone: [1.0, 0.40, 0.08], metal: 0, rough: 2.8, kind: 7 }, snow: { tone: [0.86, 0.91, 1.0], metal: 0, rough: 0.8, kind: 14 }, cloth: TN.velvet };
+const TN = PAINT.TONES, C = { ...TN, slotlight: { tone: [0.10, 0.84, 1.0], metal: 0, rough: 1.68, kind: 7 }, lamp: { tone: [1.0, 0.70, 0.34], metal: 0, rough: 2.6, kind: 7 }, ember: { tone: [1.0, 0.40, 0.08], metal: 0, rough: 2.8, kind: 7 }, snow: { tone: [0.86, 0.91, 1.0], metal: 0, rough: 0.8, kind: 14 }, cloth: TN.velvet };
 const PLAIN = `${BEND} varying vec2 q; void main(){ q = uv; vec4 w = modelMatrix * vec4(position, 1.); w.xyz = bent(w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const N3 = 'float h3(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); } float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }';
 const N2 = 'float h2(vec2 p){ p = fract(p * vec2(.3183, .3678) + .11); p += dot(p, p + 19.19); return fract(p.x * p.y * 43.7); } float n2(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }';
@@ -86,16 +86,20 @@ void main(){ float d9 = gone(); if (d9 > 0.) discard; vec3 N = normalize(vN2), V
   const pose = { t: 0, phase: 0, run: 0, air: 0, airTime: 0, jumping: false, grounded: true, form: 0, vy: 0, roll: 0, charge: 0, hasPack: false, wave: 0, attack: 0, cheer: 0, mag: 0, slam: 0, boost: 0, mass: 0, hang: 0 };
   // A film of his run and of his leap, for the crowd of the last minute in the scene
   const J = him.uniforms.uJoints, live = J.value, film = [], copy = () => ({ J: live.map(m => m.clone()) }); const N = touch ? 6 : 8; for (let i = 0; i < 4; i++) him.update(1 / 30, { ...pose, run: 1, phase: 0 }); for (let i = 0; i < N; i++) { him.update(1 / 30, { ...pose, run: 1, phase: i / N * TAU, t: i }); film.push(copy()); } him.update(1 / 30, { ...pose, air: 1, grounded: false, jumping: true, vy: 5, airTime: 0.1 }); for (let i = 0; i < 6; i++) him.update(1 / 30, { ...pose, air: 1, grounded: false, jumping: true, vy: 5 - i, airTime: 0.1 + i / 30, cheer: 0.6 }); film.push(copy()); for (let i = 0; i < 30; i++) him.update(1 / 30, pose);
-  const M = touch ? 7 : 14, crowd = Array.from({ length: M }, () => { const m = new Mesh(him.mesh.geometry, glass); m.frustumCulled = false; m.renderOrder = 4; m.visible = false; m.userData = { f: 0, k: 1, h: V() }; m.onBeforeRender = () => { J.value = film[m.userData.f].J; own.uForm.value = m.userData.k; own.uHeart.value.copy(m.userData.h); glass.uniformsNeedUpdate = true; }; m.onAfterRender = () => { J.value = live; glass.uniformsNeedUpdate = true; }; scene.add(m); return m; });
+  const M = touch ? 4 : 6, crowd = Array.from({ length: M }, () => { const m = new Mesh(him.mesh.geometry, glass); m.frustumCulled = false; m.renderOrder = 4; m.visible = false; m.userData = { f: 0, k: 1, h: V() }; m.onBeforeRender = () => { J.value = film[m.userData.f].J; own.uForm.value = m.userData.k; own.uHeart.value.copy(m.userData.h); glass.uniformsNeedUpdate = true; }; m.onAfterRender = () => { J.value = live; glass.uniformsNeedUpdate = true; }; scene.add(m); return m; });
   return { him, body, spin, own, pose, crowd, film, glass, N };
 }
 // ---------------------------------------------------------------- the Aftercast Cuff. Its hole runs along y; the hourglass sits on the +z side; two halves on a hinge
 export function cuffOf(T, paint) {
   const g = new Group(), A = new Group(), B = new Group(), mat = PAINT.metalMaterial(paint, { solid: true }), t = dress, band = (y, a, l) => t(lathe([[0.232, -0.055], [0.262, -0.066], [0.300, -0.058], [0.310, -0.036], [0.298, -0.026], [0.298, 0.026], [0.310, 0.036], [0.300, 0.058], [0.262, 0.066], [0.232, 0.055], [0.232, -0.055]].reverse(), 22, a, l).translate(0, y, 0), 'brass'), rivets = (y, a0) => [0.35, 1.2, 1.95, 2.8].map(a => t(ball(0.022, 9).translate(sin(a0 + a) * 0.300, y, cos(a0 + a) * 0.300), 'gold')), curls = (y, a0) => [0.75, 1.55, 2.4].flatMap((a, i) => [t(ring(0.024, 0.0055, 12, 5, 4.6).rotateZ(i * 1.2).translate(0, 0, 0.300).rotateY(a0 + a).translate(0, y, 0), 'gold'), t(ring(0.016, 0.005, 10, 5, 4.4).rotateZ(2 + i).translate(0, 0, 0.300).rotateY(a0 + a + 0.16).translate(0, y, 0), 'gold')]), post = a => { const x = sin(a) * 0.27, z = cos(a) * 0.27; return [t(rod(0.026, 0.40, 12).translate(x, 0, z), 'brass'), t(ball(0.036, 10).translate(x, 0.12, z), 'gold'), t(ball(0.036, 10).translate(x, -0.12, z), 'gold')]; };
-  const mk = a0 => join([band(0.215, a0, PI), band(-0.215, a0, PI), ...rivets(0.215, a0), ...rivets(-0.215, a0), ...curls(0.215, a0), ...curls(-0.215, a0), ...post(a0 + 0.55), ...post(a0 + PI - 0.55)]);
+  const inlay = a => [-1, 1].flatMap(f => [
+    t(lathe([[0.301, -0.017], [0.303, 0], [0.301, 0.017]], 20, a, PI).translate(0, f * 0.215, 0), 'teal'),
+    t(flatRing(0.301, 0.008, 20, 4, PI).rotateY(a + PI / 2).translate(0, f * 0.255, 0), 'gold')
+  ]);
+  const mk = a0 => join([...inlay(a0), band(0.215, a0, PI), band(-0.215, a0, PI), ...rivets(0.215, a0), ...rivets(-0.215, a0), ...curls(0.215, a0), ...curls(-0.215, a0), ...post(a0 + 0.55), ...post(a0 + PI - 0.55)]);
   const a = new Mesh(join([mk(-PI / 2), ...[-1, 1].flatMap(e => [t(rod(0.165, 0.05, 26).translate(0, e * 0.215, 0.335), 'brass'), t(flatRing(0.160, 0.016, 26, 6).translate(0, e * 0.190, 0.335), 'gold'), t(lathe([[0.02, 0.05], [0.06, 0.035], [0.10, 0]], 16).scale(1, e, 1).translate(0, e * 0.24, 0.335), 'gold')])]), mat), b = new Mesh(mk(PI / 2), mat); a.castShadow = b.castShadow = true; A.add(a); B.add(b); B.position.x = -0.27; b.position.x = 0.27; g.add(A, B);
   const prof = (k = 1) => { const P = []; for (let i = 0; i <= 24; i++) { const y = i / 24 * 2 - 1, r = 0.020 + 0.122 * pow01(abs(y)); P.push(new Vector2(r * k, y * 0.185)); } return P; }, pow01 = v => Math.sin(min(1, v * 1.15) * PI / 2) ** 1.25 * (v > 0.9 ? sqrt(max(0, 1 - ((v - 0.9) / 0.14) ** 2)) : 1);
-  const u = { uK: { value: 1 }, uGlow: { value: 1 }, uTime: T }, sand = new Mesh(new LatheGeometry(prof(0.90), 20), new ShaderMaterial({ side: DoubleSide, uniforms: u, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform float uK, uGlow, uTime; varying vec3 vP; ${N2} void main(){ float y = vP.y / .185, r = length(vP.xz) / .13, top = .80 * uK - .10 * (1. - r) * step(.02, uK), low = -1. + .82 * (1. - uK) + .16 * (1. - r) * step(uK, .985); bool in_ = y > 0. ? y < top : y < low; if (!in_ && !(r < .10 && uK > .02 && uK < .99)) discard; float g = h2(floor(vec2(atan(vP.x, vP.z) * 26., vP.y * 260. + uTime * 34.))); vec3 c = vec3(.02, .70, 1.05) * (.7 + .9 * g) + vec3(.5, 1.6, 1.7) * step(.93, g); if (!gl_FrontFacing) c = vec3(.25, 1.35, 1.6) * (.8 + .4 * g); gl_FragColor = vec4(c * uGlow, 1.); }` })); sand.position.z = 0.335; A.add(sand);
+  const u = { uK: { value: 1 }, uGold: { value: 0 }, uGlow: { value: 1 }, uTime: T }, sand = new Mesh(new LatheGeometry(prof(0.90), 20), new ShaderMaterial({ side: DoubleSide, uniforms: u, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform float uK, uGold, uGlow, uTime; varying vec3 vP; ${N2} void main(){ float y = vP.y / .185, r = length(vP.xz) / .13, top = .80 * uK - .10 * (1. - r) * step(.02, uK), low = -1. + .82 * (1. - uK) + .16 * (1. - r) * step(uK, .985); bool in_ = y > 0. ? y < top : y < low; if (!in_ && !(r < .10 && uK > .02 && uK < .99)) discard; float g = h2(floor(vec2(atan(vP.x, vP.z) * 26., vP.y * 260. + uTime * 34.))); vec3 c = vec3(.02, .70, 1.05) * (.7 + .9 * g) + vec3(.5, 1.6, 1.7) * step(.93, g); if (!gl_FrontFacing) c = vec3(.25, 1.35, 1.6) * (.8 + .4 * g); c = mix(c, vec3(1.9, .78, .09) * (.7 + .8 * g), uGold); gl_FragColor = vec4(c * uGlow, 1.); }` })); sand.position.z = 0.335; A.add(sand);
   const glassM = new Mesh(new LatheGeometry(prof(), 24), new ShaderMaterial({ ...COVER, uniforms: { uSunD: { value: SUN } }, vertexShader: 'varying vec3 vN, vV; void main(){ vec4 p = modelMatrix * vec4(position, 1.); vN = mat3(modelMatrix) * normal; vV = cameraPosition - p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `uniform vec3 uSunD; varying vec3 vN, vV; void main(){ vec3 N = normalize(vN), V = normalize(vV), R = reflect(-V, N); float f = pow(1. - abs(dot(N, V)), 2.6); vec3 c = vec3(.45, .8, 1.) * f * .9 + vec3(3.) * pow(max(0., dot(R, uSunD)), 60.) + vec3(.9, 1., 1.1) * smoothstep(.55, .9, R.y) * .22; gl_FragColor = vec4(c, f * .35 + .04); }` })); glassM.position.z = 0.335; glassM.renderOrder = 5; A.add(glassM);
   return { group: g, A, B, u, mat, open(k) { B.rotation.y = 1.9 * k; A.position.x = 0.10 * k; } };
 }
@@ -110,7 +114,7 @@ function oldLine(scene, paint, touch, flares, T) {
   const E = []; for (const e of [-1, 1]) { let a = V(e * 1.9, -0.15, 0.1); for (let i = 1; i < 7; i++) { const k = i / 6, b = V(e * (1.9 + 0.5 * k * k), -0.15 - 2.6 * k * k * (e > 0 ? 1 : 0.6), -3.4 * k); E.push(t(beam(a, b, 0.15, 0.15, 6), 'steel')); a = b; } E.push(t(box(0.5, 0.8, 1.6).rotateX(-0.25).translate(e * 2.5, -1.05, -0.6), 'bronze'), t(rod(0.09, 3.6, 10).translate(e * 3.5, 1.2, 0.6), 'cream'), t(ball(0.34, 14).translate(e * 3.5, 3.15, 0.6), 'redlamp'), t(ring(0.42, 0.07, 20, 6).translate(e * 3.5, 3.15, 0.6), 'gold'), t(box(0.3, 0.3, 1.4).translate(e * 3.2, -0.45, 0.6), 'bronze')); for (let i = 0; i < 4; i++) E.push(t(box(1.0, 0.34, 0.07).translate(e * (3.0 - i * 0.62) - e * 0.1, 2.1 - i * 0.14, 0.66).rotateZ(0), i % 2 ? 'cream' : 'red')); }
   for (let i = 0; i < 5; i++) E.push(t(box(2.4 + (i % 3) * 0.7, 0.2, 0.5).rotateY(0.3 * (i - 2)).rotateZ(0.25 * (i % 2 ? 1 : -1)).rotateX(-0.2 * i).translate((i % 2 ? 1 : -1) * 0.9, -0.5 - 0.35 * i, -0.5 - i * 0.42), 'sleeper'));
   const end = new Mesh(join(E), mat); end.frustumCulled = false; scene.add(end); const o = new Object3D();
-  return { frame(p, cam, time) { const on = p.drain > 0.62 && hypot(cam.position.x, cam.position.z + court.s) < 260; m.visible = on; end.visible = false; if (!on) return; const brk = p.breakS === undefined || !p.boss && !p.won ? 1e6 : p.breakS, off = (p.line || 0) % LEN; let n = 0; for (let i = 0; i <= N && n < N; i++) { const a = max(S0, S0 + i * LEN - off), b = min(S0 + (i + 1) * LEN - off, brk); if (b - a < 0.05) continue; o.position.set(0 + court.x, Y, -a); o.scale.set(1, 1, (b - a) / LEN); o.updateMatrix(); m.setMatrixAt(n++, o.matrix); } m.count = n; m.instanceMatrix.needsUpdate = true;
+  return { frame(p, cam, time) { const on = p.drain > 0.62 && hypot(cam.position.x, cam.position.z + court.s) < 260; m.visible = on; end.visible = false; if (!on) return; const brk = p.breakS === undefined || !p.boss && !p.won ? 1e6 : p.breakS, off = (p.line || 0) % LEN; let n = 0; for (let i = 0; i <= N && n < N; i++) { const a = max(S0, S0 + i * LEN - off), b = min(S0 + (i + 1) * LEN - off, brk); if (a>brk) break; if (b - a < 0.05) continue; o.position.set(0 + court.x, Y, -a); o.scale.set(1, 1, (b - a) / LEN); o.updateMatrix(); m.setMatrixAt(n++, o.matrix); } m.count = n; m.instanceMatrix.needsUpdate = true;
       if (brk < 1e5) { const d = brk - S0; end.visible = d < N * LEN; end.position.set(court.x, Y, -brk); if (d < 900) for (const e of [-1, 1]) flares.put(court.x + e * 3.5, Y + 3.15, -brk + 0.6, 1.6 + d * 0.022, 3.2, 0.16, 0.08, 0.35 + 0.65 * max(0, sin(time * 5 + (e > 0 ? PI : 0)))); } } };
 }
 
@@ -147,7 +151,69 @@ export function makeRelics(scene, paint, fx, touch, stage = {}) {
   const doors = [...gates, ...plugs].filter(g => g.kind !== 'ledge').map(q => { const along = q.axis === 'x' ? 'd' : 'w', w = q[along] || q.w || 3, y = q.y0 ?? q.y, h = (q.high || (q.y1 ? q.y1 - y : 4.6)), th = q.thick || (q.axis === 'x' ? q.w : q.d) || 0.8, c = q.kind === 'slot' ? q.clear ?? 0.62 : 0, P = [], n = max(1, round(w / 1.6)); let seed = floor(abs(q.x * 7 + q.s * 3)) + 1; const R = () => (seed = seed * 16807 % 2147483647 || 1) / 2147483647;
     if (q.kind === 'crate') { for (let y0 = 0; y0 < h - 0.3;) { const hh = min(h - y0, 0.85 + 0.45 * R()), k = max(1, n + (R() < 0.5 ? 0 : 1)); for (let i = 0; i < k; i++) { const ww = w / k * 0.96, x = (i + 0.5) / k * w - w / 2, dz = (R() - 0.5) * 0.14, C1 = ['cherry', 'leather', 'pine', 'navy', 'cream', 'oak'][floor(R() * 6)]; P.push(t(box(ww, hh * 0.96, th * 0.86).translate(x, y0 + hh / 2, dz), C1)); for (const e of [-1, 1]) for (const f of [-1, 1]) P.push(t(box(0.10, hh * 0.97, 0.10).translate(x + e * (ww / 2 - 0.03), y0 + hh / 2, dz + f * (th * 0.43 - 0.02)), 'brass')); for (const v of [0.28, 0.72]) P.push(t(box(0.10, hh * 0.985, th * 0.88).translate(x + (v - 0.5) * ww, y0 + hh / 2, dz), 'leather', 0.6)); for (const f of [-1, 1]) P.push(t(box(ww * 0.98, 0.05, 0.04).translate(x, y0 + hh * 0.62, dz + f * th * 0.44), 'brass'), t(ring(0.13, 0.03, 14, 6, PI).rotateX(PI).translate(x, y0 + hh * 0.56, dz + f * (th * 0.45 + 0.02)), 'gold')); } y0 += hh; } }
     else if (q.kind === 'knot') { for (let i = 0; i < 16; i++) { const a = R() * TAU, b = a + 2 + R() * 2, r = w * 0.52; P.push(t(beam(V(clamp(cos(a) * r, -w / 2, w / 2), clamp(h / 2 + sin(a) * h * 0.6, 0.7, h), (R() - 0.5) * th * 0.5), V(clamp(cos(b) * r, -w / 2, w / 2), clamp(h / 2 + sin(b) * h * 0.6, 0.7, h), (R() - 0.5) * th * 0.5), 0.09, 0.09, 6).scale(1, 1, 1), i % 3 ? 'leather' : 'cloth')); } P.push(t(box(0.7, 0.6, 0.24).translate(0, h * 0.55, 0), 'brass'), t(box(0.4, 0.3, 0.3).translate(0, h * 0.55, 0), 'iron')); }
-    else if (q.kind === 'slot') { const sl = max(3, round((h - c) / 0.34)); for (let i = 0; i < sl; i++) P.push(t(box(w - 0.1, (h - c) / sl * 0.9, th * 0.34).translate(0, c + (i + 0.5) * (h - c) / sl, 0), i % 2 ? 'cherry' : 'cream')); P.push(t(box(w, 0.16, th * 0.5).translate(0, c + 0.08, 0), 'brass'), t(rod(th * 0.34, w + 0.1, 16).rotateZ(PI / 2).translate(0, h, 0), 'gold')); for (const e of [-1, 1]) P.push(t(box(0.18, h, th * 0.6).translate(e * w / 2, h / 2, 0), 'brass')); }
+    else if (q.kind === 'slot') {
+      // Caboose air lock. Slats, brass guide shoes, a winged droplet in
+      // relief and a lit sill all share the shutter's one existing mesh.
+      const sl = 8, sh = (h - c) / sl, cy = (c + h) * 0.5, r = min(1.36, w * 0.17), side = w / 2;
+      const plate = (x, y, z, W, H, D, key, tone = 1) => P.push(t(box(W, H, D).translate(x, y, z), key, tone));
+      const relief = (points, z, d, key, bevel = 0) => P.push(t(extrude(points, d, bevel).translate(0, cy, z), key));
+      const disc = (radius, z, depth, key) => P.push(t(rod(radius, depth, 32).rotateX(PI / 2).translate(0, cy, z), key));
+      plate(0, cy, 0, w, h - c, 0.20, 'lacquer');
+      for (let j = 0; j < sl; j++) {
+        const yy = c + (j + 0.5) * sh;
+        plate(0, yy, 0, w - 0.16, sh * 0.93, 0.34, 'cherry', 0.85 + R() * 0.3);
+        plate(0, yy - sh * 0.42, 0.17, w - 0.23, 0.036, 0.038, 'bronze', 0.64);
+      }
+      // Streamlined double-sided guides, with an inset cap and three raised rivets.
+      for (const f of [-1, 1]) {
+        const x = (side - 0.07) * f;
+        plate(x, h / 2, 0, 0.36, h, 0.68, 'bronze');
+        plate(x, h / 2, 0, 0.182, h, 0.72, 'gold');
+        plate(x, 0.18, 0, 0.53, 0.36, 0.82, 'iron');
+        plate(x, h * 0.51, 0.36, 0.096, h * 0.83, 0.02, 'cherry');
+        for (const v of [0.17, 0.52, 0.88]) P.push(t(rod(0.093, 0.11, 6).rotateX(PI / 2).translate(x, h * v, 0.395), 'brass'));
+        for (let j = 0; j < 3; j++) {
+          const y = 0.69 - j * 0.43, end = side - 0.77 - j * 0.53;
+          relief([[f * 0.96, y], [f * end, y + 0.21], [f * (end - 0.32), y - 0.14],
+            [f * 0.96, y - 0.32]], 0.185, 0.05, 'cream', 0.018);
+          relief([[f * 1.24, y - 0.04], [f * (end - 0.18), y + 0.13],
+            [f * (end - 0.31), y + 0.035]], 0.239, 0.018, 'gold');
+        }
+        for (const y of [c + 0.48, h - 0.48]) {
+          plate(0, y, f * 0.181, w - 0.28, 0.076, 0.045, 'brass');
+          plate(0, y + 0.116, f * 0.181, w - 0.28, 0.022, 0.044, 'cream');
+        }
+        const collar = (xx, radius, width, k) =>
+          P.push(t(rod(radius, width, 14).rotateZ(PI / 2).translate(xx * f, h, 0), k));
+        collar(side - 0.17, 0.424, 0.41, 'bronze');
+        collar(side - 0.46, 0.389, 0.14, 'gold');
+        collar(side - 0.64, 0.365, 0.12, 'brass');
+        for (let j = 0; j < 3; j++) {
+          const x = f * (side - 1.17), y = -0.53 - 0.27 * j;
+          relief([[x - 0.42, y], [x, y - 0.17], [x + 0.42, y], [x + 0.42, y - 0.12],
+            [x, y - 0.31], [x - 0.42, y - 0.12]], 0.187, 0.045, j === 2 ? 'lamp' : 'cream');
+        }
+      }
+      P.push(t(rod(0.294, w, 18).rotateZ(PI / 2).translate(0, h, 0), 'roofcherry'));
+      plate(0, h - 0.12, 0, w - 0.45, 0.06, 0.58, 'brass');
+      plate(0, c + 0.152, 0, w - 0.26, 0.29, 0.56, 'gilt');
+      plate(0, c + 0.15, 0, w - 0.58, 0.15, 0.59, 'lacquer');
+      plate(0, c + 0.144, 0, w - 0.77, 0.079, 0.61, 'slotlight');
+      disc(r + 0.095, 0.258, 0.166, 'bronze'); disc(r, 0.361, 0.088, 'night');
+      P.push(t(ring(r, 0.08, 34, 5).translate(0, cy, 0.412), 'gold'),
+        t(ring(r - 0.15, 0.025, 32, 4).translate(0, cy, 0.42), 'brass'));
+      const drop = [[0, 1.01], [-0.21, 0.59], [-0.47, 0.23], [-0.57, -0.06], [-0.53, -0.32],
+        [-0.36, -0.51], [-0.16, -0.59], [0, -0.61], [0.16, -0.59], [0.36, -0.51],
+        [0.53, -0.32], [0.57, -0.06], [0.47, 0.23], [0.21, 0.59]];
+      relief(drop, 0.414, 0.09, 'gold', 0.052);
+      relief(drop.map(([x, y]) => [x * 0.93, y * 0.922]), 0.514, 0.04, 'white', 0.024);
+      relief([[-0.35, 0.14], [-0.44, -0.09], [-0.40, -0.30], [-0.20, -0.46], [0.1, -0.48],
+        [-0.11, -0.36], [-0.29, -0.16]], 0.586, 0.016, 'sky');
+      for (const v of [0, 1]) {
+        const rx = v ? 0.82 : 0.63;
+        P.push(t(ring(rx, 0.039, 22, 4).scale(1, 0.18, 1).translate(0, cy - (v ? 0.76 : 0.71), 0.444), 'slotlight'));
+      }
+    }
     else { const bars = max(3, round(w / 0.55)); for (const v of [0.12, 0.5, 0.92]) P.push(t(box(w, 0.13, th * 0.34).translate(0, h * v, 0), 'brass')); for (let i = 0; i <= bars; i++) { const x = (i / bars - 0.5) * w * 0.98; P.push(t(rod(0.05, h * 0.96, 8).translate(x, h * 0.48, 0), i % 2 ? 'cherry' : 'cream'), t(ball(0.085, 10).translate(x, h * 0.98, 0), 'gold')); } for (const f of [-1, 1]) P.push(t(new CylinderGeometry(0.36, 0.36, 0.06, 26).rotateX(PI / 2).translate(0, h * 0.62, f * th * 0.24), 'cherry'), t(box(0.46, 0.11, 0.04).translate(0, h * 0.62, f * (th * 0.24 + 0.03)), 'cream')); }
     const g = add(scene, join(P), metal, q.x, y, -q.s); g.rotation.y = (q.yaw || 0) + (q.axis === 'x' ? PI / 2 : 0); return { q, g, gone: 0, h, up: q.kind === 'slot' || !q.kind || q.kind === 'gate' }; });
   // --- Steam jets that carry him: a brass grate, a column of white
@@ -193,6 +259,21 @@ export function makeRelics(scene, paint, fx, touch, stage = {}) {
       case 'snowland': splash(x, y, z, 1.6); fx.ring(x, y + 0.1, z, ICE, 3, 0.5); break; case 'surf': splash(x, y, z, 0.9); break; case 'splash': for (let i = 0; i < 2; i++) snow.burst(2, x, y + 0.2, z, c(16), 3.5, 0.8, 0.10, [0.35, 1.0, 1.3], { up: 3, grav: 9 }); break;
       case 'scoop': splash(x, y, z, 2.0); fx.ring(x, y + 0.4, z, GOLD, 4, 0.7); break; case 'puff': snow.burst(0, x, y - 0.3, z, c(26), 4, 1.3, 1.0, STEAM, { up: 5, grow: 1.6, drag: 1.6 }); break;
       case 'echo': { E.t = 0; E.pop = 9; const q = p.echo; if (q) { E.from.set(q.x, q.y, -q.s); snow.burst(2, q.x, q.y + 0.6, -q.s, c(14), 2.4, 0.6, 0.10, GL, { drag: 3 }); fx.ring(q.x, q.y + 0.1, -q.s, ICE, 2.8, 0.5); } fx.burst(home.x, home.y, home.z, c(16), 2.6, 0.45, 0.12, 0.5, 2.0, 2.4, { drag: 3 }); PR.flash = 1; break; }
+      case 'vault': {
+        const hot = !!d?.perfect, air = hot ? GOLDC : CYAN;
+        fx.ring(x, y, z, hot ? GOLD : ICE, hot ? 4.6 : 3.3, 0.42);
+        snow.burst(2, x, y, z, c(hot ? 18 : 11), 3.8, 0.58, 0.075, air, { drag: 4 });
+        PR.flash = 1;
+        break;
+      }
+      case 'relay': PR.flash = 0.8; break;
+      case 'relayHit':
+      case 'relayEnd': {
+        const h = F.y + (name === 'relayEnd' ? 0.7 : 0);
+        snow.burst(2, F.x, h, -F.s, c(10), 3.2, 0.4, 0.085, GOLDC, { drag: 4 });
+        fx.ring(F.x, h - 0.45, -F.s, GOLD, 2.1, 0.32);
+        break;
+      }
       case 'swap': { S.t = 0; const q = p.echo; S.b.set(x, y + 0.6, z); S.a.set(q?.x ?? x, (q?.y ?? y) + 0.6, -(q?.s ?? s)); for (const v of [S.a, S.b]) { fx.ring(v.x, v.y - 0.45, v.z, ICE, 2.2, 0.35); fx.burst(v.x, v.y, v.z, c(14), 4.5, 0.4, 0.14, 0.5, 2.2, 2.6, { drag: 3 }); } PR.flash = 1; break; }
       case 'echopop': { const q = d?.x !== undefined ? d : p.echo; shatter(q?.x ?? E.last.x, q?.y ?? E.last.y, q ? -q.s : E.last.z); E.pop = 0; break; }
       case 'pedal': { const i = find(pedals, d); if (i >= 0) { pedK[i].t = 0; const q = pedals[i]; fx.ring(q.x, q.y + 0.15, -q.s, ICE, (q.r || 1.2) * 1.8, 0.45); } break; }
@@ -232,13 +313,77 @@ export function makeRelics(scene, paint, fx, touch, stage = {}) {
     if (!ek) return; const e = p.echo, Y = ek.pose, on = !!e && e.state !== 'pop' && !e.eaten && !gift && !stage.cut; E.t += dt; E.pop += dt;
     if (!on) { if (E.had && E.pop > 0.3 && !e?.eaten) { if (!gift && p.mode === 'run') shatter(E.last.x, E.last.y, E.last.z, 0.8); E.pop = 0; } E.had = false; ek.body.visible = false; E.path.length = 0; return; } if (!E.had) { E.t = min(E.t, 0.05); E.path.length = 0; } E.had = true;
     const x = e.x, y = e.y, z = -e.s, hold = e.state === 'hold', jump = E.last.distanceTo(tmp.set(x, y, z)); E.last.set(x, y, z); if (jump > 2.2) E.path.length = 0; E.path.unshift(tmp.clone()); if (E.path.length > 34) E.path.pop();
-    const sp = hypot(e.vx || 0, e.vs || 0), gr = e.ground !== null && e.ground !== false && e.ground !== undefined, ease = r => -Math.expm1(-dt * r); Y.t = time; Y.phase = e.phase || 0; Y.roll = e.roll || 0; Y.form = e.form || 0; Y.run += ((gr && !hold ? clamp(sp / 7) : 0) - Y.run) * ease(13); Y.air += ((gr ? 0 : 1) - Y.air) * ease(13); Y.grounded = gr; Y.airTime = gr ? 0 : Y.airTime + dt; Y.vy = hold ? 0 : e.vy || 0; Y.jumping = !gr && (e.vy || 0) > 0; const sT = typeof e.spin === 'number' ? e.spin : 0; Y.attack = sT > 0 ? sin(PI * (1 - min(1, sT / 0.34))) : e.pump ? 0.35 + 0.3 * sin(time * 9) : 0; Y.boost = e.form === 4 ? 0.35 : 0;
-    ek.him.squash.set(1, 1, 1); ek.him.update(dt, Y); ek.him.pack.visible = false; ek.body.visible = true; ek.body.position.set(x, y + 0.655, z); ek.body.rotation.y = e.yaw || 0; ek.spin.rotation.y = sT > 0 ? (1 - sT / 0.34) * PI * 4 : 0; const left = hold ? clamp((e.hold ?? 3) / 3) : 1; ek.own.uForm.value = smooth(E.t / 0.35) * (hold && left < 0.12 ? 0.86 + 0.14 * sin(time * 40) : 1); ek.own.uHeart.value.set(x, y + 0.62, z); ek.own.uGlow.value = 1 + 0.25 * sin(time * 5) + (hold ? 0.25 : 0); ek.own.uHot.value = max(0, 1 - E.t * 3.4) * 0.8 + max(0, 0.5 - S.t * 2);
+    const sp = hypot(e.vx || 0, e.vs || 0), gr = e.ground !== null && e.ground !== false && e.ground !== undefined, ease = r => -Math.expm1(-dt * r); Y.t = time; Y.phase = e.phase || 0; Y.roll = e.roll || 0; Y.form = e.form || 0; Y.run += ((gr && !hold ? clamp(sp / 7) : 0) - Y.run) * ease(13); Y.air += ((gr ? 0 : 1) - Y.air) * ease(13); Y.grounded = gr; Y.airTime = gr ? 0 : Y.airTime + dt; Y.vy = hold ? 0 : e.vy || 0; Y.jumping = !gr && (e.vy || 0) > 0; const sT = max(e.spin || 0, 0.34 - (time - (e.relayAt ?? -5))); Y.attack = sT > 0 ? sin(PI * (1 - min(1, sT / 0.34))) : e.pump ? 0.35 + 0.3 * sin(time * 9) : 0; Y.boost = e.form === 4 ? 0.35 : 0;
+    ek.him.squash.set(1, 1, 1); ek.him.update(dt, Y); ek.him.pack.visible = false; ek.body.visible = true; ek.body.position.set(x, y + 0.655, z); ek.body.rotation.y = e.yaw || 0; ek.spin.rotation.y = sT > 0 ? (1 - sT / 0.34) * PI * 4 : 0; const left = hold ? clamp((e.hold ?? 3) / (e.holdMax || 3)) : 1; ek.own.uForm.value = smooth(E.t / 0.35) * (hold && left < 0.12 ? 0.86 + 0.14 * sin(time * 40) : 1); ek.own.uHeart.value.set(x, y + 0.62, z); ek.own.uGlow.value = 1 + 0.25 * sin(time * 5) + (hold ? 0.25 : 0); ek.own.uHot.value = max(0, 1 - E.t * 3.4) * 0.8 + max(0, 0.5 - S.t * 2);
     const far = E.path; if (far.length > 3 && !hold) rib.put((k, v) => v.copy(far[min(far.length - 1, k * (far.length - 1) | 0)]).setY(far[min(far.length - 1, k * (far.length - 1) | 0)].y + 0.52), k => 0.30 * (1 - k) ** 0.8, k => [0.12, 1.3, 1.6, 0.42 * (1 - k)], cam); if (!hold && sp > 2 && random() < dt * 22 * N) snow.emit(2, x + (random() - 0.5) * 0.3, y + 0.15 + random() * 0.4, z + (random() - 0.5) * 0.3, (random() - 0.5), 0.6 + random(), (random() - 0.5), 0.7, 0.05 + 0.04 * random(), ...GL, { grav: 3, low: true });
     // where it is going to run: a row of small lights on the ground, brighter the nearer in time
     if (e.tape && !hold) { const W = e.tape.length / e.n, at3 = i => { const o = min(e.n - 1, i | 0) * W; return [e.tape[o] + (e.ox || 0), e.tape[o + 1] + (e.os || 0), e.tape[o + 2] + (e.oy || 0)]; }; let lx = x, ls = e.s, got = 0; const n = 12, gap = 1.1; for (let i = e.i; i < e.n && got < n; i += 6) { const [a, b, c] = at3(i); if (hypot(a - lx, b - ls) < gap) continue; lx = a; ls = b; got++; glow.put(3, a, c + 0.07, -b, 0.55, CYAN, 0.85 * (1 - got / (n + 2)) * (0.65 + 0.35 * sin(time * 9 - got * 1.1))); } const [a, b, c] = at3(e.n - 1); if (hypot(a - x, b - e.s) > 1) glow.put(1, a, c + 0.06, -b, 1.6, CYAN, 0.6, 1); }
-    // the four seconds, then the three it stands still: a clock on the ground at its feet
-    const gy = gr ? y : ground(x, e.s, y, p).y; glow.put(1, x, gy + 0.05, z, hold ? 2.1 : 1.8, hold && left < 0.35 ? [2.4, 0.9, 0.3] : CYAN, 0.9, hold ? left : 1 - clamp(e.t / (e.len || 4))); glow.put(6, x, gy + 0.03, z, 1.5, CYAN, 0.35); flares.put(x, y + 0.66, z, 1.0, 0.25, 1.4, 1.7, 0.18); if (hold && hypot(p.x - x, p.s - e.s) < 5 && p.y < y + 1.2 && e.form !== 1) glow.put(0, x, y + 1.32, z, 1.1, CYAN, 0.7);
+    // Clock at its feet, also for an anchored partner suspended in air.
+    const gy = gr || e.anchor === 'vault' ? y : ground(x, e.s, y, p).y; glow.put(1, x, gy + 0.05, z, hold ? 2.1 : 1.8, hold && left < 0.35 ? [2.4, 0.9, 0.3] : CYAN, 0.9, hold ? left : 1 - clamp(e.t / (e.len || 4))); glow.put(6, x, gy + 0.03, z, 1.5, CYAN, 0.35); flares.put(x, y + 0.66, z, 1.0, 0.25, 1.4, 1.7, 0.18); if (hold && hypot(p.x - x, p.s - e.s) < 5 && p.y < y + 1.2 && e.form !== 1) glow.put(0, x, y + 1.32, z, 1.1, CYAN, 0.7);
+  }
+  // The wrist is the start of two fine rails. Each uses the same strip batch as
+  // swap and replay. No extra shader, render pass, point lights or particle pool.
+  const wireA = V(), wireB = V(), across = V(), span = V(), spark = V(), wireColor = [0, 0, 0, 0];
+  function drawSwitchline(p, pos, cam, time) {
+    if (!p.owned || stage.cut || stage.hidden || p.mode !== 'run' || p.won) return;
+    const e = p.liveEcho?.(), q = p.relay, warm = PR.u.uGold.value;
+    if (!e || e.eaten) {
+      if (warm > 0.06 && !p.ground && p.jumping && !p.boss) {
+        // The fleeting amber glint is the generous high-vault timing window.
+        glow.put(1, pos.x, p.y - 0.045, pos.z, 1.9 - 0.33 * warm, GOLDC, warm * 0.85, 1);
+        if (PR.group.visible) flares.put(home.x, home.y, home.z, 1.4, ...GOLDC, 0.45 * warm);
+      }
+      return;
+    }
+    if (S.t < 0.29) return;
+    if (PR.group.visible && !p.form) wireA.copy(home);
+    else wireA.set(pos.x, p.y + (p.form === 1 ? 0.18 : 0.58), pos.z);
+    wireB.set(e.x, e.y + (e.form === 1 ? 0.18 : 0.68), -e.s);
+    const len = span.subVectors(wireB, wireA).length();
+    if (len < 0.96 || len > 26.5) return;
+    across.set(-span.z, 0, span.x);
+    if (across.lengthSq() < 0.2) across.set(1, 0, 0);
+    else across.normalize();
+    const shine = q ? q.k : (time * 0.76) % 1;
+    const lift = min(0.7, len * 0.06) * (q ? 0.3 : 1);
+    const alpha = smooth((len - 0.94) * 1.8) * smooth((26.5 - len) * 0.72) *
+      (e.state === 'hold' ? smooth(e.hold * 3.5) : 1);
+    const point = (u, v, side = 0) => {
+      const a = 4 * u * (1 - u), off = side * a * (q ? 0.135 : 0.081);
+      v.lerpVectors(wireA, wireB, u).addScaledVector(across, off);
+      v.y += a * lift + off * sin(u * 4.6 - time * 2.3) * 0.75;
+    };
+    for (let side = -1; side <= 1; side += 2) {
+      const tone = side > 0 ? GOLDC : CYAN;
+      wireColor[0] = tone[0]; wireColor[1] = tone[1]; wireColor[2] = tone[2];
+      rib.put((u, v) => point(u, v, side),
+        u => (q ? 0.040 : 0.023) + (q ? 0.099 : 0.017) * max(0, 1 - abs(u - shine) * 7),
+        u => {
+          const travel = max(0, 1 - abs(u - shine) * 9);
+          wireColor[3] = alpha * (q ? 0.57 + 0.42 * travel : 0.31 + 0.32 * travel);
+          return wireColor;
+        }, cam);
+    }
+    point(shine, spark);
+    flares.put(spark.x, spark.y, spark.z, q ? 1.8 : 0.64, ...GOLDC, alpha * (q ? 0.87 : 0.32));
+    if (q) {
+      flares.put(spark.x, spark.y, spark.z, 0.73, 2.3, 2.4, 2.5, alpha);
+      glow.put(0, spark.x, spark.y - 0.48, spark.z, q.perfect ? 2.7 : 1.9, CYAN, alpha * 0.76);
+    }
+    // Three lit marks lead away from an anchored bell toward its partner.
+    if (e.anchor === 'bell' && e.target && !p.pulled.has(e.target.pair)) {
+      const b = bells.find(b => b !== e.target && b.pair === e.target.pair);
+      if (b) {
+        const [bx, bs] = at(p, b), by = under(b), blink = 0.76 + 0.18 * sin(time * 7);
+        glow.put(5, bx, by + 0.12, -bs, 2.8, GOLDC, blink);
+        flares.put(bx, by + 1.9, -bs, 2.2, ...GOLDC, blink * 0.4);
+        for (let i = 1; i < 4; i++) {
+          const u = i / 4;
+          glow.put(3, mix(e.x, bx, u), mix(e.y, by, u) + 0.06, -mix(e.s, bs, u), 1.05,
+            GOLDC, 0.55 + 0.36 * sin(time * 7 - i * 1.4));
+        }
+      }
+    }
   }
   // Two streaks that cross and change places
   function drawSwap(dt, cam) { S.t += dt; if (S.t > 0.34) return; const k = S.t / 0.34, A = S.a, B = S.b, d = qa.subVectors(B, A), l = d.length(); if (l < 0.3) return; qb.crossVectors(d, up1).normalize().multiplyScalar(min(1.6, l * 0.2)); for (const [f, a, b, col] of [[1, A, B, [0.2, 1.9, 2.3]], [-1, B, A, [2.4, 1.3, 0.35]]]) { const h = smooth(k * 1.7), tl = smooth(k * 1.7 - 0.7); rib.put((t, v) => { const u = mix(tl, h, t); return v.lerpVectors(a, b, u).addScaledVector(qb, f * sin(PI * u)).setY(mix(a.y, b.y, u) + sin(PI * u) * min(0.8, l * 0.08) * f); }, t => 0.20 * sin(PI * min(1, t * 0.93 + 0.01)) ** 0.7 * (0.3 + t) * smooth((1 - t) * 9), t => [col[0], col[1], col[2], t * 0.95 * (1 - k * k)], cam); } }
@@ -258,7 +403,7 @@ export function makeRelics(scene, paint, fx, touch, stage = {}) {
   // ---------------------------------------------------------------- every frame
   function frame(p, dt, pos, hero, cam, scale = 800) {
     const time = p.t, gift = p.mode === 'gift', g = p.modeAge, dr = p.drain || 0, eyeP = stage.cut ? cam.position : pos, here = (x, s, r) => (x - eyeP.x) ** 2 + (s + eyeP.z) ** 2 < r * r, eyeD = (x, y, s) => hypot(x - cam.position.x, y - cam.position.y, s + cam.position.z), ez = r => -Math.expm1(-dt * r), on_ = q => here_(p, q); T.value = time; snow.warm.value += (smooth(dr * 1.4 - 0.4) - snow.warm.value) * ez(3); snow.wind = p.drain > 0.5 ? 3 : 5; glow.start(); rib.start(); flares.start();
-    pickups(p, dt, pos, cam, here, eyeD, ez, on_, gift, time); devices(p, dt, pos, cam, here, ez, on_, gift, time); herd(p, dt, pos); drawEcho(p, dt, cam, time, gift); drawSwap(dt, cam); cues(p, dt, cam, time, pos); worn(p, dt, pos, hero, cam, gift, g, time, ez, here); line9?.frame(p, cam, time); heels(p, dt, pos, time, gift);
+    pickups(p, dt, pos, cam, here, eyeD, ez, on_, gift, time); devices(p, dt, pos, cam, here, ez, on_, gift, time); herd(p, dt, pos); drawEcho(p, dt, cam, time, gift); drawSwap(dt, cam); cues(p, dt, cam, time, pos); worn(p, dt, pos, hero, cam, gift, g, time, ez, here); drawSwitchline(p, pos, cam, time); line9?.frame(p, cam, time); heels(p, dt, pos, time, gift);
     // Where he will land
     { const lost = p.mode === 'lost', air = !gift && !lost && !p.ground && !stage.hidden && !p.swim, q = air ? ground(pos.x, -pos.z, p.y, p) : null, hi = q ? p.y - q.y : 0; if (air && hi > 0.25) { glow.put(6, pos.x, q.y + 0.05, pos.z, 1.4 + hi * 0.10, CYAN, 0.85 / (1 + 0.10 * hi)); if (hi > 0.5) glow.put(1, pos.x, q.y + 0.07, pos.z, 1.15 + 0.05 * hi, [1.5, 1.7, 2.0], 0.55, 1); } else if (!gift && !lost && !stage.hidden && p.ground) glow.put(6, pos.x, pos.y + 0.03, pos.z, 1.5, CYAN, 0.42); }
     if (p.won && p.modeAge < 14) for (let i = 0; i < 2; i++) if (random() < 0.5 * N) snow.emit(i ? 1 : 2, court.x + (random() - 0.5) * 20, court.y + 8 + random() * 5, -court.s + (random() - 0.5) * 16, (random() - 0.5), -1, 0, 3.4, 0.10, ...tone(null, random() * 8 | 0), { drag: 0.5, low: true });
@@ -277,33 +422,82 @@ export function makeRelics(scene, paint, fx, touch, stage = {}) {
     // Dance tiles: each has a colour; the next one of the tune breathes, a trodden one rings out
     const da = p.dance || {}, next = da.done ? undefined : da.want, nextE = da.done ? undefined : da.wantEcho; tiles.forEach((q, i) => { tileK[i] = max(0, tileK[i] - dt * 1.7); if (!on_(q) || !here(q.x, q.s, 26) || abs(q.y - pos.y) > 7 || stage.cut) return; const on = inBox(q, p.x, p.s) && abs(p.y - q.y) < 0.5 || p.echo && inBox(q, p.echo.x, p.echo.s) && abs(p.echo.y - q.y) < 0.5, want = next !== undefined && next !== null && next === q.id || nextE !== undefined && nextE !== null && nextE === q.id, w2 = nextE === q.id && next !== q.id; glow.put(2, q.x, q.y + 0.035, -q.s, (q.w || 1.6) * 0.98, tone(q, i), 0.30 + 0.9 * tileK[i] + (on ? 0.7 : 0) + (want ? 0.55 + 0.35 * sin(time * 8) : 0), clamp(tileK[i] + (on ? 0.7 : 0.15) + (want ? 0.6 : 0)), 0, (q.d || q.w || 1.6) * 0.98); if (want) glow.put(1, q.x, q.y + 0.05, -q.s, (q.w || 1.6) * 0.8, w2 ? CYAN : [2.4, 2.4, 2.4], 0.8, 1); });
     tugs.forEach(q => { const d = q.q; q.g.visible = on_(d) && here(d.x, d.s, R) && !stage.cut; const on = p.pulled?.has?.(d.id) ? 1 : 0, w = d.kind === 'cage' ? [26, 7] : [90, 8]; q.v += ((on - q.k) * w[0] - q.v * w[1]) * D; q.k += q.v * D; if (!q.g.visible) return; if (d.kind === 'cage') q.mv.rotation.y = -0.31 - 2.1 * q.k; else if (d.kind === 'crank' || d.kind === 'valve') q.mv.rotation.z = -q.k * 5 - (p.turn?.[d.id] || 0) * TAU; else q.mv.rotation.x = mix(-0.62, 0.72, q.k); if (!on) glow.put(3, d.x, q.g.position.y + 0.06, -d.s, 2.2, GOLDC, 0.35 + 0.15 * sin(time * 3)); });
-    doors.forEach(d => { const open = d.q.broken || p.opened?.has?.(d.q.id) || p.open?.[d.q.id] > 0.5; d.gone += ((open ? 1 : 0) - d.gone) * ez(d.up ? 4 : 8); d.g.visible = d.gone < 0.96 && on_(d.q) && here(d.q.x, d.q.s, R + 10); if (d.up) d.g.position.y = (d.q.y0 ?? d.q.y) + d.gone * d.h * 0.2; d.g.scale.set(1, max(0.01, 1 - d.gone), 1); });
+    for (const d of doors) {
+      const q = d.q;
+      if (q.kind !== 'slot' || q.broken || stage.cut || abs(p.s - q.s) > 19) continue;
+      // The low light travels through the gap, following the direction of play.
+      const dash = (time * 1.28) % 1, bright = p.form === 1 ? 0.93 : 0.6;
+      for (const dx of [-2.8, 0, 2.8]) {
+        glow.put(3, q.x + dx, q.y + 0.05, -q.s + (1 - dash) * 1.9 - 0.45,
+          1.34, CYAN, bright * sin(PI * dash));
+      }
+      for (const dx of [-4.35, 4.35]) flares.put(q.x + dx, q.y + 0.78, -q.s + 0.34, 1.36, ...CYAN, bright * 0.44);
+    }
+    doors.forEach(d => { const open = d.q.broken || p.opened?.has?.(d.q.id) || p.open?.[d.q.id] > 0.5; d.gone += ((open ? 1 : 0) - d.gone) * ez(d.up ? 4 : 8); d.g.visible = d.gone < 0.96 && on_(d.q) && here(d.q.x, d.q.s, R + 10) && !(d.q.look==='parcels' && p.s>52.32 && -cam.position.z<52.33 && p.y>=-.1); if (d.up) d.g.position.y = (d.q.y0 ?? d.q.y) + d.gone * d.h * 0.2; d.g.scale.set(1, max(0.01, 1 - d.gone), 1); });
     jets.forEach(({ w, g, b, r }, i) => { const on = on_(w) && here(w.x, w.s, R) && !gift && !stage.cut, blow = p.jet?.[w.id] ?? 1; g.visible = on && blow > 0.05; b.visible = on; jetU[i].uA.value = blow * (0.30 + 0.70 * smooth((hypot(cam.position.x - w.x, cam.position.z + w.s) - r - 1) / 7)) * (hypot(pos.x - w.x, pos.z + w.s) < r + 0.4 ? 0.55 : 1); if (!on) return; glow.put(0, w.x, w.y0 + 0.12, -w.s, r * 2.6, CYAN, 0.5 * blow); if (here(w.x, w.s, 34) && random() < dt * 9 * N * blow) { const a = random() * TAU, R2 = r * 0.5 * random(); snow.emit(0, w.x + cos(a) * R2, w.y0 + 0.3, -w.s + sin(a) * R2, 0, 6 + 4 * random(), 0, min(1.2, (w.y1 - w.y0) / 8), 0.34, ...STEAM, { grow: 1.6, drag: 0.5, a: 0.5, low: true }); } });
     // Whistles: asleep, then breathing with what he has done so far, then singing
     whistles.forEach((c, i) => { const q = c.q, lit = p.lights?.has?.(q.n), raw = lit ? 1 : p.sails?.[q.n] || 0; c.k += (raw - c.k) * ez(6); c.lit += ((lit ? 1 : 0) - c.lit) * ez(lit ? 3 : 6); c.on += dt; c.notes = max(0, c.notes - dt); c.g.visible = on_(q) && here(q.x, q.s, touch ? 60 : 110); if (!c.g.visible) return; const sing = c.notes > 0 || p.draining && lit ? 1 : 0, b = sing * (0.5 + 0.5 * sin(time * 26)) + 0.10 * c.lit * sin(time * 2.4 + i); c.h.scale.set(1 + 0.05 * b, 1 - 0.05 * b + 0.10 * sing, 1 + 0.05 * b); c.h.position.y = 1.5 + 0.06 * sing * abs(sin(time * 13)); c.lm.g.value = 0.06 + 0.9 * c.k + 2.2 * c.lit + 2.5 * exp(-c.on * 1.8) + 1.2 * sing; flares.put(q.x, q.y + 3.2, -q.s, 2.4, 2.6, 1.5, 0.5, 0.05 + 0.5 * c.lit + 0.3 * sing); glow.put(0, q.x, q.y + 0.06, -q.s, 4.6, lit ? GOLDC : CYAN, lit ? 0.5 : 0.6); if ((sing || c.lit > 0.5 && random() < 0.1) && random() < dt * 22 * N) toot(c, 0.12); if (sing && random() < dt * 9) snow.emit(3, q.x + (random() - 0.5), q.y + 3.4, -q.s + (random() - 0.5), (random() - 0.5) * 2, 2, (random() - 0.5) * 2, 1.8, 0.30, ...tone(null, random() * 8 | 0), { drag: 0.6 }); });
   }
   const inBox = (q, x, s) => abs(x - q.x) <= (q.w || 1.6) / 2 && abs(s - q.s) <= (q.d || q.w || 1.6) / 2;
   function pickups(p, dt, pos, cam, here, eyeD, ez, on_, gift, time) {
-    let shown = 0; const carry = d => p.carry ? p.carry(d) : null; drops.forEach((d, i) => { const got = p.caught.has(d); if (got && dropN[i] < 0.01) return; const m = d.d ? d.d : null, c = carry(d), dx = c ? c[0] : m ? m.x + (d.dx || 0) : d.x, ds = c ? c[1] : m ? m.s + (d.ds || 0) : d.s, dy = c ? c[2] : m ? m.y + (d.u ?? 0.75) : d.y, on = !got && here(dx, ds, touch ? 40 : 62) && abs(dy - pos.y) < 40 && on_(d) && !stage.cut; dropN[i] += ((on ? 1 : 0) - dropN[i]) * (on ? ez(8) : 1); if (dropN[i] < 0.01) { if (!on) dropN[i] = 0; return; } const y = dy + 0.1 * sin(3 * time + i); o.position.set(dx, y, -ds); o.rotation.set(0, time * 1.4 + i, 0); o.scale.setScalar(0.27 * dropN[i] * smooth((eyeD(dx, y, ds) - 1.4) / 1.8)); o.updateMatrix(); dropM.setMatrixAt(shown++, o.matrix); }); dropM.count = shown; dropM.visible = shown > 0; dropM.instanceMatrix.needsUpdate = true;
+    // A pickup between the lens and the runner can fill his silhouette on a
+    // tight landing. Only reduce that visual, keeping its pickup radius.
+    const viewX=cam.position.x-pos.x,viewY=cam.position.y-pos.y-.75,viewZ=cam.position.z-pos.z;
+    const lens2=max(.01,viewX*viewX+viewY*viewY+viewZ*viewZ);
+    const readDrop=(x,y,s)=>{
+      const u=x-pos.x,v=y-pos.y-.75,w=-s-pos.z,d=(viewX*u+viewY*v+viewZ*w)/lens2;
+      if(d<.02||d>=1)return 1;
+      return smooth((hypot(u-d*viewX,v-d*viewY,w-d*viewZ)-.54)/.59);
+    };
+    let shown = 0; const carry = d => p.carry ? p.carry(d) : null; drops.forEach((d, i) => { const got = p.caught.has(d); if (got && dropN[i] < 0.01) return; const m = d.d ? d.d : null, c = carry(d), dx = c ? c[0] : m ? m.x + (d.dx || 0) : d.x, ds = c ? c[1] : m ? m.s + (d.ds || 0) : d.s, dy = c ? c[2] : m ? m.y + (d.u ?? 0.75) : d.y, on = !got && here(dx, ds, touch ? 40 : 62) && abs(dy - pos.y) < 40 && on_(d) && !stage.cut; dropN[i] += ((on ? 1 : 0) - dropN[i]) * (on ? ez(8) : 1); if (dropN[i] < 0.01) { if (!on) dropN[i] = 0; return; } const y = dy + 0.1 * sin(3 * time + i); o.position.set(dx, y, -ds); o.rotation.set(0, time * 1.4 + i, 0); o.scale.setScalar(0.27 * dropN[i] * readDrop(dx,y,ds)*smooth((eyeD(dx, y, ds) - 1.4) / 1.8)); o.updateMatrix(); dropM.setMatrixAt(shown++, o.matrix); }); dropM.count = shown; dropM.visible = shown > 0; dropM.instanceMatrix.needsUpdate = true;
     nuts.forEach((n, i) => { const c = cores[i]; n.visible = !p.found.has(c) && on_(c) && here(c.x, c.s, touch ? 45 : 75) && !stage.cut; if (n.visible) { n.position.set(c.x, c.y + 0.1 * sin(time * 1.7 + i), -c.s); n.rotation.y = time * 1.5; n.userData.ring.rotation.set(time * 0.9, time * 0.6, 0); flares.put(c.x, n.position.y, -c.s, 0.9, 1.8, 0.7, 0.12, 0.35); } });
     forges.forEach(b => { b.g.visible = !gift && !stage.cut && on_(b.a) && here(b.a.x, b.a.s, touch ? 38 : 65) && abs(b.a.y - pos.y) < 30; b.hit = max(0, b.hit - dt * 1.6); b.f.material = p.rung?.has?.(b.a.id) || p.rung?.has?.(b.a) ? faceOn : faceOff; b.g.scale.set(1 + 0.10 * b.hit * sin(b.hit * 40), 1 - 0.12 * b.hit * abs(sin(b.hit * 30)), 1); }); ways.forEach(w => { w.m.visible = !gift && !stage.cut && on_(w.q) && here(w.q.x, w.q.s, touch ? 38 : 55) && abs(w.q.y - pos.y) < 25; });
     let any = false; cps.forEach((d, i) => { const [x, s] = spot(d), on = on_(d) && here(x, s, touch ? 34 : 55) && abs(d.y - pos.y) < 12; any ||= on; o.position.set(x + (d.x - (d.x0 ?? d.x)), d.y + 0.02, -s - (d.s - (d.s0 ?? d.s))); o.rotation.set(0, 0, 0); o.scale.setScalar(on ? 1 : 0.0001); o.updateMatrix(); plates.setMatrixAt(i, o.matrix); }); if (cps.length) pack(plates);
     { const d = p.checkpoint; if (d && cps.includes(d) && !gift && !stage.cut) { const [x, s] = spot(d); glow.put(0, x + (d.x - (d.x0 ?? d.x)), d.y + 0.07, -s, 2.9, GOLDC, 0.7); } }
   }
   // ---------------------------------------------------------------- the cuff: over its cushion, in the scene, then on his left arm; and the scene itself
-  const wait = V(), axis = V(), crowdAt = Array.from({ length: 40 }, (_, i) => ({ a: i * 2.399, r: 9 + 5 * ((i * 0.618) % 1), t0: 1.02 + i * (touch ? 0.115 : 0.058), y: (i * 0.377) % 1 }));
+  const wait = V(), axis = V(), crowdAt = Array.from({ length: 8 }, (_, i) => ({ a: i%2?1:-1, r: 7.2 - .78 * floor(i/2), t0: .82 + floor(i/2)*.415, y: (i * 0.377) % 1 }));
   function worn(p, dt, pos, hero, cam, gift, g, time, ez, here) {
     const G = hero.group, own = p.owned || gift, w = PR.group, lost = p.mode === 'lost'; PR.flash = max(0, (PR.flash || 0) - dt * 2.4); G.updateMatrixWorld(true); const limb = hero.motion.now.limbs[1]; hand.copy(limb.hand).multiply(hero.squash).applyMatrix4(G.matrixWorld); elb.copy(limb.elbow).multiply(hero.squash).applyMatrix4(G.matrixWorld); dir.subVectors(hand, elb).normalize(); out.set(0.80, 0.35, 0.55).transformDirection(G.matrixWorld); out.addScaledVector(dir, -out.dot(dir)).normalize(); third.crossVectors(dir, out); M4.makeBasis(third, dir, out); hq.setFromRotationMatrix(M4); home.lerpVectors(elb, hand, 0.66); w.matrixAutoUpdate = true;
-    // the sand: with no echo it fills up with what he does; while one lives it runs out with the echo's four seconds
-    const e = p.echo, full = clamp((p.recorded ?? (p.rec?.t !== undefined ? p.rec.t : 4)) / 4); PR.u.uK.value = gift ? g < GT.born ? 0.55 : 1 - 0.0 * g : e ? e.state === 'hold' ? 0 : 1 - clamp(e.t / (e.len || 4)) : p.owned ? full : 0.5 + 0.45 * sin(time * 0.5); PR.u.uGlow.value = 1.0 + (e ? 0.8 + 0.3 * sin(time * 9) : 0) + 2 * PR.flash;
-    if (gift && g < GT.bang + 2.2 || gift) { const go = smooth((g - 2.95) / 0.42), s = mix(1.5, 1.12, go) * (1 + 0.9 * max(0, 1 - abs(g - GT.born) * 5)); wait.copy(PINAT); const F = stage.face || 0; qa.set(pos.x + cos(F) * 1.15, pos.y + 1.5 + 0.1 * sin(g * 4), pos.z - sin(F) * 1.15); wait.lerp(qa, smooth((g - 0.9) / 1.5)); wait.lerp(home, go); Qp.setFromAxisAngle(up1, F + 0.4 * sin(g * 2) + (1 - go) * g * 0.7); Qp.slerp(hq, go); w.position.copy(wait); w.quaternion.copy(Qp); w.scale.setScalar(s); PR.open(smooth((g - 1.7) / 0.6) * (1 - smooth((g - GT.clasp - 0.02) / 0.09))); w.visible = true; flares.put(wait.x, wait.y, wait.z, 1.4 + 1.6 * max(0, 1 - abs(g - GT.born) * 3), 0.4, 1.7, 2.2, 0.10 + 0.32 * max(0, 1 - abs(g - GT.born) * 3)); }
-    else if (own) { w.position.copy(home); w.quaternion.copy(hq); const k = (p.form && p.form !== 0) || lost || stage.hidden || hero.motion.forms[0] < 0.9 ? 0 : 1; PR.size = (PR.size ?? 1) + (k - (PR.size ?? 1)) * ez(k ? 12 : 26); w.scale.setScalar(1.02 * max(0.001, PR.size) * (1 + 0.16 * PR.flash)); w.visible = PR.size > 0.04 && !stage.cut; PR.open(0); if (PR.flash > 0) flares.put(home.x, home.y, home.z, 1.2, 0.4, 1.7, 2.1, PR.flash * 0.7); }
+    // The real hourglass matches the HUD clock. Amber marks a perfect vault
+    // window and a live pulse. The clasp responds without moving the wrist.
+    const e = p.echo?.state !== 'pop' ? p.echo : null;
+    const full = clamp((p.recorded ?? (p.rec?.t ?? 4)) / 4);
+    const gold = !gift && own && (p.relay || e?.perfect ||
+      (!e && p.jumping && p.form !== 4 && abs(p.vy) <= 2.5 && p.canVault?.()));
+    PR.u.uGold.value += ((gold ? 1 : 0) - PR.u.uGold.value) * ez(32);
+    PR.u.uK.value = gift ? (g < GT.born ? 0.55 : 1) :
+      e ? e.state === 'hold' ? clamp(e.hold / (e.holdMax || 3)) : 1 - clamp(e.t / (e.len || 4)) :
+      p.owned ? full : 0.5 + 0.45 * sin(time * 0.5);
+    PR.u.uGlow.value = 1 + (e ? 0.8 + 0.3 * sin(time * 9) : 0) + 2 * PR.flash;
+    if (gift && g < GT.bang + 2.2 || gift) { const go = smooth((g - 2.95) / 0.42), s = mix(1.25, 1.05, go) * (1 + 0.32 * max(0, 1 - abs(g - GT.born) * 5)); wait.copy(PINAT); const F = stage.face || 0; qa.set(pos.x + cos(F) * 1.15, pos.y + 1.5 + 0.1 * sin(g * 4), pos.z - sin(F) * 1.15); wait.lerp(qa, smooth((g - 0.9) / 1.5)); wait.lerp(home, go); Qp.setFromAxisAngle(up1, F + 0.4 * sin(g * 2) + (1 - go) * g * 0.7); Qp.slerp(hq, go); w.position.copy(wait); w.quaternion.copy(Qp); w.scale.setScalar(s); PR.open(smooth((g - 1.7) / 0.6) * (1 - smooth((g - GT.clasp - 0.02) / 0.09))); w.visible = true; flares.put(wait.x, wait.y, wait.z, 1.4 + 1.6 * max(0, 1 - abs(g - GT.born) * 3), 0.4, 1.7, 2.2, 0.10 + 0.32 * max(0, 1 - abs(g - GT.born) * 3)); }
+    else if (own) { w.position.copy(home); w.quaternion.copy(hq); const k = (p.form && p.form !== 0) || lost || stage.hidden || hero.motion.forms[0] < 0.9 ? 0 : 1; PR.size = (PR.size ?? 1) + (k - (PR.size ?? 1)) * ez(k ? 12 : 26); w.scale.setScalar(1.115 * max(0.001, PR.size) * (1 + 0.16 * PR.flash)); w.visible = PR.size > 0.04 && !stage.cut; PR.open(0.11 * PR.flash); if (PR.flash > 0) flares.put(home.x, home.y, home.z, 1.2, 0.4, 1.7, 2.1, PR.flash * 0.7); }
     else { wait.copy(PINAT); wait.y += 0.12 * sin(time * 1.9); w.position.copy(wait); w.rotation.set(0.25 * sin(time * 0.7), time * 0.8, 0.18); w.scale.setScalar(1.9); w.visible = !!altar && here(altar.x, altar.s, 75) && !stage.cut; PR.open(0); if (w.visible) flares.put(wait.x, wait.y, wait.z, 1.6, 0.4, 1.6, 2.0, 0.16); }
     if (altar) { const nA = here(altar.x, altar.s, 75) && !stage.cut; stand.visible = nA; if (nA && !p.owned) { glow.put(0, altar.x, altar.y + 0.05, -altar.s, 5.2, CYAN, gift ? 1 - smooth((g - 4.9) / 1) : 0.8); if (!gift && random() < dt * 7) { const a = random() * TAU, r = random() * 1.6; snow.emit(1, PINAT.x + cos(a) * r, altar.y + 0.2, PINAT.z + sin(a) * r, 0, 0.9 + random(), 0, 2.2, 0.06, 0.6, 1.8, 2.1, { drag: 0.1, low: true }); } } }
     // --- The scene. The snow hangs still, then falls up; he of the last minute comes running from all sides and leaps into himself
     const crowd = ek?.crowd || []; if (!gift) { flakes.fall = max(0, flakes.fall - dt * 20); flakes.u.uK.value = max(0, flakes.u.uK.value - dt * 1.2); flakes.m.visible = flakes.u.uK.value > 0.01; if (flakes.m.visible) { flakes.u.uY.value -= dt * 4; flakes.u.uV.value = 8; } for (const m of crowd) m.visible = false; }
     else { const v = g < 0.55 ? -1.8 : g < 1.15 ? -1.8 * (1 - smooth((g - 0.55) / 0.35)) : g < GT.bang ? 0.4 + 7 * smooth((g - 1.15) / 2.6) ** 2 + 5 * smooth((g - 3.7) / 0.8) : -24 * exp(-(g - GT.bang) * 1.6) - 1.5; flakes.u.uV.value = v; flakes.u.uY.value += v * dt; flakes.u.uK.value = smooth(g / 0.5) * 0.95; flakes.u.uAt.value.set(altar.x, altar.y, -altar.s); flakes.m.visible = true;
-      let j = 0; if (ek) { const n = touch ? 20 : 38, rn = 1.05; for (let i = 0; i < n && j < crowd.length; i++) { const c = crowdAt[i], u = (g - c.t0) / rn; if (u < 0 || u > 1.06) continue; const m = crowd[j++], ar = 1 - Math.pow(clamp(u), 1.35), leap = smooth((u - 0.68) / 0.32), a = c.a + 0.5 * ar, r = c.r * ar + 0.05, x = pos.x + sin(a) * r, z = pos.z + cos(a) * r, y = mix(altar.y, pos.y + 0.15, leap) + sin(PI * clamp((u - 0.68) / 0.34)) * 0.9, s = (0.72 + 0.28 * (1 - leap)) * (u > 0.94 ? max(0.02, 1 - (u - 0.94) * 8) : 1); m.visible = true; m.userData.f = leap > 0.12 ? ek.film.length - 1 : floor((g * 2.1 + c.y) * ek.N * 1.4) % ek.N; m.userData.k = smooth(u * 5); m.userData.h.set(x, y + 0.6, z); m.position.set(x, y, z); m.rotation.y = atan2(-sin(a), -cos(a)); m.scale.setScalar(s); if (u > 0.93 && !c.done) { c.done = true; fx.burst(pos.x, pos.y + 0.7, pos.z, 7 * N | 0, 3.4, 0.4, 0.14, 0.4, 2.0, 2.5, { drag: 3 }); hero.flash = max(hero.flash, 0.35); hero.kickSquash?.(1.6); } } for (let i = j; i < crowd.length; i++) crowd[i].visible = false; if (g < 1) for (const c of crowdAt) c.done = false; }
+      // Time splits into mirrored pairs on the platform. Each one follows
+      // an outside rail into the Cuff. Keep the sightline to Kiln clear.
+      let j=0;
+      if(ek){
+        const F=stage.face||0, rightX=cos(F),rightZ=-sin(F);
+        for(const c of crowdAt){
+          const u=(g-c.t0)/1.23;
+          if(u<0 || u>=1 || j===crowd.length)continue;
+          const leap=smooth((u-.45)/.55), m=crowd[j++], wave=sin(PI*u);
+          const lateral=c.a*(.56+c.r*(1-u)), back=(1-leap)*(1.35+wave*2.05);
+          const x=pos.x+lateral*rightX-back*sin(F), z=pos.z+lateral*rightZ-back*cos(F);
+          const y=mix(altar.y,pos.y+.66,leap)+sin(PI*leap)*1.1;
+          const a=.81*(1-smooth((u-.74)/.26))*(.36+.64*smooth(u*5));
+          m.visible=a>.06;m.userData.f=leap>.12?ek.film.length-1:floor((g*2.1+c.y)*ek.N*1.4)%ek.N;
+          m.userData.k=smooth(u*6);m.userData.h.set(x,y+.6,z);m.position.set(x,y,z);
+          m.rotation.y=atan2(pos.x-x,pos.z-z);m.scale.setScalar(max(.01,a));
+          if(u>.89&&!c.done){c.done=true;fx.burst(x,y+.22,z,7*N|0,3.4,.4,.14,.4,2,2.5,{drag:3});hero.flash=max(hero.flash,.23);}
+        }
+        for(let i=j;i<crowd.length;i++)crowd[i].visible=false;
+        if(g<1)for(const c of crowdAt)c.done=false;
+      }
       if (g > 3.3 && g < 4.7) for (let i = 0; i < 2 * N; i++) { const a = random() * TAU; axis.set(cos(a), sin(a) * 0.9, 0).applyQuaternion(cam.quaternion).multiplyScalar(4); fx.emit(home.x, home.y, home.z, axis.x, axis.y, axis.z, 0.4, 0.07, 0.5, 2.2, 2.7, { drag: 1.2 }); } }
   }
   const dispose = () => { ek?.him.mesh.geometry.dispose(); };

@@ -32,9 +32,48 @@ export const cake = (x, y, z, r, T = S.pink) => [dish(x, y, z, r * 1.35)[0], cyl
 export const bottle = (x, y, z, h, T) => [turned([[h * 0.13, 0], [h * 0.14, h * 0.55], [h * 0.05, h * 0.75], [h * 0.05, h], [0.001, h]], T, 9).translate(x, y, z), cyl(x, y + h * 1.0, z, h * 0.055, h * 0.055, h * 0.08, S.gold, 7)];
 // Cases, parcels, sacks, barrels
 export const CASES = [S.leather, hue(S.leather, [0.42, 0.06, 0.045]), hue(S.leather, [0.05, 0.17, 0.14]), hue(S.leather, [0.62, 0.40, 0.17]), hue(S.leather, [0.05, 0.09, 0.24]), hue(S.leather, [0.60, 0.22, 0.12]), hue(S.leather, [0.33, 0.13, 0.26])];
-export const suitcase = (x, y, z, w, h, d, i = 0, ry = 0, up = 1) => { const T = CASES[abs(round(i)) % CASES.length], B = shade(T, 0.55), a = w / 2, b = d / 2, G = [puff(0, h / 2, 0, w, h, d, T, 4, 14), box(0, h / 2, 0, w * 1.012, 0.045, d * 1.012, S.brass)]; for (const e of [-0.28, 0.28]) G.push(box(e * w, h / 2, 0, 0.12, h * 1.03, d * 1.03, B), box(e * w, h * 0.62, b * 1.03, 0.16, 0.14, 0.05, S.brass)); for (const e of [-1, 1]) for (const f of [-1, 1]) G.push(puff(e * a * 0.95, h / 2, f * b * 0.95, 0.16, h * 1.03, 0.16, S.brass, 2, 6)); G.push(cord([[-0.18, h * 0.55, b], [-0.16, h * 0.55, b + 0.14], [0.16, h * 0.55, b + 0.14], [0.18, h * 0.55, b]], 0.035, B, 5)); const st = [S.cream, S.sky, S.cherry, S.sun][abs(i * 7 + 1) % 4]; G.push(box(-a * 0.05, h * 0.42, b * 1.01, 0.3, min(0.22, h * 0.5), 0.02, st), box(a * 0.62, h * 1.005, -b * 0.3, 0.28, 0.015, 0.28, [S.sun, S.mint, S.rose][abs(i) % 3])); return at(G, x, y, z, ry); };
+// Sewn leather corners, buckled straps, luggage tags and a stamped ticket.
+// The little cases on luggage racks share the same profile with fewer bevels.
+export const suitcase = (x, y, z, w, h, d, i = 0, ry = 0, up = 1) => {
+  const id=abs(round(i)), T=CASES[id%CASES.length], B=shade(T,.48), a=w/2, b=d/2;
+  const small=w<1.15 && d<1.25, strap=min(.15,w*.11), hh=min(.19,h*.37), corner=min(.21,w*.13,d*.19);
+  const G = [puff(0,h/2,0,w,h,d,T,small?2:4,12),box(0,h*.62,0,w*1.006,.04,d*1.012,S.brass)];
+  for (const e of [-1,1]) {
+    const X=e*w*.285;
+    G.push(box(X,h*.5,0,strap,h*1.035,d*1.03,B),box(X,h*.62,b*1.04,strap*1.4,hh,.056,S.brass));
+    if (!small) G.push(box(X,h*.62,b*1.04+.032,strap*.95,hh*.62,.023,B),
+      box(X,h*.62,b*1.04+.048,strap*.31,hh*.54,.019,S.gold));
+    for(const f of [-1,1]) {
+      for(const v of [0,1]) G.push(box(e*a*.936,v*h+(.5-v)*hh,f*b*.93,corner,hh,corner,S.brass));
+    }
+  }
+  const grip=min(w*.19,.37);
+  G.push(cord([[-grip,h*.58,b],[-grip*.87,h*.58,b+.147],[grip*.87,h*.58,b+.147],[grip,h*.58,b]],.036,B,5));
+  if(!small) {
+    const tag=min(.55,w*.32), X=-w*.035, Z=-d*.17, ink=[S.rose,S.sky,S.cherry,S.mint][id%4];
+    const sticker = [box(0,0,0,tag,.016,tag*.71,S.paper),box(0,.014,-tag*.177,tag*.91,.012,tag*.13,ink),
+      box(-tag*.12,.013,tag*.083,tag*.53,.012,tag*.07,S.mahogany),box(-tag*.18,.013,tag*.19,tag*.41,.012,tag*.057,S.mahogany),
+      cyl(tag*.295,.015,tag*.121,tag*.127,tag*.127,.021,ink,7)];
+    G.push(...at(sticker,X,h+.015,Z,(.5-hash(id))*.8),moved(box(0,0,0,.13,.19,.021,S.cream),grip*.75,h*.40,b+.075,0,0,.35));
+  }
+  return at(G,x,y,z,ry);
+};
 export const RIB = [S.cherry, S.sky, S.sun, S.mint, S.rose, S.plum];
-export const parcel = (x, y, z, w, h, d, i = 0, ry = 0) => { const r = RIB[abs(i) % 6], T = i % 3 ? S.tan : S.paper; return at([puff(0, h / 2, 0, w, h, d, T, 3, 16), box(0, h / 2, 0, w * 1.015, h * 1.015, 0.09, r), box(0, h / 2, 0, 0.09, h * 1.015, d * 1.015, r), moved(hoop(0.11, 0.035, r, 8, 4), 0.1, h + 0.07, 0, 0.5), moved(hoop(0.11, 0.035, r, 8, 4), -0.1, h + 0.07, 0, -0.5), box(w * 0.28, h * 0.65, d / 2 + 0.01, 0.2, 0.15, 0.01, S.cream)], x, y, z, ry); };
+export const parcel = (x, y, z, w, h, d, i = 0, ry = 0) => {
+  const r=RIB[abs(round(i))%6], T=i%3?S.tan:S.paper;
+  const G=[puff(0,h/2,0,w,h,d,T,3,14),box(0,h/2,0,w*1.015,h*1.02,.09,r),
+    box(0,h/2,0,.09,h*1.02,d*1.015,r),moved(hoop(.11,.035,r,8,4),.1,h+.07,0,.5),
+    moved(hoop(.11,.035,r,8,4),-.1,h+.07,0,-.5),box(w*.28,h*.65,d/2+.01,.2,.15,.01,S.cream)];
+  if(w>1.15 && d>.88) {
+    const a=min(.5,w*.28), X=w*.241;
+    G.push(box(X,h+.009,d*.24,a,.02,a*.61,S.paper),
+      box(X-.07,h+.024,d*.24,a*.4,.012,.02,S.mahogany),
+      box(X-.08,h+.024,d*.24+.056,a*.3,.012,.018,S.mahogany),
+      box(X+a*.31,h+.024,d*.24-.047,a*.24,.012,a*.25,S.cherry),
+      cyl(-w*.22,h+.026,.01,.125,.11,.026,S.cherry,8));
+  }
+  return at(G,x,y,z,ry);
+};
 export const sack = (x, y, z, r, T = S.linen, ry = 0) => at([puff(0, r * 0.75, 0, r * 2, r * 1.7, r * 1.7, T, 4, 3), turned([[r * 0.42, 0], [r * 0.22, r * 0.25], [r * 0.5, r * 0.6], [r * 0.34, r * 0.55]], T, 9).translate(0, r * 1.45, 0), moved(hoop(r * 0.25, r * 0.05, S.cherry, 9, 4), 0, r * 1.7, 0, 0, PI / 2), box(0, r * 0.8, r * 0.86, r * 0.7, r * 0.5, 0.03, S.cherry)], x, y, z, ry);
 export const barrel = (x, y, z, r, h, T = S.oak) => [turned([[r * 0.82, 0], [r, h * 0.35], [r, h * 0.65], [r * 0.82, h], [0.001, h * 0.97]], T, 14).translate(x, y, z), ...[0.14, 0.4, 0.62, 0.86].map(u => moved(hoop(r * (u > 0.3 && u < 0.7 ? 1.0 : 0.9), 0.03, S.iron, 16, 4), x, y + h * u, z, 0, PI / 2))];
 export const basket = (x, y, z, r, h) => [turned([[r * 0.75, 0], [r, h], [r * 0.9, h], [r * 0.7, 0.05]], S.hemp, 12).translate(x, y, z), moved(hoop(r, 0.045, S.hemp, 14, 5), x, y + h, z, 0, PI / 2)];

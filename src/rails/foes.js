@@ -30,16 +30,16 @@
 //           sneeze 0..1 (ah.. aah.. AAH), blow 0..1 (sneeze or steam out), glow 0..1 (lamp), hat (tilt, radians), spark 0..1 (sparks at all wheels), turn (running wheel angle), slide 0..1, faint 0..1, heart 0..1 (heart of steam), gaze { x, s, y } what he looks at, tremble 0..1, smile 0..1, tear 0..1, lift 0..1 (trunk lifts Kiln on to his head), pile 0..1 (Calves pile into him), hats 0..1, clonk 0..8, cloud 0..1 (his reverse steam hides everything) }
 //        p.act 1..4 (0 = not begun). p.lit 0..3 acts done. p.gap metres from his last wheel to the broken end of the viaduct, p.breakS = the s where the line ends now (= FIGHT.front + 35 + gap). p.speed is written by the fight while p.boss.
 //        p.brakes[2] { i, x,s,y,r, k 0..1 pressed down, me, echo, on } the two big pedals in play (Act 1). p.shoes 0..3 brake shoes that bite (three rounds, new pedals each).
-//        p.tickle { x, s, y, r } the tickle spot in play (first one far back, then one behind his ears).
+//        p.tickle { x, s, y, r } the ticklish patch just behind the pressure tanks.
 //        p.valves[3] { i, x,s,y, k 0..1 (how far open just now; 1 -> 0 it falls shut again), open (for good), on (it is its turn) } 0 on his neck, 1 left, 2 right (Act 2).
 //        p.wheels[2] { i, x,s,y, a (angle), w (rad/s), on } left, right.  p.wheelK 0..1 how far both are screwed down together (Act 3).
 //        p.steam[] { id, kind:'lane'|'fan'|'bar', x,s,y, hx,hs (direction it blows), w (width), len, tell 0..1, on 0..1, a (angle of the fan) } 'lane': a stripe over the court towards -s; 'fan': one jet from (x,s) sweeping round, direction (hx,hs); 'bar': across his back. During the tell only light and thin wisps on the floor. Steam hangs 0.35 above the floor: melt under it. p.rings also in Acts 1.
 //        p.cheer 0..1 the passengers' excitement. p.gasp 1..0 a sharp breath.
-//        state: run (before the fight, puffing alongside) > meet 2.4
-//          Act 1  rest > tell 0.95 (trunk up, stripes light up) > blow 0.9..2.2 > rest ...; bite 2.0 (a shoe bites: sparks, he is astonished)
-//          Act 2  bow 1.4 (head and trunk come down) > climb (hump and bars) > sneeze 2.2 (tickled) > fly 1.6 (Kiln in a high arc to his tail)
-//          Act 3  wheels (countdown) | reverse 3.2 (too near: he blows backwards with all his might, one more run-up) > slide (Act 4) 8.0
-//          Act 4  edge 3.0 (silence; one wheel turns over nothing; icicle at 1.2) > see 2.4 (he looks round, looks down, looks at Kiln) > faint 1.8 > hug (waits for Kiln, 7 s at most) > free (won; heart at 0.3, clonk 1..8 from 1.6 every 0.4, pile from 2.4, hats at 3.2, lift 3.6..5.6: Kiln ends on his brow)
+//        state: run (before the fight, puffing alongside) > meet 1.8
+//          Act 1  rest > tell 0.95 (trunk up, stripes light up) > blow 0.9..2.2 > rest ...; a locked blast (swap) > bite 1.35 (a shoe bites: sparks, he is astonished)
+//          Act 2  bow 1.4 (head and trunk come down) > climb (hump and bars) > sneeze 1.6 (tickled) > fly 1.75 (Kiln in a high arc to his tail)
+//          Act 3  wheels (strike + echo + swap + jump) | reverse 3.2 (too near: he blows backwards with all his might, one more run-up) > slide (Act 4) 5.6
+//          Act 4  edge 2.5 (silence; one wheel turns over nothing; icicle at 1.2) > see 1.86 (he looks round, looks down, looks at Kiln) > faint 1.8 > hug (waits for Kiln on a heart) > free (won; heart at 0.3, clonk 1..8 from 1.6 every 0.4, pile from 2.4, hats at 3.2, lift 3.6..5.6: Kiln ends on his brow)
 // CUES (export): what every hint of the fight and of the pudding names, with its place: { state, what, where: p => [{ x, s, y, kind, col }] }. kind: 'stand' | 'strike' | 'echo' | 'go' | 'jump' | 'roll' | 'melt'; col 'cyan' (echo) | 'gold'. cues(p) (export) = the list for this very moment, ready to draw: one tall pillar of light each.
 // EVENTS (all 'foe:...', d = f unless said): meet way{kind,way,n} bead heal gulp spit hit fling pop | wind dash snap stuck cap punch gum amazed | hop slam open jackin jack slide eat hic balloon | whistle roll9 brake tip mount dismount crash torn puddle | pack throw parry snowball snowoff spent warm friend
 //         | big bounce9{n} stretch through shoulder both cherry{n} swell burp ribbon ring | act{n} meet9 tell blow ring pedal{i} pair bite{n} bow ear climb hump tossed valve{i,by} valves tickle giggle ah sneeze fly wheel{i,by} both9 reverse slide edge icicle see faint hug heart clonk{n} pile hats lift | gasp cheer puff
@@ -49,6 +49,7 @@ import { has, inside } from './trail.js';
 import { train } from './sounds.js';
 const { sin, cos, PI, max, min, abs, hypot, atan2, sign, floor } = Math, TAU = PI * 2, clamp = (n, l = 0, h = 1) => max(l, min(h, n)), smooth = t => (t = clamp(t), t * t * (3 - 2 * t)), mix = (a, b, t) => a + (b - a) * t;
 const ang = (a, b) => atan2(sin(a - b), cos(a - b)), near = (x, t, m) => x + clamp(t - x, -m, m), G = 26;
+import { newRelay, castRelay, updateRelay, intercept, valves, brakeTrain } from './relay.js';
 export const KINDS = ['clipper', 'grumble', 'urn', 'flurry'], WAYS = ['time', 'form', 'echo'];
 export const SIZE = { clipper: [0.75, 1.25], grumble: [1.05, 1.5], urn: [0.85, 1.55], flurry: [0.55, 0.95], pudding: [2.1, 3.6] };
 
@@ -58,7 +59,7 @@ export const FIGHT = (() => {
   return { x, s, y, r, front: F, long: 36, mid: at(0, 18, 7),
     plates: [box('trunk', -1.35, 1.35, -9, 3, 0, { y1: y + 6 }), box('brow', -2.7, 2.7, 3, 8, 6), box('saddle', -3, 3, 12.5, 26.5, 7), box('left', -5.5, -3, 17, 22, 6.7), box('right', 3, 5.5, 17, 22, 6.7), box('rump', -6, 6, 26.5, 36, 5.8)],
     ears: [at(-4.3, 5.6, 5.7, { r: 1.9 }), at(4.3, 5.6, 5.7, { r: 1.9 })], pedals: [[{ x: x - 7, s: s + 5, y, r: 1.5 }, { x: x + 7, s: s + 5, y, r: 1.5 }], [{ x: x - 9.4, s: s - 4, y, r: 1.5 }, { x: x + 9.4, s: s - 4, y, r: 1.5 }], [{ x: x - 10, s: s + 1, y, r: 1.5 }, { x: x + 6, s: s - 7.5, y, r: 1.5 }]],
-    valves: [at(0, 15, 7), at(-4.6, 19.5, 6.7), at(4.6, 19.5, 6.7)], tickle: at(1.2, 24, 7, { r: 1.7 }), tickle2: at(-1, 14.4, 7, { r: 1.7 }), wheels: [at(-4.4, 31.5, 5.8), at(4.4, 31.5, 5.8)], hug: at(0, 28, 5.8, { r: 2.2 }), land: at(0, 30, 5.8) };
+    valves: [at(0, 15, 7), at(-4.6, 19.5, 6.7), at(4.6, 19.5, 6.7)], tickle: at(1.2, 24, 7, { r: 1.7 }), tickle2: at(-1, 14.4, 7, { r: 1.7 }), wheels: [at(-4.4, 31.5, 5.8), at(4.4, 31.5, 5.8)], hug: at(0, 28, 5.8, { r: 2.2 }), land: at(0, 30, 5.8), piston: at(0, 31.5, 5.8, { r: 1.65 }) };
 })();
 const NAME = { clipper: 'Clipper', grumble: 'Grumble', urn: 'Urn', flurry: 'Flurry' };
 const LEFT = {
@@ -91,26 +92,31 @@ export const CUES = [
   { state: 'watch', act: 1, what: 'Watch his trunk', where: () => [{ x: FIGHT.x, s: FIGHT.front - 1, y: FIGHT.y, kind: 'go', col: 'gold' }] },
   { state: 'ring', act: 1, what: 'Jump the ring', where: p => [{ x: p.x, s: p.s, y: p.y, kind: 'jump', col: 'gold' }] },
   { state: 'pedal', act: 1, what: 'Stand on a brake pedal', where: p => P2(p.brakes, 'stand') },
-  { state: 'leave', act: 1, what: 'Echo: press it on this pedal', where: p => P2(p.brakes.filter(b => b.me), 'echo', 'cyan') },
+  { state: 'leave', act: 1, what: 'Echo to hold this pedal', where: p => P2(p.brakes.filter(b => b.me), 'echo', 'cyan') },
   { state: 'other', act: 1, what: 'Now stand on the other pedal', where: p => P2(other(p), 'stand') },
-  { state: 'stay', act: 1, what: 'Stay here. Your echo is coming', where: p => [...P2(p.brakes.filter(b => b.me), 'stand'), ...P2(p.brakes.filter(b => !b.me), 'echo', 'cyan')] },
+  { state: 'stay', act: 1, what: 'Hold both pedals', where: p => [...P2(p.brakes.filter(b => b.me), 'stand'), ...P2(p.brakes.filter(b => !b.me), 'echo', 'cyan')] },
+  { state: 'parry', act: 1, what: 'Swap! Let Echo take the blast', where: p => P2([p.brakes[1 - p.tolliver.relay.target]], 'echo', 'cyan') },
+  { state: 'guard', act: 1, what: 'Safe! Stay on this pedal', where: p => P2([p.brakes[1 - p.tolliver.relay.target]], 'stand') },
   // Act 2
   { state: 'trunk', act: 2, what: 'Run up his trunk', where: p => { const q = FIGHT.plates[0], on = abs(p.x - FIGHT.x) < 1.5 && p.s > q.s0 - 0.6; return [on ? { x: FIGHT.x, s: FIGHT.front + 5.5, y: FIGHT.y + 6, kind: 'go', col: 'gold' } : { x: FIGHT.x, s: q.s0 + 0.2, y: q.y, kind: 'go', col: 'gold' }]; } },
-  { state: 'ear', act: 2, what: 'Jump on his ear', where: p => P2(near1(p, FIGHT.ears), 'go') },
+  { state: 'ear', act: 2, what: 'Bounce on either ear', where: p => P2(near1(p, FIGHT.ears), 'go') },
   { state: 'valve', act: 2, what: 'Strike the red valve', where: p => P2([p.valves[0]], 'strike') },
   { state: 'side', act: 2, what: 'Strike a side valve', where: p => P2(near1(p, p.valves.slice(1)), 'strike') },
-  { state: 'again', act: 2, what: 'Echo: do that again', where: p => P2([p.valves[p.tolliver.last]], 'echo', 'cyan') },
-  { state: 'both', act: 2, what: 'Strike the other valve with it', where: p => [...P2([p.valves[3 - p.tolliver.echoed]], 'strike'), ...P2([p.valves[p.tolliver.echoed]], 'echo', 'cyan')] },
+  { state: 'again', act: 2, what: 'Echo to hold this valve', where: p => P2([p.valves[p.tolliver.last]], 'echo', 'cyan') },
+  { state: 'both', act: 2, what: 'Strike the opposite valve', where: p => [...P2([p.valves[3 - p.tolliver.echoed]], 'strike'), ...P2([p.valves[p.tolliver.echoed]], 'echo', 'cyan')] },
   { state: 'back', act: 2, what: 'Climb on his back', where: () => [{ x: FIGHT.x, s: FIGHT.front + 15, y: FIGHT.y + 7, kind: 'go', col: 'gold' }] },
   { state: 'tickle', act: 2, what: 'Roll on his tickle spot', where: p => P2([p.tickle], 'roll') },
   { state: 'under', act: 2, what: 'Melt under the steam', where: p => [{ x: p.x, s: p.s, y: p.y, kind: 'melt', col: 'cyan' }] },
-  { state: 'hump', act: 2, what: 'Jump', where: p => p.tolliver.hump ? [{ x: FIGHT.x, s: p.tolliver.hump.s, y: FIGHT.y + 7, kind: 'jump', col: 'gold' }] : [] },
+  { state: 'hump', act: 2, what: 'Jump the fur wave', where: p => p.tolliver.hump ? [{ x: FIGHT.x, s: p.tolliver.hump.s, y: FIGHT.y + 7, kind: 'jump', col: 'gold' }] : [] },
   // Act 3
-  { state: 'wheel', act: 3, what: 'Strike the brake wheel, three times', where: p => P2([p.wheels[p.tolliver.want]], 'strike') },
-  { state: 'wagain', act: 3, what: 'Echo: do that again', where: p => P2([p.wheels[p.tolliver.want]], 'echo', 'cyan') },
+  { state: 'wheel', act: 3, what: 'Strike a brake wheel', where: p => P2([p.wheels[p.tolliver.want]], 'strike') },
+  { state: 'wagain', act: 3, what: 'Echo to keep it spinning', where: p => P2([p.wheels[p.tolliver.want]], 'echo', 'cyan') },
   { state: 'wboth', act: 3, what: 'Strike the other wheel', where: p => [...P2([p.wheels[1 - p.tolliver.want]], 'strike'), ...P2([p.wheels[p.tolliver.want]], 'echo', 'cyan')] },
+  { state: 'wswap', act: 3, what: 'Swap to the cool wheel', where: p => P2([p.wheels[p.tolliver.relay.target]], 'echo', 'cyan') },
+  { state: 'wstrike', act: 3, what: 'Strike the lit wheel!', where: p => P2([p.wheels[p.tolliver.relay.target]], 'strike') },
+  { state: 'piston', act: 3, what: 'Jump onto the center piston!', where: p => P2([FIGHT.piston], 'jump') },
   // Act 4
-  { state: 'hug', act: 4, what: 'Hug him', where: () => P2([FIGHT.hug], 'go') },
+  { state: 'hug', act: 4, what: 'Hug Tolliver on the heart', where: () => P2([FIGHT.hug], 'go') },
   // The Plum Pudding
   { state: 'p-wake', what: 'Go and say hello', where: p => [at9(pud(p), 0, 0, 3.6, 'go')] },
   { state: 'p-up', what: 'Jump on to her', where: p => [at9(pud(p), 0, 0, 3.6, 'go')] },
@@ -173,7 +179,7 @@ export function arm(Twin) {
     jump() { const r = this.riding; if (r && this.mode === 'run') { if (r.kind === 'urn' && r.t > 0.12) this.getOff(true); return; } if (this.fly9) return; old.jump.call(this); },
     shape(n) { if (this.riding) { if (this.riding.kind === 'urn' && this.riding.t > 0.2) this.getOff(true); return; } if (this.fly9) return; if (this.snow) this.unsnow(); old.shape.call(this, n); },
     hurt(dx, ds) { if (this.inv > 0 || this.mode !== 'run' || this.riding || this.fly9 || this.snow || this.boss && this.act >= 4) return false; const h = old.hurt.call(this, dx, ds); if (h) { this.lose(); this.react('gasp', 1); } return h; },
-    flip() { if (this.riding || this.fly9) return; const e = this.echo; old.flip.call(this); if (this.echo && this.echo !== e) this.newEcho(this.echo); },
+    flip() { if (this.riding || this.fly9) return; if (this.boss && !this.won && this.tolliver) return castRelay(this, old.flip); const e = this.echo; old.flip.call(this); if (this.echo && this.echo !== e) this.newEcho(this.echo); },
     // --- Riding: on the tea trolley's lid, or inside the trunk as a jack-in-the-box
     mount(f, kind) { this.riding = { f, kind, t: 0 }; this.vx = this.vs = this.vy = 0; this.ground = null; this.turn(f, { trunk: 'jack', urn: 'ridden' }[kind]); f.dizzy = false; f.way = 'form'; if (kind === 'urn' && this.form) { this.form = 0; this.event('morph', 0); } this.event('foe:' + { trunk: 'jackin', urn: 'mount' }[kind], f); },
     getOff(up) { const r = this.riding; if (!r) return; const f = r.f; this.riding = null; this.inv = max(this.inv, 0.7); this.stun = 0; if (r.kind === 'trunk') { this.y = f.d.y + 1.6; this.form = 2; this.pop9(15.5); this.event('foe:jack', f); for (const v of this.foes) if (v !== f && !v.dead && !v.off && v.d === f.d && hypot(v.x - f.x, v.s - f.s) < 3.2) this.strikeFoe(v, { kind: 'grumble', way: 'form' }, v.x - f.x, v.s - f.s); this.event('foe:pop', f); this.beat(f, 'beat', 'form', 8); return; }
@@ -291,15 +297,15 @@ export function arm(Twin) {
     stepPud(f) { const e = this.ghost(), st = f.state; f.cover = -1; if (['wake', 'ow', 'swell', 'burp'].includes(st)) return null; if (f.turn === 0) return f.count || !this.ground && this.y > f.d.y + 2 ? 'p-bounce' : 'p-up'; if (f.turn === 1) return st === 'tall' ? 'p-roll' : 'p-wait'; if (f.low < 0.9) return null; if (e) f.cover = f.sho.findIndex(q => { const z = e.state === 'hold' ? e : e.end9 || e; return hypot(z.x - q.x, z.s - q.s) < 1.15 && abs(z.y - q.y) < 1; }); const i = f.sho.findIndex(q => q.me && q.k > 0.7 && this.ground); return f.cover >= 0 ? i === 1 - f.cover ? 'p-stay' : 'p-right' : i >= 0 ? 'p-echo' : 'p-left'; },
 
     // ---------------------------------------------------------------- Tolliver: four acts, nobody hurt
-    calm() { this.act = 0; this.steam = []; this.rings = []; this.fly9 = null; const T = this.tolliver = { x: C.x, s: F0, y: C.y, yaw: PI, state: 'run', t: 0, act: 0, fear: 0.5, shame: 0.3, trunk: 0, aim: 0, ramp: 0, head: 0, ear: [0, 0], heave: 0, hump: null, sneeze: 0, blow: 0, glow: 0.6, hat: 0.2, spark: 0, turn: 0, slide: 0, faint: 0, heart: 0, gaze: { x: C.x, s: C.s, y: C.y + 1 }, tremble: 0.3, smile: 0, tear: 0, lift: 0, pile: 0, hats: 0, clonk: 0, cloud: 0, n: 0, round: 0, cover: -1, last: 1, want: 0, vn: 0, hn: 0, tick: 0, icicle: 0 };
+    calm() { this.act = 0; this.steam = []; this.rings = []; this.fly9 = null; const T = this.tolliver = { relay: newRelay(0), x: C.x, s: F0, y: C.y, yaw: PI, state: 'run', t: 0, act: 0, fear: 0.5, shame: 0.3, trunk: 0, aim: 0, ramp: 0, head: 0, ear: [0, 0], heave: 0, hump: null, sneeze: 0, blow: 0, glow: 0.6, hat: 0.2, spark: 0, turn: 0, slide: 0, faint: 0, heart: 0, gaze: { x: C.x, s: C.s, y: C.y + 1 }, tremble: 0.3, smile: 0, tear: 0, lift: 0, pile: 0, hats: 0, clonk: 0, cloud: 0, n: 0, round: 0, cover: -1, last: 1, want: 0, vn: 0, hn: 0, tick: 0, icicle: 0 };
       this.brakes = C.pedals[0].map((q, i) => ({ ...q, i, k: 0, me: false, echo: false, on: false })); this.shoes = (this.lit || 0) > 0 || this.won ? 3 : 0; this.valves = C.valves.map((q, i) => ({ ...q, i, k: 0, open: (this.lit || 0) > 1 || !!this.won, on: false, hitAt: -9 })); this.wheels = C.wheels.map((q, i) => ({ ...q, i, a: 0, w: 0, on: false, hits: [] })); this.tickle = C.tickle; this.wheelK = (this.lit || 0) > 2 || this.won ? 1 : 0; this.gap = GAPS[min(2, this.lit || 0)]; if (this.won) Object.assign(T, { state: 'free', t: 30, act: 4, head: 0.4, fear: 0, shame: 0, smile: 1, heart: 0, pile: 1, clonk: 8, tremble: 0 }), this.gap = -0.8; this.breakS = F0 + 35 + this.gap; },
     plan() { this.tryN = (this.tryN || 0) + 1; this.calm(); this.begin9(clamp((this.lit || 0) + 1, 1, 4)); },
     go9(st) { const t = this.tolliver; t.state = st; t.t = 0; },
     // Every four Calves he has found, and every try he has lost, make the steam a little slower.
     ease() { return min(3, floor(this.saved.size / 4) + max(0, (this.tryN || 1) - 1)); },
-    begin9(n) { const t = this.tolliver; this.act = t.act = n; this.steam = []; this.rings = []; t.n = 0; t.round = 0; t.hump = null; this.event('foe:act', { n }); this.gap = min(this.gap, GAPS[min(n, 3) - 1]);
+    begin9(n) { const t = this.tolliver; this.act = t.act = n; this.popEcho(); t.relay = newRelay(n); t.echoed = -1; this.steam = []; this.rings = []; t.n = 0; t.round = 0; t.hump = null; this.event('foe:act', { n }); this.gap = min(this.gap, GAPS[min(n, 3) - 1]);
       if (n === 1) { this.go9('meet'); this.event('foe:meet9', t); this.say('Tolliver! His brakes are gone. Help him', 3); } else if (n === 2) { this.shoes = 3; this.go9('bow'); this.event('foe:bow', t); this.say('He bows his head. Up you go', 2.6); }
-      else { if (this.p9far(C.land)) this.place9(C.land); if (n === 3) { t.want = 0; this.gap = GAPS[2]; this.go9('wheels'); this.say('The line ends! Turn both brake wheels', 3); } else { this.gap = min(this.gap, 60); this.go9('slide'); } } },
+      else { if (this.p9far(C.land)) this.place9(C.land); if (n === 3) { t.want = 0; this.gap = GAPS[2]; this.go9('wheels'); this.say('End of the line! Wind both flywheels', 2.5); } else { this.gap = min(this.gap, 60); this.go9('slide'); } } },
     p9far(q) { return hypot(this.x - q.x, this.s - q.s) > 9 || this.y < q.y - 1.5; },
     place9(q) { this.fly9 = null; this.x = q.x; this.s = q.s; this.y = this.py = q.y; this.vx = this.vs = this.vy = 0; this.ground = refOf('rump', q.x, q.s, q.y); this.yaw = PI; },
     // A long arc through the air that always arrives: sneeze, ear, steam cushion.
@@ -317,46 +323,51 @@ export function arm(Twin) {
       const p = this, t = this.tolliver, run = p.mode === 'run', go = st => this.go9(st), slow = 1 + 0.13 * this.ease(); if (!t) return; t.t += dt; const st = t.state, B = this.bodies(), e = this.ghost(), live = run && !p.fly9;
       const tow = { rest: 0.55, tell: 0.7, blow: 0.9, climb: 0.45, wheels: 0.9, reverse: 1, slide: 0.8, edge: 0.6, see: 0.8, faint: 0.3, hug: 0.25, bite: 0.3 }; t.fear = near(t.fear, tow[st] ?? 0.5, dt); t.trunk = near(t.trunk, st === 'tell' || st === 'blow' ? 1 : 0, dt * 3); t.ramp = near(t.ramp, this.act === 2 && ['bow', 'climb'].includes(st) ? 1 : 0, dt / 1.3); t.head = near(t.head, this.act === 2 || ['faint', 'hug'].includes(st) ? 1 : 0, dt / 1.2); t.glow = near(t.glow, st === 'blow' || st === 'reverse' ? 1 : 0.6, dt * 3); t.spark = near(t.spark, ['bite', 'reverse', 'slide'].includes(st) ? 1 : st === 'wheels' && this.wheels.every(w => w.w > 0.6) ? 1 : 0.12 * this.shoes, dt * 3); t.tremble = near(t.tremble, t.fear * 0.8, dt); t.blow = near(t.blow, st === 'blow' || st === 'reverse' ? 1 : 0, dt * 6); t.cloud = near(t.cloud, st === 'reverse' ? 1 : 0, dt * 1.2); for (const i of [0, 1]) t.ear[i] = near(t.ear[i], 0, dt * 2); if (this.act !== 2) t.sneeze = 0;
       t.heave = this.act === 2 || this.act === 3 ? near(t.heave, 0.13 * sin(t.t * 3.1), dt * 0.8) : near(t.heave, 0, dt); t.gaze.x = p.x; t.gaze.s = p.s; t.gaze.y = p.y + 0.6; t.aim = near(t.aim, st === 'blow' && this.steam[0]?.kind === 'fan' ? sin(this.steam[0].a) : clamp((p.x - C.x) / 9, -0.6, 0.6), dt * 2); t.hat = 0.2 + 0.25 * sin(t.t * 9) * t.tremble;
-      let speed = [30, 30, 25, 20, 0][this.act] - (this.act === 1 ? 2.5 * this.shoes : 0); if (this.act < 3) this.gap = max(this.act === 1 ? 900 : 420, this.gap - speed * 0.5 * dt); this.blowOn(dt, live);
+      let speed = [30, 30, 25, 20, 0][this.act] - (this.act === 1 ? 2.5 * this.shoes : 0); if (this.act < 3) this.gap = max(this.act === 1 ? 900 : 420, this.gap - speed * 0.5 * dt); const relay = updateRelay(this, dt);
+      this.blowOn(dt, live);
 
       // --- Act 1. Hot head
-      if (this.act === 1) { for (const b of this.brakes) { b.me = b.echo = false; for (const q of B) if (hypot(q.x - b.x, q.s - b.s) < b.r + 0.1 && abs(q.y - b.y) < 0.75) { if (q.me) b.me = true; else b.echo = true; } b.on = t.n > 1 + (t.round === 1) && ['rest', 'tell', 'blow'].includes(st) || t.n === 1 + (t.round === 1) && st === 'rest'; const down = b.on && (b.me || b.echo), was = b.k; b.k = near(b.k, down ? 1 : 0, dt * (down ? 6 : 2.2)); if (was < 0.5 && b.k >= 0.5) this.event('foe:pedal', { i: b.i, by: b.me ? 'me' : 'echo' }); }
-        t.both = this.brakes.every(b => b.k > 0.85) && this.brakes.every(b => b.on) ? (t.both || 0) + dt : 0; if (t.both > 0.4) { t.both = 0; this.shoes++; this.steam = []; for (const w of this.rings) w.done = true; this.rings = []; this.event('foe:pair', t); this.event('foe:bite', { n: this.shoes }); this.react('cheer', 0.8); go('bite'); this.say(['', 'One brake bites! Two more', 'Two brakes bite! One more', 'All three brakes bite!'][this.shoes], 2.2); return this.edge9(); }
-        if (st === 'meet') { if (t.t > 2.4) go('rest'); }
-        else if (st === 'rest') { if (t.t > (t.n ? 1.7 : 0.9) * slow && live) { const seq = [['lane', 'ring', 'lane'], ['fan', 'lane', 'ring'], ['ring', 'fan', 'lane']][t.round], k = t.kind = seq[t.n % seq.length]; t.n++; go('tell'); this.event('foe:tell', { kind: k }); t.odd = !t.odd; if (k === 'lane') this.puffs('lane', (t.odd ? [-4, 4] : [-8.2, 0, 8.2]).map(X => ({ x: C.x + X, s: F0 - 1.5, hx: 0, hs: -1 }))); else if (k === 'fan') { const a = (t.dir = t.odd ? 1 : -1) * -1.2; this.puffs('fan', [{ x: C.x, s: F0 - 1, a, hx: sin(a), hs: -cos(a), w: 1.7 }]); } } }
+      if (this.act === 1) { for (const b of this.brakes) { b.me = b.echo = false; for (const q of B) if (hypot(q.x - b.x, q.s - b.s) < b.r + 0.1 && abs(q.y - b.y) < 0.75) { if (q.me) b.me = true; else b.echo = true; } b.on = ['rest', 'tell', 'blow'].includes(st); const down = b.on && (b.me || b.echo), was = b.k; b.k = near(b.k, down ? 1 : 0, dt * (down ? 6 : 2.2)); if (was < 0.5 && b.k >= 0.5) this.event('foe:pedal', { i: b.i, by: b.me ? 'me' : 'echo' }); }
+        t.both = this.brakes.every(b => b.k > 0.85) && this.brakes.every(b => b.on) ? (t.both || 0) + dt : 0; if (live && intercept(this, dt, slow)) {
+          this.speedTo = speed; t.turn += this.speed * dt / .9; this.breakS = F0 + 35 + this.gap;
+          return this.edge9();
+        }
+        if (st === 'meet') { if (t.t > 1.8) go('rest'); }
+        else if (st === 'rest') { if (t.t > (t.n ? 1.85 : .8) * slow && live && !relay.linked) { const seq = [['lane', 'ring', 'lane'], ['fan', 'lane', 'ring'], ['ring', 'fan', 'lane']][t.round], k = t.kind = seq[t.n % seq.length]; t.n++; go('tell'); this.event('foe:tell', { kind: k }); t.odd = !t.odd; if (k === 'lane') this.puffs('lane', (t.odd ? [-4, 4] : [-8.2, 0, 8.2]).map(X => ({ x: C.x + X, s: F0 - 1.5, hx: 0, hs: -1 }))); else if (k === 'fan') { const a = (t.dir = t.odd ? 1 : -1) * -1.2; this.puffs('fan', [{ x: C.x, s: F0 - 1, a, hx: sin(a), hs: -cos(a), w: 1.7 }]); } } }
         else if (st === 'tell') { const k = clamp(t.t / (0.95 * slow)); for (const w of this.steam) w.tell = k; if (k >= 1) { go('blow'); this.event('foe:blow', { kind: t.kind }); if (t.kind === 'ring') this.ring(C.x, C.s + 8.5, C.y, 25, 7.6 / slow); } }
         else if (st === 'blow') { const T = t.kind === 'fan' ? 2.5 * slow : t.kind === 'ring' ? 1.5 : 0.95; for (const w of this.steam) { w.on = t.t < T - 0.15 ? min(1, t.t * 6) : max(0, (T - t.t) / 0.15); if (w.kind === 'fan') { w.a = t.dir * mix(-1.2, 1.2, clamp(t.t / T)); w.hx = sin(w.a); w.hs = -cos(w.a); } } if (t.kind === 'ring' && t.round && t.t > 1.2 && t.t - dt <= 1.2) this.ring(C.x, C.s + 8.5, C.y, 25, 7.6 / slow); if (t.t > T) { this.steam = []; go('rest'); } }
-        else if (st === 'bite') { speed -= 3 * smooth(t.t); if (t.t > 2) { if (this.shoes >= 3) { this.lit = 1; this.event('foe:done', { n: 1 }); this.heal9(); this.begin9(2); } else { t.round++; t.n = 0; this.brakes = C.pedals[t.round].map((q, i) => ({ ...q, i, k: 0, me: false, echo: false, on: false })); go('rest'); } } } }
+        else if (st === 'bite') { speed -= 3 * smooth(t.t); if (t.t > 1.35) { if (this.shoes >= 3) { this.lit = 1; this.event('foe:done', { n: 1 }); this.heal9(); this.begin9(2); } else { t.round++; t.n = 0;
+              Object.assign(relay, { stage: 'parry', caught: 0, target: -1, lock: false, linked: false, missed: false });
+              this.brakes = C.pedals[t.round].map((q, i) => ({ ...q, i, k: 0, me: false, echo: false, on: false })); go('rest'); } } } }
 
       // --- Act 2. Up the mammoth
       else if (this.act === 2) { const V = this.valves, on = p.ground?.kind === 'beast' ? p.ground.id : null, z = p.s - F0; if (on && on !== 'trunk' && p.ground.id !== 'ear') t.safe = { x: clamp(p.x, C.x - 2, C.x + 2), s: clamp(p.s, F0 + 3.6, F0 + 34), y: 0 };
         if (st === 'bow') { if (t.t > 1.4) { go('climb'); t.t = 0; } }
-        else if (st === 'climb') { V[0].on = !V[0].open; V[1].on = V[2].on = V[0].open && !V[1].open;
-          for (const v of V) { v.k = v.open ? 1 : max(0, v.k - dt / (0.85 * slow)); if (v.on) for (const q of B) if (q.hit && hypot(q.x - v.x, q.s - v.s) < 1.95 && abs(q.y - v.y) < 1.6) { if (v.k < 0.6) this.event('foe:valve', { i: v.i, by: q.me ? 'me' : 'echo' }); v.k = 1; if (q.me) { if (this.t - v.hitAt > 0.9) v.first = this.t; v.hitAt = this.t; if (v.i) t.last = v.i; } if (!v.i) { v.open = true; v.on = false; this.react('cheer', 0.5); this.say('One valve open. Two more, both at once', 2.6); } } }
-          if (V[0].open && !V[1].open && V[1].k > 0.02 && V[2].k > 0.02) { V[1].open = V[2].open = true; V[1].on = V[2].on = false; V[1].k = V[2].k = 1; this.steam = []; this.event('foe:valves', t); this.react('cheer', 0.8); this.say('Pressure is down! He is ticklish back here', 2.6); }
+        else if (st === 'climb') { valves(this, dt);
           // his fur: a wave from the tail, and steam across his back
-          const up = z > 8 && p.y > C.y + 5; if (t.hump) { const h = t.hump; h.t += dt; h.tell = clamp(h.t / 0.8); if (h.t > 0.8) { h.k = min(1, (h.t - 0.8) * 4) * clamp((h.s - F0 - 11) / 2); h.s -= 8.5 * dt; } if (live && !h.got && h.t > 0.8 && on === 'saddle' && abs(p.s - h.s) < 0.7) { h.got = true; this.pop9(8.6); this.vs = -4; this.event('foe:tossed', h); } if (h.s < F0 + 11.5) t.hump = null; } else if (up && (t.hn += dt) > 4.6 * slow) { t.hn = 0; t.hump = { s: F0 + 26, k: 0, tell: 0, t: 0, got: false }; this.event('foe:hump', t.hump); }
+          const up = z > 8 && p.y > C.y + 5; if (t.hump) { const h = t.hump; h.t += dt; h.tell = clamp(h.t / 0.8); if (h.t > 0.8) { h.k = min(1, (h.t - 0.8) * 4) * clamp((h.s - F0 - 11) / 2); h.s -= 8.5 * dt; } if (live && !h.got && h.t > 0.8 && on === 'saddle' && abs(p.s - h.s) < 0.7) { h.got = true; this.pop9(8.6); this.vs = -4; this.event('foe:tossed', h); } if (h.s < F0 + 11.5) t.hump = null; } else if (up && !V[1].open && (t.hn += dt) > 4.6 * slow) { t.hn = 0; t.hump = { s: F0 + 26, k: 0, tell: 0, t: 0, got: false }; this.event('foe:hump', t.hump); }
           if (up && V[0].open && !V[1].open && !this.steam.length && (t.vn += dt) > 2.4 * slow) { t.vn = 0; t.odd = !t.odd; this.puffs('bar', [{ x: C.x, s: F0 + (t.odd ? 17.2 : 22.4), y: C.y + 7, hx: 1, hs: 0, len: 6, w: 1.3, t: 0 }]); this.event('foe:tell', { kind: 'bar' }); } for (const w of this.steam) { w.t += dt; w.tell = clamp(w.t / (0.9 * slow)); const b = w.t - 0.9 * slow; w.on = b > 0 ? b < 0.7 ? min(1, b * 7) : max(0, 1 - (b - 0.7) * 6) : 0; if (b > 0 && b - dt <= 0) this.event('foe:blow', { kind: 'bar' }); } this.steam = this.steam.filter(w => w.t < 0.9 * slow + 0.9);
-          if (V[1].open) { const q = this.tickle, near9 = live && hypot(p.x - q.x, p.s - q.s) < q.r + 0.4 && p.y > q.y - 1; t.tick = clamp(t.tick + (near9 ? p.form === 3 ? dt / 0.9 : hypot(p.vx, p.vs) > 2 || p.spinT > 0 ? dt / 2 : 0 : -dt * 0.15)); t.sneeze = t.giggle ? 0.45 * t.tick : 0.15 * t.tick; if (near9 && p.form === 3 && t.t % 0.5 < dt) this.event('foe:tickle', t); if (t.tick >= 1 && !t.giggle) { t.giggle = 1; t.tick = 0; this.tickle = C.tickle2; t.hump = { s: F0 + 26, k: 0, tell: 0, t: 0, got: false }; t.hn = 0; this.event('foe:giggle', t); this.react('cheer', 0.5); this.say('He giggles! Tickle behind his ears', 2.6); } else if (t.tick >= 1) { go('sneeze'); t.hump = null; this.steam = []; this.event('foe:ah', t); this.say('Ah... aah...', 1.5); } } }
+          if (V[1].open) { const q = this.tickle, near9 = live && hypot(p.x - q.x, p.s - q.s) < q.r + 0.4 && p.y > q.y - 1; t.tick = clamp(t.tick + (near9 ? p.form === 3 ? dt / 1.1 : hypot(p.vx, p.vs) > 2 || p.spinT > 0 ? dt / 2 : 0 : -dt * 0.15)); t.sneeze = t.giggle ? 0.45 * t.tick : 0.15 * t.tick; if (near9 && p.form === 3 && t.t % 0.5 < dt) this.event('foe:tickle', t); if (t.tick >= .54 && !t.giggle) { t.giggle = 1; this.event('foe:giggle', t); this.react('cheer', .5); } else if (t.tick >= 1) { go('sneeze'); t.hump = null; this.steam = []; this.event('foe:ah', t); this.say('Ah... aah...', 1.5); } } }
         else if (st === 'sneeze') { t.sneeze = 0.45 + 0.55 * clamp(t.t / 1.6); t.head = 1 - 0.8 * t.sneeze; if (live && p.y < C.y + 3) { /* he fell off just now: the steam brings him along */ } if (t.t > 1.6) { t.sneeze = 0; t.blow = 1; this.event('foe:sneeze', t); this.react('cheer', 1); this.lit = 2; this.event('foe:done', { n: 2 }); this.heal9(); go('fly'); this.arc9(C.land, 1.7, 8.5, 'sneeze'); this.event('foe:fly', t); } }
         else if (st === 'fly') { t.blow = 1 - clamp(t.t / 0.8); if (t.t > 1.75) this.begin9(3); } }
 
       // --- Act 3. The end of the line
       else if (this.act === 3) { const W = this.wheels; speed = 20 - 9 * this.wheelK;
-        if (st === 'wheels') { for (const w of W) { w.on = true; for (const q of B) if (q.hit && hypot(q.x - w.x, q.s - w.s) < 2.1 && abs(q.y - w.y) < 1.6 && this.t - (w['h' + q.me] ?? -9) > 0.36) { w['h' + q.me] = this.t; w.w = min(9, w.w + 5); if (q.me) { w.hits.push(this.t); if (w.hits.length > 9) w.hits.shift(); } this.event('foe:wheel', { i: w.i, by: q.me ? 'me' : 'echo' }); } }
-          const both = W.every(w => w.w > 0.6); if (both) { if (!t.was) this.event('foe:both9', t); this.wheelK = min(1, this.wheelK + dt / 8); } t.was = both; for (const w of W) { w.a += w.w * dt * (w.i ? 1 : -1); w.w *= Math.exp(-max(0.45, 1.5 - 0.35 * (t.rev || 0)) * dt); } this.gap -= 13 * (1 - 0.3 * this.wheelK) / slow * dt;
-          if (this.wheelK >= 1) { this.lit = 3; this.event('foe:done', { n: 3 }); this.react('cheer', 1); this.heal9(); this.act = t.act = 4; this.event('foe:act', { n: 4 }); go('slide'); t.gap0 = max(this.gap, 24); this.event('foe:slide', { s: C.s, x: C.x, sl: true }); this.say('They hold! Slower... slower...', 3); }
-          else if (this.gap < 42) { go('reverse'); t.rev = (t.rev || 0) + 1; this.event('foe:reverse', t); this.react('gasp', 1); this.say('He blows backwards! One more run-up', 2.8); } }
+        if (st === 'wheels') {
+          if (live) brakeTrain(this, dt, slow, C.piston);
+          this.gap -= 13 * (1 - 0.3 * this.wheelK) / slow * dt;
+          if (this.wheelK >= 1) { this.lit = 3; this.event('foe:done', { n: 3 }); this.react('cheer', 1); this.heal9(); this.act = t.act = 4; this.popEcho(); this.event('foe:act', { n: 4 }); go('slide'); t.gap0 = max(this.gap, 24); this.event('foe:slide', { s: C.s, x: C.x, sl: true }); this.say('The brakes hold! Hang on!', 2.8); }
+          else if (this.gap < 42) { go('reverse'); t.rev = (t.rev || 0) + 1; this.event('foe:reverse', t); this.react('gasp', 1); this.say('Emergency reverse! Your progress is safe', 2.4); } }
         else if (st === 'reverse') { speed = -24; for (const w of W) w.w *= Math.exp(-1.5 * dt); this.gap += 82 * dt; if (t.t > 3.2) { go('wheels'); t.was = false; } } }
 
       // --- Act 4. Nose to the buffer
       else if (this.act === 4) {
-        if (st === 'slide') { t.gap0 ??= max(24, this.gap); const k = clamp(t.t / 8), z = 1 - k; t.slide = k; this.gap = -0.8 + (t.gap0 + 0.8) * z ** 2.2; speed = 12 * z ** 1.2; for (const w of this.wheels) { w.w = 5 * z; w.a += w.w * dt * (w.i ? 1 : -1); } t.spark = z; if (k >= 1) { go('edge'); this.event('foe:edge', t); } }
+        if (st === 'slide') { t.gap0 ??= max(24, this.gap); const k = clamp(t.t / 5.6), z = 1 - k; t.slide = k; this.gap = -0.8 + (t.gap0 + 0.8) * z ** 2.2; speed = 12 * z ** 1.2; for (const w of this.wheels) { w.w = 5 * z; w.a += w.w * dt * (w.i ? 1 : -1); } t.spark = z; if (k >= 1) { go('edge'); this.event('foe:edge', t); } }
         else { speed = 0; this.gap = -0.8; t.spark = 0; for (const w of this.wheels) w.w = 0;
-          if (st === 'edge') { t.icicle = clamp((t.t - 1.2) / 1.2); if (t.t >= 1.2 && t.t - dt < 1.2) this.event('foe:icicle', t); if (t.t > 3) { go('see'); this.event('foe:see', t); } }
-          else if (st === 'see') { if (t.t < 1.2) Object.assign(t.gaze, { x: C.x + 2, s: F0 + 37, y: C.y - 20 }); if (t.t > 2.4) { go('faint'); this.event('foe:faint', t); } }
+          if (st === 'edge') { t.icicle = clamp((t.t - 1.2) / 1.2); if (t.t >= 1.2 && t.t - dt < 1.2) this.event('foe:icicle', t); if (t.t > 2.5) { go('see'); this.event('foe:see', t); } }
+          else if (st === 'see') { if (t.t < 1.2) Object.assign(t.gaze, { x: C.x + 2, s: F0 + 37, y: C.y - 20 }); if (t.t > 1.86) { go('faint'); this.event('foe:faint', t); } }
           else if (st === 'faint') { t.faint = smooth(t.t / 0.5) * (1 - smooth((t.t - 1.2) / 0.6)); if (t.t > 1.8) { go('hug'); t.shame = 1; t.tear = 1; this.say('Nobody is angry with him. Hug him', 3); } }
-          else if (st === 'hug') { const q = C.hug; if (live && (hypot(p.x - q.x, p.s - q.s) < q.r && t.t > 0.4 || t.t > 7)) { this.event('foe:hug', t); t.stay = null; this.go9('free'); t.shame = 0; this.win(); return; } } } }
+          else if (st === 'hug') { const q = C.hug; if (live && !p.fly9 && hypot(p.x - q.x, p.s - q.s) < q.r && abs(p.y - q.y) < 1.3 && t.t > .4) { this.event('foe:hug', t); t.stay = null; this.go9('free'); t.shame = 0; this.win(); return; } } } }
       this.speedTo = speed; t.turn += this.speed * dt / 0.9; this.breakS = F0 + 35 + this.gap; this.edge9(); },
     heal9() { this.tryN = 1; if (this.hp < 3) { this.hp = 3; this.event('foe:heal'); } },
     // Off the edge: a cushion of his own steam, and back to where he was. No heart lost.
@@ -366,16 +377,28 @@ export function arm(Twin) {
       const h = this.stay9 ||= { x: this.x, s: this.s, y: max(this.y, C.y + 5.8) }, q = { x: C.x, s: F0 + 5.5, y: C.y + 6 + 0 }, k = smooth((u - 3.6) / 2); if (at(3.6)) this.event('foe:lift', t); t.lift = u > 3.2 && u < 6.4 ? 1 - abs(clamp((u - 4.8) / 1.6, -1, 1)) : 0; this.x = mix(h.x, q.x, k); this.s = mix(h.s, q.s, k); const f = footAt(this, this.x, this.s); this.y = k > 0 && k < 1 ? mix(h.y, q.y, k) + 5 * 4 * k * (1 - k) : f ? f.y : h.y; this.py = this.y; this.vy = 0; this.ground = k > 0 && k < 1 ? null : refOf('brow', this.x, this.s, this.y); this.air = k > 0 && k < 1 ? 0.3 : 0; if (k > 0.2) this.yaw += ang(0 + PI * 0, this.yaw) * min(1, dt * 3); },
     // What to do now: one step, one sentence, its places lit (CUES).
     step9() { const t = this.tolliver, st = t?.state, e = this.ghost(); if (!t || this.fly9) return null; const soaked = this.steam.some(w => w.kind === 'fan' ? w.on > 0 && (d => d > -0.25 && d < 0.75)(ang(atan2(this.x - w.x, w.s - this.s), w.a) * t.dir) : (w.tell > 0.3 || w.on) && (this.inSteam(w, 0.7) || w.kind === 'lane' && this.inSteam({ ...w, x: w.x - this.vx * 0.35, s: w.s - this.vs * 0.35 }, 0.3))); if (soaked) t.wetT = this.t; const wet = soaked || this.steam.length > 0 && this.t - (t.wetT ?? -9) < 0.5, melt = wet && this.form !== 1, ringing = this.rings.some(w => { const X = this.x - w.x, S = this.s - w.s, l = hypot(X, S) || 1, R = l - w.r; return !w.done && R > -0.2 && R / (w.v + clamp(-(this.vx * X + this.vs * S) / l, -2, 2.5)) < 0.66; });
-      if (this.act === 1) { if (st === 'meet') return 'watch'; if (!['rest', 'tell', 'blow'].includes(st)) return null; const B = this.brakes; t.cover = B.findIndex(b => this.endsOn(b, b.r)); if (melt) return 'melt'; if (wet) return 'low'; if (ringing && this.form !== 1) return 'ring'; if (!B[0].on && (t.n !== 1 + (t.round === 1) || st !== 'rest')) return 'watch'; const i = B.findIndex(b => b.me && b.k > 0.7 && this.ground); return t.cover >= 0 ? i === 1 - t.cover ? 'stay' : 'other' : i >= 0 ? 'leave' : 'pedal'; }
-      if (this.act === 2) { if (st !== 'climb' && st !== 'bow') return null; const z = this.s - F0, high = this.y > C.y + 4.6, V = this.valves; if (z < 3.3) return 'trunk'; if (z < 11.5) return 'ear'; if (melt) return 'under'; if (wet) return 'low'; if (t.hump && t.hump.t > 0.8 && this.ground && abs(this.x - C.x) < 3 && t.hump.s - this.s < 3 && t.hump.s > this.s - 0.3) return 'hump'; if (!V[0].open) return 'valve'; if (!V[1].open) { const q = V[t.last]; if (e && e.state === 'run' && t.echoed > 0) return 'both'; if (this.t - q.hitAt < 2.8 && this.t - (q.first ?? 0) > 0.4 && !e) return 'again'; return 'side'; } return 'tickle'; }
-      if (this.act === 3) { if (st !== 'wheels') return null; const W = this.wheels, fresh = w => w.hits.filter(h => this.t - h < 3.9).length; if (e && e.state === 'run' && t.echoed >= 0) { t.want = t.echoed; return 'wboth'; } if (!e) for (const w of W) if ((fresh(w) >= 3 || fresh(w) === 2 && this.t - w.hits[w.hits.length - 2] > 1.1)) { t.want = w.i; return 'wagain'; } t.want = near1(this, W)[0].i; return 'wheel'; }
+      if (this.act === 1) { if (st === 'meet') return 'watch'; if (!['rest', 'tell', 'blow'].includes(st)) return null; const B = this.brakes; t.cover = t.relay.source;
+        if (t.relay.lock) return t.relay.source === t.relay.target ? 'guard' : 'parry'; if (melt) return 'melt'; if (wet) return 'low'; if (ringing && this.form !== 1) return 'ring'; if (!B[0].on) return 'watch'; const i = B.findIndex(b => b.me && b.k > 0.7 && this.ground); return t.cover >= 0 ? i === 1 - t.cover ? 'stay' : 'other' : i >= 0 ? 'leave' : 'pedal'; }
+      if (this.act === 2) { if (st !== 'climb' && st !== 'bow') return null; const z = this.s - F0, high = this.y > C.y + 4.6, V = this.valves; if (z < 3.3) return 'trunk'; if (z < 11.5) return 'ear'; if (melt) return 'under'; if (wet) return 'low'; if (t.hump && t.hump.t > 0.8 && this.ground && abs(this.x - C.x) < 3 && t.hump.s - this.s < 3 && t.hump.s > this.s - 0.3) return 'hump'; if (!V[0].open) return 'valve'; if (!V[1].open) { const q = V[t.last]; if (e && t.echoed > 0) return 'both'; if (this.t - q.hitAt < 4 && hypot(this.x - q.x, this.s - q.s) < 2.08) return 'again'; return 'side'; } return 'tickle'; }
+      if (this.act === 3) {
+        if (st !== 'wheels') return null;
+        const W = this.wheels, r = t.relay;
+        if (r.stage === 'piston') return 'piston';
+        if (r.source >= 0) {
+          t.want = r.source;
+          return !r.charges ? 'wboth' : r.source === r.target ? 'wswap' : 'wstrike';
+        }
+        t.want = r.charges ? r.lastSide : near1(this, W)[0].i;
+        const w = W[t.want];
+        return this.t - (w.hitAt ?? -9) < 5 && hypot(this.x-w.x, this.s-w.s) < 2.23 ? 'wagain' : 'wheel';
+      }
       return st === 'hug' ? 'hug' : null; },
 
     // ---------------------------------------------------------------- Seams: his back is ground, the court has no other edge while he fights
     surface(x, s, m = 0) { let hit = old.surface.call(this, x, s, m); const top = max(this.y, this.py ?? this.y) + 0.42; if (beast(this) && s > F0 - 10) { const f = footAt(this, x, s, m); if (f && f.y <= top + (this.ground?.id === f.q.id || this.ground?.id === 'ear' && f.q.r ? 0.35 : 0) && (!hit || f.y > hit.y)) hit = { ref: refOf(f.q.id || 'ear', x, s, f.y), y: f.y }; } const g = this.foes?.find(f => f.kind === 'pudding'); if (g && !g.dead && g.low > 0.9 && !g.off) { const y = g.d.y + PH(g); if (y <= top && (!hit || y > hit.y) && hypot(x - g.x, s - g.s) < 2.05 + m) hit = { ref: refOf('pudding', x, s, y), y }; } return hit; },
     bounds() { if (!this.boss || this.won) { old.bounds.call(this); return; } const X = this.x - C.x, S = this.s - C.s, l = hypot(X, S), R = C.r - 0.5, back = this.act >= 2; if (this.fly9 || l <= R) return; if (back && this.s > F0 - 9.5 && (abs(X) < 1.8 || this.y > C.y + 3 || this.s > F0 - 1)) { const x = clamp(X, -9, 9), s = clamp(this.s, F0 - 10, F0 + 36.5); if (x !== X) { this.x = C.x + x; this.vx = 0; } if (s !== this.s) { this.s = s; this.vs = 0; } if (this.act >= 3 && this.y > C.y + 4 && this.s < F0 + 13) { this.s = F0 + 13; this.vs = max(0, this.vs); } return; } this.x = C.x + X / l * R; this.s = C.s + S / l * R; const v = (this.vx * X + this.vs * S) / l; if (v > 0) { this.vx -= v * X / l; this.vs -= v * S / l; } },
     solids(a, b, c) { old.solids.call(this, a, b, c); if (!beast(this) || !this.boss || this.fly9) return; const X = this.x - C.x, z = this.s - F0; for (const w of this.wheels) { const q = hypot(this.x - w.x, this.s - w.s); if (q < 0.95 && abs(this.y - w.y) < 1.8) { this.x += (this.x - w.x) / (q || 1) * (0.95 - q); this.s += (this.s - w.s) / (q || 1) * (0.95 - q); } } if (z < -0.3 || z > 36) return; const f = footAt(this, this.x, this.s, 0.1); if (f && this.y > f.y - 0.9 || this.act < 2) return; if (abs(X) < 5.2) { if (z < 3 && this.y < C.y + 5) { if (!(this.tolliver.ramp > 0.95 && abs(X) < 1.8)) { this.s = min(this.s, F0 - 0.3); this.vs = min(0, this.vs); } } else if (this.y < C.y + 5) { this.x += (X < 0 ? -1 : 1) * min(0.3, 5.2 - abs(X)); } } },
-    newEcho(e) { e.end9 = { x: this.x, s: this.s, y: this.y }; const t = this.tolliver; if (t && this.boss) { t.echoed = -1; if (this.act === 2) t.echoed = this.t - this.valves[t.last].hitAt < 4 ? t.last : -1; if (this.act === 3) { const w = this.wheels.map(w => w.hits.filter(h => this.t - h < 4).length), i = w[1] > w[0] ? 1 : 0; t.echoed = w[i] ? i : -1; } } },
+    newEcho(e) { e.end9 = { x: this.x, s: this.s, y: this.y }; },
     step(dt, input) { old.step.call(this, dt, input);
       if (this.riding) this.hangOn(dt, input); this.carry(dt); if (this.beads.length) this.shower(dt); if (this.fly9) this.flyOn(dt); if (this.boss && !this.won && this.mode === 'run' && this.ground?.id === 'ear' && !this.fly9) { const i = this.x < C.x ? 0 : 1, t = this.tolliver; if (this.act === 2 && t.state === 'climb') { t.ear[i] = 1; this.arc9({ x: C.x + (this.x - C.x) * 0.3, s: F0 + 13.6, y: C.y + 7.1 }, 1.0, 3, 'ear'); this.event('foe:ear', { i }); } }
       if (!this.won) this.stay9 = null; if (!this.boss && !this.won && this.tolliver) { const t = this.tolliver; t.t += dt; t.turn += (this.speed || 0) * dt / 0.9; t.gaze.x = this.x; t.gaze.s = this.s; if (t.state !== 'run') this.calm(); this.speedTo = null; } },
@@ -394,11 +417,14 @@ export function duelBot(p) {
   if (danger) { set(1); return g && (g.y ?? p.y) < p.y + 1.5 ? to(g) : [0, 0]; }
   switch (id) {
     case 'pedal': case 'other': case 'ring': case 'stay': case 'melt': set(0); return g ? to(g) : [0, 0];
-    case 'leave': case 'again': case 'wagain': case 'p-echo': if (p.form) { set(0); return [0, 0]; } if (!(p.tap9 > p.t - 0.4)) { p.tap9 = p.t; p.flip(); } return [0, 0];
+    case 'guard': return [0, 0];
+    case 'parry': if (t.relay.warning < .44) return [0, 0];
+    case 'wswap': case 'leave': case 'again': case 'wagain': case 'p-echo': if (p.form) { set(0); return [0, 0]; } if (!(p.tap9 > p.t - 0.4)) { p.tap9 = p.t; p.flip(); } return [0, 0];
     case 'trunk': case 'ear': case 'back': case 'hug': set(0); return to(q);
     case 'low': return g ? to(g) : [0, 0]; case 'watch': set(0); return to(near1(p, p.brakes)[0]);
     case 'hump': if (p.ground) p.jump(); return [0, 0]; case 'under': return [0, 0];
-    case 'valve': case 'side': case 'both': case 'wheel': case 'wboth': { set(0); if (dist(g) < 1.5 && p.spinC <= 0) p.spin(); if (dist(g) < 1.15) return [0, 0]; return to(g); }
+    case 'piston': if (p.ground && dist(q) < 3.2) p.jump(); set(0); return dist(q) < .5 ? [0, 0] : to(q, 1.4);
+    case 'wstrike': case 'valve': case 'side': case 'both': case 'wheel': case 'wboth': { set(0); if (dist(g) < 1.5 && p.spinC <= 0) p.spin(); if (dist(g) < 1.15) return [0, 0]; return to(g); }
     case 'tickle': { if (dist(q) < 2) { set(3); const a = p.t * 4; return to({ x: q.x + sin(a), s: q.s + cos(a) }); } return to(q); }
     case 'p-wake': case 'p-up': case 'p-bounce': { const f = pud(p); if (p.ground && dist(f) < 3.6 && !p.form) p.jump(); set(0); return to(f, 1.5); }
     case 'p-wait': set(0); return to(q); case 'p-roll': set(3); return to(q, 9);

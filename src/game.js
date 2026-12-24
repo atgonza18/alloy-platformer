@@ -12784,6 +12784,10 @@ var wrapPi = (a) => {
   return a;
 };
 var params = new URLSearchParams(location.search);
+var oldHall = params.get("hall") === "old";
+var hallLabel = oldHall ? "the Hall" : "the Workbench";
+if (!oldHall) LEVELS[0].name = "The Workbench";
+$2("btn-hall").textContent = "Return to " + hallLabel;
 installDisplay();
 var usingPad = false;
 var isTouch = matchMedia("(pointer: coarse)").matches;
@@ -13133,8 +13137,16 @@ var mk = (tag, cls, text) => {
   let e = document.createElement(tag);
   return cls && (e.className = cls), text != null && (e.textContent = text), tag === "button" && (e.type = "button"), e;
 };
+// Use the same itinerary as the guiding spark, even on an out-of-order save.
+function afterSector(first) {
+  if (previewAccess) return garden ? "Use Ripple to find cores in Galactic Nebula." : "Your preview records are kept in this browser.";
+  if (!first || !prof) return "";
+  const next = LEVELS2.find(n => !prof.done[n]);
+  if (next) return LEVELS[next].name + " is waiting. Head to " + hallLabel + ".";
+  return oldHall ? "Every sector cleared." : "Every sector cleared. Climb the ten weights above the Workbench.";
+}
 function profLine(p) {
-  let run = p.at >= 1 ? p.runs[p.at] : null, n = LEVELS2.filter((l) => p.done[l]).length, where = run && (run.cp > 0 || run.cores.length || n) ? `Sector ${p.at}, checkpoint ${run.cp}` : n === LEVELS2.length ? "All seven sectors cleared" : n ? `In the Hall, ${n} of 6 cleared` : "New game";
+  let run = p.at >= 1 ? p.runs[p.at] : null, n = LEVELS2.filter((l) => p.done[l]).length, where = run && (run.cp > 0 || run.cores.length || n) ? `Sector ${p.at}, checkpoint ${run.cp}` : n === LEVELS2.length ? `All ${LEVELS2.length} sectors cleared` : n ? `${n} of ${LEVELS2.length} sectors cleared` : "New game";
   return n || coreTotal(p) ? `${where} \xB7 ${coreTotal(p)} / ${CORES_ALL} cores` : where;
 }
 function renderProfiles() {
@@ -13229,7 +13241,7 @@ function makeProfile() {
   first && !profile2.legacy && (profile2.skin = char.skin, profiles.touch(profile2)), inp.value = "", inp.blur(), sfx.stamp(), useProfile(), first && !switching && startGame();
 }
 function refreshTitle() {
-  let r = prof && keepRuns() && world.level ? prof.runs[world.level] : null, action = prof ? world.hub ? "Enter the Hall" : r && (r.cp > 0 || r.cores.length) ? "Continue" : "Play" : profiles.list.length ? "Select profile" : "New game";
+  let r = prof && keepRuns() && world.level ? prof.runs[world.level] : null, action = prof ? world.hub ? "Enter " + hallLabel : r && (r.cp > 0 || r.cores.length) ? "Continue" : "Play" : profiles.list.length ? "Select profile" : "New game";
   $2("btn-play").setAttribute("aria-label", action === "Play" ? action : "Play \xB7 " + action), $2("play-context").textContent = action === "Play" || action === "New game" ? "" : action, $2("btn-profile").hidden = testLevel !== null || gardenPreview || !prof, $2("btn-title").textContent = keepRuns() ? "Save & quit" : "Back to title", $2("prof-name").textContent = prof ? prof.name : "No profile", $2("prof-info").textContent = prof ? profLine(prof) : "Pick who is playing", profiles.volatile && ($2("prof-info").textContent = "Progress is temporary"), $2("btn-hall").hidden = !!world.hub || !(prof && (previewAccess || prof.done[1] || openAll || params.get("unlock")));
 }
 $2("prof-close").addEventListener("click", () => {
@@ -14266,7 +14278,7 @@ function win() {
     let A$ = rankOfX(), i$ = $2("win-rank");
     i$.textContent = A$, i$.dataset.r = A$, i$.setAttribute("aria-label", "Rank " + A$);
   }
-  $2("win-mass").textContent = String(P.mass), $2("win-best").textContent = fmtTime(best), $2("win-secrets").textContent = `${secretCount()} / ${world.secrets.length}`, $2("win-note").textContent = garden ? all ? "All six cores recovered. Kettlefin and her fry are safe." : "Kettlefin swims free. Her fry have a new friend to follow." : world.level === 3 ? all ? "All six cores carried out of the Crucible. A perfect run." : `There are ${world.cores.length} Alloy Cores in the Crucible. Can you find them all in one run?` : world.level === 2 ? all ? "All eleven cores recovered from the Chime-Spires. A perfect run." : `There are ${world.cores.length} Alloy Cores in the Chime-Spires. Can you find them all in one run?` : all ? "All six cores recovered. Black Damascus finish forged: pick it on the title or pause screen." : `Find all ${world.cores.length} Alloy Cores in one run to forge the Black Damascus finish.`, $2("win-next").textContent = previewAccess ? garden ? "Ripple can now guide you to mirrors in the Hall and cores in Galactic Nebula." : "Your preview records are kept in this browser." : first && world.level < 4 ? `The seal on Sector ${world.level + 1} is ready to melt. Head to the Quicksilver Hall.` : first ? "Every sector cast so far is beaten. The Quicksilver Hall keeps your records." : "", setTimeout(() => {
+  $2("win-mass").textContent = String(P.mass), $2("win-best").textContent = fmtTime(best), $2("win-secrets").textContent = `${secretCount()} / ${world.secrets.length}`, $2("win-note").textContent = garden ? all ? "All six cores recovered. Kettlefin and her fry are safe." : "Kettlefin swims free. Her fry have a new friend to follow." : world.level === 3 ? all ? "All six cores carried out of the Crucible. A perfect run." : `There are ${world.cores.length} Alloy Cores in the Crucible. Can you find them all in one run?` : world.level === 2 ? all ? "All eleven cores recovered from the Chime-Spires. A perfect run." : `There are ${world.cores.length} Alloy Cores in the Chime-Spires. Can you find them all in one run?` : all ? "All six cores recovered. Black Damascus finish forged: pick it on the title or pause screen." : `Find all ${world.cores.length} Alloy Cores in one run to forge the Black Damascus finish.`, $2("win-next").textContent = afterSector(first), setTimeout(() => {
     show("win", true), show("hud", false), show("touch", false);
   }, 900);
 }
@@ -14563,7 +14575,6 @@ function paceQuality(n36$) {
 }
 var orchard = null, benchFrom = 0;
 // The Workbench is the hall between the levels; the old hall of mirrors is still there at ?hall=old
-var oldHall = params.get("hall") === "old";
 function benchHall() {
   let test = !!params.get("unlock") && !prof, info = (n) => {
     let open = hallOpen(n), got = prof && prof.cores[n] ? prof.cores[n].length : 0;
@@ -14587,8 +14598,8 @@ async function enterOrchard(n = 5) {
   for (let id of ["title", "win", "pause", "hud", "touch"]) show(id, false);
   $2("hint").classList.remove("show"), $2("banner").classList.remove("show"), hintT = bannerT = 0, clearInput(), sfx.unlock(), await new Promise((r) => setTimeout(r, 420)), $2("fade").classList.remove("on"), setLoad(0.4, n === 0 ? "Lighting the lamp" : n === 10 ? "Lighting the lanterns" : n === 9 ? "All aboard" : n === 8 ? "Raising the curtain" : n === 7 ? "Winding the wires" : n === 6 ? "Folding the sheets" : "Growing the forest"), await nextFrame();
   try {
-    // Release the inactive title targets before allocating the Bay's buffers.
-    if (n === 10) composer.setSize(2, 2, 0);
+    // Release inactive title targets before allocating the next level's buffers.
+    if (n === 10 || n === 9 || n === 6) composer.setSize(2, 2, 0);
     orchard = await (n === 0 ? openBench : n === 10 ? openBay : n === 9 ? openRails : n === 8 ? openVelvet : n === 7 ? openSunspool : n === 6 ? openFoldworks : openOrchard)({ renderer, composer, canvas, sfx, touch: isTouch, calm: calmMotion, pad, PAD, padMenu, Character, Fx, halo: world.haloTex, skin: () => char.skin, fixed: !!params.get("pr"), cam, stick: stick2, axes, keyboardAxes, keyboardLook, centerBehind, follow, followZoom, coarse: () => isTouch || usingPad, layout: () => layout, tapMelt, show, hint, banner, sectorCard, coreRow, fmtTime, usingPad: () => usingPad, onExit: () => leaveOrchard(), onHall: () => switchLevel(0, true, { from: n }), pads: () => wire?.showing || padBlurred ? null : wire?.controller.pads || navigator.getGamepads?.() || [], onPad: (on) => showPad(on), toggleSound, toggleMusic: () => toggleMusic(sfx.sfxOn), redress: () => {
       lastFormControls = null, lastForge = "", lastOwned = -1, refreshForms(), updateHud(), refreshSecrets();
     }, hall: n === 0 ? benchHall() : null,
@@ -14666,7 +14677,7 @@ function applyLevel() {
     prof && (prof.ripple = true, profiles.touch(prof));
   }, refresh: () => {
     refreshForms(), updateHud(), saveRun();
-  }, respond: garden ? garden.ripple : null }), ripple?.reset(), $2("garden-guide").hidden = true, $2("btn-magnet").classList.remove("flash"), document.body.classList.toggle("l4", !!garden), lastForge = "", lastFormControls = null, lastOwned = -1, document.body.classList.toggle("l2", L22), document.body.classList.toggle("l3", L32), document.body.classList.toggle("hub", !!world.hub), document.body.classList.remove("mag"), $2("pad-power").textContent = L32 ? "White Heat" : L22 ? "Hold for magnet" : "Boost in air", $2("pad-trigger").textContent = L22 || L32 ? "LT" : "RT", $2("pad-note").textContent = L22 ? "Hold LT to pull iron. Aim with the right stick and pull RT to throw." : "Jump with A, then hold A again in the air to " + (L32 ? "glide. LT ignites White Heat." : "float. RT boosts.") + " B slams.", $2("btn-magnet").textContent = L32 ? "Heat" : "Magnet", world.setEmberScale && world.setEmberScale(renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360))), $2("form-" + FORM.INFLATE).hidden = L22, $2("pow-name").textContent = L32 ? "White Heat" : L22 ? "Mag-Gyro" : "Alloy Forge", $2("sector-lbl").textContent = world.sector, $2("sector-name").textContent = world.name, $2("title-eyebrow").textContent = `${world.sector}  /  ${world.name}`, $2("title-lede").textContent = world.hub ? "Step through a silver mirror to explore a sector." : world.garden ? "Three crabs have caught the guardian of the Gardens. Find the Ripple Mantle and bring her home." : L32 ? "Fuel the Kiln Heart. Melt through the ironworks and escape the rising heat." : L22 ? "Ring the bells, shatter the crystal gates and harness the power of the Mag-Gyro." : "One drop of living metal. Four shapes to master. Follow the mercury trail and collect four cores to open the gate.", $2("win-eyebrow").textContent = `${world.sector} complete`, $2("btn-next").textContent = "To the Hall", $2("help-jump").textContent = L22 ? "Hold to jump higher" : L32 ? "Jump \xB7 again to glide" : "Jump \xB7 again to float", $2("help-pow").textContent = L32 ? "Spin strike \xB7 White Heat" : L22 ? "Spin strike \xB7 Magnet" : "Spin strike", $2("help-pow").previousElementSibling.textContent = L22 || L32 ? "F \xB7 Q" : "F", $2("keyboard-note").textContent = "Press the same form key to stand. 1, 2 and 3 also switch forms. " + (L22 ? "Hold Q to pull iron." : (L32 ? "Hold your second jump to glide." : "Hold your second jump to float. E boosts.") + " Shift slams.") + " Double-tap R for the last checkpoint.", refreshPowerLabels(), refreshTouchHelp(), refreshSecrets(), refreshTitle();
+  }, respond: garden ? garden.ripple : null }), ripple?.reset(), $2("garden-guide").hidden = true, $2("btn-magnet").classList.remove("flash"), document.body.classList.toggle("l4", !!garden), lastForge = "", lastFormControls = null, lastOwned = -1, document.body.classList.toggle("l2", L22), document.body.classList.toggle("l3", L32), document.body.classList.toggle("hub", !!world.hub), document.body.classList.remove("mag"), $2("pad-power").textContent = L32 ? "White Heat" : L22 ? "Hold for magnet" : "Boost in air", $2("pad-trigger").textContent = L22 || L32 ? "LT" : "RT", $2("pad-note").textContent = L22 ? "Hold LT to pull iron. Aim with the right stick and pull RT to throw." : "Jump with A, then hold A again in the air to " + (L32 ? "glide. LT ignites White Heat." : "float. RT boosts.") + " B slams.", $2("btn-magnet").textContent = L32 ? "Heat" : "Magnet", world.setEmberScale && world.setEmberScale(renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360))), $2("form-" + FORM.INFLATE).hidden = L22, $2("pow-name").textContent = L32 ? "White Heat" : L22 ? "Mag-Gyro" : "Alloy Forge", $2("sector-lbl").textContent = world.sector, $2("sector-name").textContent = world.name, $2("title-eyebrow").textContent = `${world.sector}  /  ${world.name}`, $2("title-lede").textContent = world.hub ? "Step through a silver mirror to explore a sector." : world.garden ? "Three crabs have caught the guardian of the Gardens. Find the Ripple Mantle and bring her home." : L32 ? "Fuel the Kiln Heart. Melt through the ironworks and escape the rising heat." : L22 ? "Ring the bells, shatter the crystal gates and harness the power of the Mag-Gyro." : "One drop of living metal. Four shapes to master. Follow the mercury trail and collect four cores to open the gate.", $2("win-eyebrow").textContent = `${world.sector} complete`, $2("btn-next").textContent = "To " + hallLabel, $2("help-jump").textContent = L22 ? "Hold to jump higher" : L32 ? "Jump \xB7 again to glide" : "Jump \xB7 again to float", $2("help-pow").textContent = L32 ? "Spin strike \xB7 White Heat" : L22 ? "Spin strike \xB7 Magnet" : "Spin strike", $2("help-pow").previousElementSibling.textContent = L22 || L32 ? "F \xB7 Q" : "F", $2("keyboard-note").textContent = "Press the same form key to stand. 1, 2 and 3 also switch forms. " + (L22 ? "Hold Q to pull iron." : (L32 ? "Hold your second jump to glide." : "Hold your second jump to float. E boosts.") + " Shift slams.") + " Double-tap R for the last checkpoint.", refreshPowerLabels(), refreshTouchHelp(), refreshSecrets(), refreshTitle();
 }
 function refreshPowerLabels() {
   let on = !!garden || !!ripple?.owned;

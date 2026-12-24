@@ -113,7 +113,7 @@ zone('coil', 'The Great Coil', 27, 338, 36, 34);
 k = isle(24.6, 318, 30, 10.4, 10.4, { cp: 1, tint: 'copper' }); foe('whirl', k, 0, -1); beads(k, 3, -3); lamp.to = k;
 coil('great', 'The Great Coil', [[28, 320.6, 30.7], [34, 326, 31], [40, 334, 33], [36, 344, 36], [26, 344, 39], [20, 336, 42], [26, 327, 45], [36, 328, 48.5], [38, 338, 50.5], [31, 345.4, 48.6]]);
 k = isle(30, 350, 47, 12, 12, { cp: 1, tint: 'jade' }); beads(k, 3); isle(30, 363.6, 47, 10, 13.4, { tint: 'ivory' }); house('alley', 'The Rolling Loft', 30, 366, 47, 8, 7, 'paper', [{ side: 's', plug: 'crate' }]); stray('Marble', 31.6, 367.6, 47, 'It keeps rolling away behind the crates');
-coil('down', 'The Long Way Down', [[25, 347.4, 47.7], [18, 348, 47], [12, 356, 44], [18, 366, 41], [26, 376, 38.5], [18, 384, 36.5], [10, 376, 35.4], [4.8, 369.4, 33.8]]);
+coil('down', 'The Long Way Down', [[25, 347.4, 47.7], [18, 348, 47], [12, 356, 44], [18, 366, 41], [26, 376, 38.5], [18, 384, 36.5], [10, 376, 35.4], [3.1, 369.4, 33.8]]);
 
 // 6. The Deep Fold: the backs of all the pages, under the upper mill.
 zone('deep', 'The Deep Fold', -14, 405, 7, 38);
@@ -147,14 +147,14 @@ const sill = spine.filter(d => !d.mv && d.kind !== 'nook' && d.s < END - 9).sort
 export const lock = { x: sill.x, s: sill.s + sill.d / 2 - 0.5, y: sill.y, w: sill.w + 5, h: 8, thick: 0.9, deck: sill.i };
 // --- Things to do
 const mark = (id, name, hint, area, kind, x, s, y, o = {}) => { const m = { id, name, hint, area, kind, x, s, y, ...o }; marks.push(m); return m; };
-mark('power', 'The Jade Fans', 'They hang over the page where the lower mill ends. Follow the road', 'road', 'story', altar.x, altar.s, altar.y, { story: 1 });
+mark('power', 'Crease Gauntlets', 'They hang over the page where the lower mill ends. Follow the road', 'road', 'story', altar.x, altar.s, altar.y, { story: 1 });
 mark('pin1', 'Brass Pin of the Kites', 'High over the lower mill, past the drifting pages. The red page left of the road throws you up', 'kites', 'story', -19.6, 135.4, 27, { story: 2, light: 1, tall: 16 });
 mark('pin2', 'Brass Pin of the Lighthouse', 'On top of the lighthouse. Fold the crease on the right of the road, then fold the tall blank page', 'garden', 'story', 37.3, 251.8, 26.5, { story: 3, light: 2, tall: 16 });
 mark('pin3', 'Brass Pin of the Deep Fold', 'Under the upper mill. Step off the road where the pennant stands and drop to the page below', 'deep', 'story', -11.2, 430, 7, { story: 4, light: 3, tall: 34 });
 mark('keeper', 'Pleat, Keeper of the Court', 'Behind the door with three sockets, at the end of the road', 'road', 'story', court.x, court.s, court.y, { story: 5 });
 for (const q of strays) mark('stray' + q.i, q.name, q.hint, q.area, 'find', q.x, q.s, q.y - 1, { stray: q.i });
 [['Shelf over the drifting pages', 'A small green page to the right of the two moving pages'], ['Core at the top of the bounce', 'Straight up from a red sheet on the lower road'], ['Shelf behind the ramp', 'A small green page left of the moving page, past the first ramp'], ['Core between the two fans', 'Hold right while the first of the two fans throws you'], ['Shelf over the last step', 'A small green page to the right, after the second ramp']].forEach(([name, hint], i) => mark('core' + i, name, hint, 'road', 'find', cores[i].x, cores[i].s, cores[i].y - 1.05, { core: i }));
-mark('clean', 'Without a Crease', 'Go from the first anvil to the jade fans without being hit or falling', 'road', 'feat', altar.x, altar.s, altar.y);
+mark('clean', 'Without a Crease', 'Go from the first anvil to the gauntlets without being hit or falling', 'road', 'feat', altar.x, altar.s, altar.y);
 mark('pages', 'Every Page Open', 'Fold all ' + popups.length + ' blank pages', 'road', 'feat', 2.5, 238.6, 12.3);
 mark('mist', 'Clear Mist', 'Beat both creatures in the Undercloud', 'undercloud', 'feat', -13.5, 66, -12.7);
 mark('wind', 'Quiet Village', 'Beat both creatures in the Kite Village', 'kites', 'feat', -34, 109.3, 25.2);
@@ -201,6 +201,16 @@ export const popSeam = p => popups.find(q => !p.popWant[q.id] && atSeam(p, q, 2.
 export const seam = p => panels.find(h => !p.presses[h.id].want && abs(p.x - h.x) < 3.9 && p.s > h.s - 4.4 && p.s < h.s + (h.kind === 'rise' ? h.len : 0.4) && abs(p.y - h.y) < 1.6) || null;
 export const atPost = p => { const h = posts[p.lit]; return !!h && hypot(p.x - h.x, p.s - h.s) < 1.78; };
 
+// Folds of wind hang in open air, on the first crossing, the high side nook
+// and the page beyond. They are reusable thermals, not new save collectibles.
+export const windKnots = [
+  { x: 0, s: 233.1, y: 14.15, yaw: 0 },
+  { x: -3.45, s: 280.6, y: 23.05, yaw: 0.62 },
+  { x: 5.15, s: popups[2].s, y: popups[2].y + 2.05, yaw: -PI * 0.5, pop: 2 }
+];
+const GLIDE = 1.34, CRANE = 0.82, GUARD = 0.68;
+const blockers = [...walls, ...plugs, ...gates];
+
 export class Fold {
   constructor(event = () => {}) { this.event = event; this.reset(); }
   reset() { this.t = this.runTime = this.deaths = this.hits = this.kills = this.lit = 0; this.caught = new Set(); this.found = new Set(); this.owned = this.boss = this.won = false; this.presses = panels.map(() => ({ v: 0, want: 0 })); for (const g of gates) if (g.kind === 'crate') g.broken = false; for (const g of plugs) g.broken = false; this.pops = popups.map(() => 0); this.popWant = popups.map(() => 0); this.saved = new Set(); this.seen = new Set(); this.rested = new Set([decks[0]]); this.room = null; this.coil = null; this.reunited = false; this.done = new Set(); this.lights = new Set(); this.rung = new Set(); this.seenAreas = new Set(['road']); this.area = road; this.unlocked = false; this.beaten = new Set(); this.live = new Set(); this.rolled = new Set(); this.clean = true; this.climb = -1; this.nearAnvil = null; this.pour = null; this.checkpoint = this.safe = decks[0]; this.notice = ''; this.noticeT = 0; this.foes = foes.map((f, i) => ({ ...f, i, seed: i * 1.7, x: f.d.x, s: f.d.s, u: 0, yaw: 0, spin: 0, dx: 0, state: '', t: 0 })); this.revive(); this.move(); this.spawn(true); }
@@ -209,6 +219,8 @@ export class Fold {
   move() { for (const d of decks) if (d.mv) { const [ax, as, T, q] = d.mv, a = this.t * TAU / T + q, x = d.x0 + ax * sin(a), s = d.s0 + as * sin(a); d.vx = x - d.x; d.vs = s - d.s; d.x = x; d.s = s; } }
   get target() { return posts[this.lit]; }
   spawn(full) {
+    this.glide = this.dive = this.crane = this.stamp = null;
+    this.fanDestination = null; this.sailed = false; this.knots = windKnots.map(() => -9);
     const d = full ? this.checkpoint : this.safe; if (full) { this.hp = 3; this.revive(d.s - 1); this.safe = d; } this.coil = null; this.room = null;
     this.x = d.x; this.s = d.s - (d === court ? 4 : d.kind === 'fan' || d.area ? 0 : min(2.4, d.d / 2 - 1.3)); this.y = d.y; this.yaw = PI; this.vx = this.vs = this.vy = this.phase = this.roll = this.air = this.form = this.jumpQ = this.coyote = this.cool = this.stun = this.spinT = this.spinC = this.foldT = this.liftT = this.guardT = this.shield = this.floatT = 0; this.inv = full ? 0.8 : 1.4; this.jumping = this.floated = false; this.ground = d; this.wind = null; this.latched = false; this.mode = 'run'; this.modeAge = 0; this.boss = d === court && this.owned; this.atk = null; if (this.boss) this.plan();
   }
@@ -241,24 +253,237 @@ export class Fold {
   // The rock under a page has sides: he slides down beside it, never through it.
   flanks(px, ps) { if (this.ground || this.updraft) return; for (const d of decks) { if (d.pop !== undefined || d.kind === 'roof' || d.mv || d.ledge) continue; const u = this.y - d.y; if (u > -LIP - 0.03 || u < -2.6) continue; const X = d.w / 2 + 0.15 - abs(this.x - d.x), S = d.d / 2 + 0.15 - abs(this.s - d.s); if (X <= 0 || S <= 0 || X + S < d.r) continue; if (abs(px - d.x) < d.w / 2 - 0.3 && abs(ps - d.s) < d.d / 2 - 0.3) continue; if (X < S) { this.x = d.x + (this.x < d.x ? -1 : 1) * (d.w / 2 + 0.15); this.vx = 0; } else { this.s = d.s + (this.s < d.s ? -1 : 1) * (d.d / 2 + 0.15); this.vs = 0; } } }
   say(text, time = 2) { this.notice = text; this.noticeT = time; }
-  enter(m) { this.mode = m; this.modeAge = 0; }
+  enter(m) {
+    this.mode = m; this.modeAge = 0;
+    if (m !== 'run' && m !== 'ride') this.crane = this.glide = this.dive = this.stamp = null;
+  }
   // Jump; pressed again in the air he swells and floats.
-  jump() { if (this.mode !== 'run' || this.coil || this.stun || this.wind?.up) return; if (this.ground || this.coyote > 0) { this.jumpQ = 0.15; return; } if (this.form === 4) { this.form = 0; this.floatT = 0; this.event('morph', 0); } else if (!this.floated && !(this.liftT > 0) && this.air > 0.12) { this.floated = true; this.form = 4; this.floatT = 1.8; this.vy = max(this.vy * 0.4, -0.5); this.event('float'); this.event('morph', 4); } else this.jumpQ = 0.15; }
+  jump() { if (this.mode !== 'run' || this.coil || this.stun || this.wind?.up) return; if (this.dive) return; if (this.glide) this.glide = null; if (this.ground || this.coyote > 0) { this.jumpQ = 0.15; return; } if (this.form === 4) { this.form = 0; this.floatT = 0; this.event('morph', 0); } else if (!this.floated && !(this.liftT > 0) && this.air > 0.12) { this.floated = true; this.form = 4; this.floatT = 1.8; this.vy = max(this.vy * 0.4, -0.5); this.event('float'); this.event('morph', 4); } else this.jumpQ = 0.15; }
   get pinned() { return this.form === 1 && (plugs.some(g => g.kind === 'knot' && abs(this.x - g.x) < g.w / 2 + 0.36 && abs(this.s - g.s) < g.d / 2 + 0.36 && abs(this.y - g.y) < 1.5) || gates.some(g => g.kind === 'slot' && abs(this.s - g.s) < g.thick / 2 + 0.35 && abs(this.x - g.x) < g.w / 2 + 0.5 && abs(this.y - g.y) < 2)); }
-  shape(n) { if (this.mode !== 'run' || this.coil || this.stun || this.wind?.up || this.pinned) return; this.form = this.form === n ? 0 : n; this.floatT = 0; this.event('morph', this.form); }
-  spin() { if (this.mode !== 'run' || this.coil || this.stun || this.spinC > 0 || this.wind?.up || this.pinned) return; if (this.form) { this.form = 0; this.event('morph', 0); } this.spinT = 0.34; this.spinC = 0.58; this.event('spin'); }
+  shape(n) { if (this.mode !== 'run' || this.coil || this.stun || this.wind?.up || this.pinned || this.dive) return; this.glide = null; this.form = this.form === n ? 0 : n; this.floatT = 0; this.event('morph', this.form); }
+  spin() {
+    if (this.mode !== 'run' || this.coil || this.stun || this.spinC > 0 || this.wind?.up || this.pinned || this.dive) return;
+    if (this.glide && !this.boss) {
+      // A strike in the middle of the loop should never drive a player into
+      // empty sky. Keep steering until there is a stampable sheet below.
+      if (this.stampPage()) this.startDive();
+      else this.glide.diveQ = 0.42;
+      return;
+    }
+    if (this.form) { this.form = 0; this.event('morph', 0); }
+    this.spinT = 0.34; this.spinC = 0.58;
+    if (this.guardT > 0 && this.ground && !this.boss && this.owned && !this.crane) {
+      this.guardT = 0; this.sendCrane();
+    }
+    this.event('spin');
+  }
+
+  get paperStatus() {
+    const g = this.glide, c = this.crane;
+    let kind = 'ready', seconds = 0, fill = 1;
+    const ready = !!(this.owned && this.mode === 'run' && !this.stun && !this.coil &&
+      !this.riding && !this.pinned && !this.dive && (this.cool <= 0 || this.guardT > 0 || g));
+    if (this.dive) { kind = 'dive'; fill = 0; }
+    else if (g) { kind = 'glide'; seconds = g.T - g.t; fill = seconds / g.T; }
+    else if (c) { kind = 'crane'; seconds = c.T - c.t; fill = c.t / c.T; }
+    else if (this.guardT > 0) { kind = 'guard'; seconds = this.guardT; fill = seconds / GUARD; }
+    else if (this.sailed && !this.ground && !this.boss) { kind = 'spent'; fill = 0; }
+    return { kind, seconds: max(0, seconds), fill: clamp(fill), ready: ready && kind !== 'spent',
+      charged: !!(g?.charged || this.dive?.charged) };
+  }
+
+  // Open the two fans into one steerable kite. The tail of a fan-pad launch is
+  // deliberately left alone: the established hands-off landings still work.
+  openGlide() {
+    if (this.ground || this.mode !== 'run' || this.glide || this.dive) return false;
+    this.cast(); this.guardT = this.jumpQ = this.coyote = this.liftT = 0;
+    this.sailed = true;
+    this.glide = { t: 0, T: this.boss ? 1.8 : GLIDE, bank: 0, charged: false, burst: 0 };
+    this.vy = max(this.vy, this.boss ? 2.2 : 1.85);
+    this.event('paperGlide', this.glide);
+    return true;
+  }
+  stampPage(margin = 0.02) {
+    const ground = this.surface(this.x, this.s, margin);
+    if (!ground || ground.y > this.y + 0.06 || this.y - ground.y > 8.2) return null;
+    // Check the short residual drift of the dive too, particularly when
+    // leaving a sheet. Looking ahead only when near an edge avoids a bad fall.
+    const next = this.surface(this.x + this.vx * 0.052, this.s + this.vs * 0.052, 0.01);
+    return next && abs(next.y - ground.y) < 1 ? ground : null;
+  }
+  startDive() {
+    if (!this.glide || this.ground || this.mode !== 'run') return false;
+    this.dive = { y: this.y, charged: this.glide.charged, at: this.t };
+    this.glide = null;
+    this.guardT = this.jumpQ = this.coyote = this.floatT = 0;
+    this.vy = -19; this.vx *= 0.26; this.vs *= 0.26;
+    this.foldT = 1; this.cool = 0.24; this.spinC = 0.32;
+    this.event('paperDive', this.dive);
+    return true;
+  }
+  paperLand(y) {
+    const dive = this.dive;
+    this.sailed = false; this.dive = this.glide = null;
+    if (!dive) return;
+    const charged = dive.charged || dive.y - y > 3.5;
+    const x = this.x, s = this.s, r = charged ? 4.3 : 2.87;
+    this.stamp = { x, s, y, at: this.t, r, charged };
+    this.event('paperStamp', this.stamp);
+    if (this.boss) return;
+    const reaches = q => abs(q.y - y) < 1.62 && hypot(q.x - x, q.s - s) < r &&
+      this.paperPath(x, s, y + 0.46, q.x, q.s, q.y + 0.45, q);
+    for (const h of panels) if (!this.presses[h.id].want && reaches(h)) this.openPage('panel', h);
+    for (const q of popups) if (!this.popWant[q.id] && (reaches(q) || q.alt && reaches(q.alt))) this.openPage('popup', q);
+    for (const g of [...gates, ...plugs]) if (!g.broken && (g.kind === 'crate' || g.kind === 'rock') && reaches(g)) {
+      g.broken = true; this.event('burst', g);
+    }
+    for (const f of this.foes) {
+      if (!f.dead && f.kind !== 'overleaf' && reaches({ x: f.x, s: f.s, y: f.d.y + f.u })) this.paperFoe(f, false);
+    }
+    // Let the impact stand long enough to see the seal and collect loose drops.
+    this.inv = max(this.inv, 0.16);
+  }
+  openPage(kind, q) {
+    if (kind === 'panel') {
+      if (this.presses[q.id].want) return;
+      this.presses[q.id].want = 1; this.event('panel', q);
+    } else {
+      if (this.popWant[q.id]) return;
+      this.popWant[q.id] = 1; this.event('popup', q); this.feats();
+    }
+  }
+  // The crane has to fly through real openings. Test only the small collection
+  // of paper walls, slot frames and plugs, never all visual scene geometry.
+  paperPath(x, s, y, bx, bs, by, skip = null) {
+    const dx = bx - x, ds = bs - s, dy = by - y;
+    for (const g of blockers) {
+      if (g === skip || g.broken || g.pop !== undefined && this.pops[g.pop] > 0.6 ||
+          g.popIn !== undefined && this.pops[g.popIn] < 0.5) continue;
+      const w = g.w / 2, depth = (g.thick || (typeof g.d === 'number' ? g.d : 0.4)) / 2;
+      if (abs(g.s - (bs + s) * 0.5) > depth + abs(ds) * 0.5 ||
+          abs(g.x - (bx + x) * 0.5) > w + abs(dx) * 0.5) continue;
+      const low = g.y0 ?? (g.kind === 'ledge' ? g.top - 4.2 : g.y), high = g.y1 ?? g.top ?? (g.y + g.high);
+      const a = (g.x - w - x) / (dx || 1e-8), b = (g.x + w - x) / (dx || 1e-8);
+      const c = (g.s - depth - s) / (ds || 1e-8), d = (g.s + depth - s) / (ds || 1e-8);
+      const u = (low - y) / (dy || 1e-8), v = (high - y) / (dy || 1e-8);
+      if (max(0, min(a,b), min(c,d), min(u,v)) <= min(1, max(a,b), max(c,d), max(u,v))) return false;
+    }
+    return true;
+  }
+  paperFoe(f, crane) {
+    if (f.dead || f.done || f.state === 'box' || f.kind === 'overleaf' || f === this.riding?.f) return false;
+    // A living piece of crumpled paper becomes a real temporary step.
+    if (f.kind === 'crumple' && crane) {
+      f.state = 'box'; f.u = f.t = f.px = f.ps = 0;
+      this.learn?.('crumple', 'world'); this.event('foe:box', f);
+    } else if (this.strikeFoe) {
+      if (!this.strikeFoe(f, { kind: f.kind, way: 'world' }, f.x - this.x, f.s - this.s)) return false;
+    } else this.beat(f);
+    this.event('paperHit', { x: f.x, s: f.s, y: f.d.y + f.u + 0.6 });
+    return true;
+  }
+  // Find the seam, pop-up tab or threat closest to the line of aim. The
+  // stronger aim bias keeps a side branch selectable next to a road enemy.
+  craneAim() {
+    const x = this.x, s = this.s, y = this.y + 0.85;
+    const fx = sin(this.yaw), fs = -cos(this.yaw);
+    let best = null, value = Infinity;
+    const consider = (kind, ref, bx, bs, by) => {
+      const dx = bx - x, ds = bs - s, l = hypot(dx, ds);
+      if (l < 0.65 || l > 13.75 || abs(by - y) > 3) return;
+      const dot = (fx * dx + fs * ds) / l, cost = 13 * (1 - dot) + l * 0.42 + (kind === 'foe' ? 1.2 : 0);
+      if (dot < 0.50 || cost >= value || !this.paperPath(x, s, y, bx, bs, by)) return;
+      best = { kind, ref, x: bx, s: bs, y: by }; value = cost;
+    };
+    for (const q of panels) if (!this.presses[q.id].want) consider('panel', q, q.x, q.s, q.y + 0.42);
+    for (const q of popups) if (!this.popWant[q.id]) {
+      consider('popup', q, q.x, q.s, q.y + 0.45);
+      if (q.alt) consider('popup', q, q.alt.x, q.alt.s, q.alt.y + 0.45);
+    }
+    for (const f of this.foes) if (!f.dead && !f.done && f.kind !== 'overleaf' && f.state !== 'box')
+      consider('foe', f, f.x, f.s, f.d.y + f.u + 0.64);
+    return best;
+  }
+  sendCrane(target = null) {
+    if (this.crane || !this.owned) return false;
+    const x = this.x, s = this.s, y = this.y + 0.88;
+    const goal = target || this.craneAim() || { x: x + 11 * sin(this.yaw), s: s - 11 * cos(this.yaw), y };
+    this.crane = { x, s, y, ox: x, os: s, oy: y, t: 0, T: CRANE, target: goal,
+      yaw: atan2(goal.x - x, s - goal.s), hit: new Set(), visual: this.boss || !!target, returning: false };
+    this.event('paperCast', this.crane);
+    return true;
+  }
+  flyCrane(dt) {
+    const c = this.crane, g = c.target, a = c.T / 2;
+    c.t += dt;
+    if (c.t >= c.T) {
+      this.crane = null; this.event('paperCatch', c);
+      return;
+    }
+    const x = c.x, s = c.s, y = c.y, back = c.returning;
+    const u = clamp(back ? (c.t - a) / a : c.t / a), k = sin(u * PI * 0.5);
+    const dx = back ? this.x - g.x : g.x - c.ox, ds = back ? this.s - g.s : g.s - c.os;
+    const arc = sin(PI * u), bank = arc * (back ? 1.16 : 0.42) / (hypot(dx, ds) || 1);
+    c.x = (back ? g.x : c.ox) + dx * k + ds * bank;
+    c.s = (back ? g.s : c.os) + ds * k - dx * bank;
+    c.y = mix(back ? g.y : c.oy, back ? this.y + 0.9 : g.y, k) + arc * (back ? 0.72 : 0.33);
+    c.yaw = atan2(c.x - x, s - c.s);
+    if (!c.visual && !back && !this.paperPath(x, s, y, c.x, c.s, c.y)) {
+      c.x = g.x = x; c.s = g.s = s; c.y = g.y = y;
+      c.t = a; c.returning = true; this.event('paperHit', c);
+      return;
+    }
+    if (u >= 1 && !back) {
+      c.returning = true;
+      if (!c.visual && (g.kind === 'popup' || g.kind === 'panel')) {
+        this.openPage(g.kind, g.ref);
+        this.event('paperHit', c);
+      }
+    }
+    if (c.visual || this.boss) return;
+    for (const f of this.foes) {
+      if (f.dead || c.hit.has(f) || abs(c.s - f.s) > 1.46 || abs(c.y - f.d.y - f.u - 0.62) > 1.5 ||
+          hypot(c.x - f.x, c.s - f.s) > 1.46 || !this.paperPath(c.x, c.s, c.y, f.x, f.s, f.d.y + f.u + 0.6)) continue;
+      if (this.paperFoe(f, true)) c.hit.add(f);
+    }
+  }
+  paperStep(dt) {
+    if (this.crane) this.flyCrane(dt);
+    if (this.stamp && this.t - this.stamp.at > 0.52) this.stamp = null;
+    const g = this.glide;
+    if (!g) return;
+    if (this.stun || this.riding || this.coil || this.form || (g.t += dt) >= g.T) { this.glide = null; return; }
+    g.burst = max(0, g.burst - dt);
+    if (this.boss) return;
+    if (g.diveQ > 0) {
+      g.diveQ -= dt;
+      if (this.stampPage(-0.75)) { this.startDive(); return; }
+    }
+    for (let i = 0; i < windKnots.length; i++) {
+      const q = windKnots[i];
+      if (q.pop != null && this.pops[q.pop] < OPEN || this.t - this.knots[i] < 2.5 ||
+          abs(q.s - this.s) > 1.5 || hypot(q.x - this.x, q.s - this.s, q.y - this.y - 0.66) > 1.44) continue;
+      this.knots[i] = this.t; g.t = 0; g.charged = true; g.burst = 0.58;
+      this.vy = max(this.vy, 5.2); this.event('paperBoost', q);
+    }
+  }
   retry() { if (this.mode === 'run' && !this.won) { this.full = true; this.enter('lost'); this.event('lost', 'retry'); } }
   cast() { this.foldT = 1; this.cool = 0.22; if (this.form) { this.form = 0; this.event('morph', 0); } this.event('crease'); }
   // Fold: a seam, a floor fan, Pleat's gust, or the windbreak anywhere else.
   flip() {
     if (this.mode === 'ride') { const a = this.modeAge; if (!this.latched && a >= 0.24 && a <= 1.04) { this.latched = true; this.cast(); this.lit++; this.plan(); this.event('catch', this.lit); for (const f of this.foes) if (f.min === this.lit) this.home(f); } return; }
-    if (this.mode !== 'run' || this.coil || this.cool > 0 || this.stun > 0 || this.pinned) return; if (!this.owned) { this.say('You need the jade fans for that', 1.6); return; }
+    if (this.mode !== 'run' || this.coil || this.cool > 0 || this.stun > 0 || this.pinned) return; if (!this.owned) { this.say('Find the Crease Gauntlets first', 1.6); return; }
     const g = this.ground;
     if (this.boss && g && atPost(this) && this.wind && !(this.wind.spent && !this.wind.charge)) { const w = this.wind; this.cast(); if (w.charge) { this.ride(); return; } w.up = true; this.jumpQ = 0; this.event('guard'); return; }
     const near0 = g && popSeam(this), h = g && !(near0 && atSeam(this, near0, 1.7)) && seam(this); if (h) { this.cast(); this.presses[h.id].want = 1; this.event('panel', h); return; }
     const q = g && popSeam(this); if (q) { this.cast(); this.popWant[q.id] = 1; this.event('popup', q); this.feats(); return; }
-    if (g?.kind === 'fan') { this.cast(); const V = g.v || 17, h = g.to.y - g.y, T = (V + sqrt(V * V - 52 * h)) / 26; this.liftT = T; this.vy = V; this.ground = null; this.jumping = true; this.launchV = (g.to.s - (g.area ? 0 : 0.9) - this.s) / T; this.vs = this.launchV; this.vx = (g.to.x - this.x) / T; this.liftX = this.vx; this.jumpQ = this.coyote = this.air = 0; this.event('launch', g); return; }
-    this.cast(); this.guardT = 0.6; this.event('guard');
+    if (g?.kind === 'fan') { this.cast(); const V = g.v || 17, h = g.to.y - g.y, T = (V + sqrt(V * V - 52 * h)) / 26; this.fanDestination = g.to; this.liftT = T; this.vy = V; this.ground = null; this.jumping = true; this.launchV = (g.to.s - (g.area ? 0 : 0.9) - this.s) / T; this.vs = this.launchV; this.vx = (g.to.x - this.x) / T; this.liftX = this.vx; this.jumpQ = this.coyote = this.air = 0; this.event('launch', g); return; }
+    if (!this.boss && !g && !this.riding && !this.gulp && this.air > 0.07 && !this.liftT && !this.dive) {
+      if (this.glide) { this.glide = null; this.cool = 0.16; return; }
+      if (!this.sailed && this.openGlide()) return;
+    }
+    if (this.dive) return;
+    this.cast(); this.guardT = this.boss ? 0.6 : GUARD; this.event('guard');
   }
   ride() { this.from = { x: this.x, s: this.s, h: this.target }; this.wind = null; this.latched = false; this.ground = null; this.vx = this.vs = this.vy = this.jumpQ = this.coyote = 0; this.jumping = true; this.enter('ride'); this.event('launch', court); }
   rideStep() {
@@ -269,8 +494,8 @@ export class Fold {
   }
   slip(kind) { if (this.mode !== 'run') return; this.clean = false; this.hp--; this.hits++; this.full = this.hp <= 0; if (this.full) this.deaths++; this.enter('lost'); this.event('lost', kind); }
   hurt(dx, ds) {
-    if (this.inv > 0 || this.mode !== 'run') return false; this.clean = false; this.hp--; this.hits++; if (this.hp <= 0) { this.deaths++; this.full = true; this.enter('lost'); this.event('lost', 'melt'); return true; }
-    const l = hypot(dx, ds) || 1; this.vx = dx / l * 5.4; this.vs = ds / l * 5.4; this.vy = 5; this.ground = null; this.jumping = false; this.coyote = this.liftT = 0; this.stun = 0.24; this.inv = 1.6; if (!this.pinned) this.form = 0; this.event('hurt'); return true;
+    if (this.inv > 0 || this.mode !== 'run') return false; this.glide = this.dive = null; this.clean = false; this.hp--; this.hits++; if (this.hp <= 0) { this.deaths++; this.full = true; this.enter('lost'); this.event('lost', 'melt'); return true; }
+    const l = hypot(dx, ds) || 1; this.vx = dx / l * 5.4; this.vs = ds / l * 5.4; this.vy = 5; this.ground = null; this.jumping = false; this.coyote = this.liftT = 0; this.fanDestination = null; this.stun = 0.24; this.inv = 1.6; if (!this.pinned) this.form = 0; this.event('hurt'); return true;
   }
   surface(x, s, m = 0) {
     let hit = null; for (const d of decks) if ((d.pop === undefined || this.pops[d.pop] > OPEN) && abs(s - d.s) <= d.d / 2 + m && inside(d, x, s, m) && (!hit || abs(d.y - this.y) < abs(hit.y - this.y))) hit = { ref: d, y: d.y };
@@ -278,10 +503,19 @@ export class Fold {
     if (hit && abs(hit.y - this.y) < 1.2) return hit; const c = this.coil ? null : coilTop(this, x, s, m); if (c && (!hit || abs(c.y - this.y) < abs(hit.y - this.y))) hit = c; if (c && abs(c.y - this.y) < 1.2) return hit; for (const d of panels) { if (s < d.s - m || s > d.s + d.len + m || abs(x - d.x) > d.w / 2 + m) continue; const { run, rise, angle } = panelPose(this, d); if (angle > 0.83 || s > d.s + run + m) continue; const y = d.y + clamp((s - d.s) / run) * rise; if (!hit || abs(y - this.y) < abs(hit.y - this.y)) hit = { ref: d, y }; } return hit;
   }
   arrive(d, y, impact) {
+    if (this.glide || this.dive || this.sailed) this.paperLand(y);
+    // A fan carries Kiln as fast as 26 m/s. Hand control back at a run,
+    // even if the drive timer expired one physics step before touchdown.
+    if (this.fanDestination === d) {
+      const scale = 7 / max(7, hypot(this.vx,this.vs));
+      this.vx *= scale; this.vs *= scale;
+      this.inv = max(this.inv, .62);
+    }
+    this.fanDestination = null;
     this.ground = d; this.y = y; this.vy = this.air = 0; this.jumping = this.floated = false; this.liftT = 0; if (this.form === 4) { this.form = 0; this.event('morph', 0); } if (impact > 4) this.event('land', min(1, impact / 16)); if (d.len) return;
     if (d.kind === 'trampoline') { this.vy = d.power || 15.4; this.ground = null; this.coyote = 0; this.air = 0; d.hit = this.t; if (this.form) this.form = 0; this.event('bounce', d); return; }
     if (d.kind !== 'nook' && d.kind !== 'roof' && d.kind !== 'top' && d.kind !== 'coil' && !d.mv) this.safe = d; this.visit(d); if (d.cp && d !== this.checkpoint) { this.checkpoint = d; if (!this.rested.has(d)) { this.rested.add(d); const h = this.hp; this.hp = 3; this.event('checkpoint', h < 3); } }
-    if (d === court && this.owned && !this.boss) { this.boss = true; this.checkpoint = court; this.hp = 3; this.plan(); this.event('boss'); }
+    if (d === court && this.owned && !this.boss) { this.crane = this.stamp = null; this.boss = true; this.checkpoint = court; this.hp = 3; this.plan(); this.event('boss'); }
   }
   // Pleat's wings: stand on a post's ring, hold the windbreak, ride the stored gust up.
   // Between the posts she fights to keep her grip: a wing over the floor (melt), a crease along it (jump), darts from above (move).
@@ -358,7 +592,12 @@ export class Fold {
     if (c.m < k.len) return; this.coil = null; this.vx = q.dx / L * 8; this.vs = q.ds / L * 8; this.vy = 1; this.jumping = false; this.floated = false; this.inv = max(this.inv, 0.6); this.event('coilout', k);
   }
   gather() {
-    for (const q of drops) if (!this.caught.has(q) && !(q.pop !== undefined && this.pops[q.pop] < OPEN)) { const c = place(q); if (abs(c[1] - this.s) < 2 && (this.x - c[0]) ** 2 + (this.s - c[1]) ** 2 + (this.y + 0.6 - c[2]) ** 2 < 1.6) { this.caught.add(q); this.event('drop', c); } }
+    const courier = !this.boss && !this.crane?.visual ? this.crane : null;
+    const seal = !this.boss && this.stamp && this.t - this.stamp.at < STEP * 1.1 ? this.stamp : null;
+    for (const q of drops) if (!this.caught.has(q) && !(q.pop !== undefined && this.pops[q.pop] < OPEN)) { const c = place(q); if (abs(c[1] - this.s) < 2 && (this.x - c[0]) ** 2 + (this.s - c[1]) ** 2 + (this.y + 0.6 - c[2]) ** 2 < 1.6 ||
+      courier && abs(courier.s - c[1]) < 1.45 && (courier.x - c[0]) ** 2 + (courier.s - c[1]) ** 2 + (courier.y - c[2]) ** 2 < 2.1 &&
+        this.paperPath(courier.x, courier.s, courier.y, c[0], c[1], c[2]) ||
+      seal && abs(seal.y + 0.6 - c[2]) < 1.5 && hypot(seal.x - c[0], seal.s - c[1]) < seal.r && this.paperPath(seal.x, seal.s, seal.y + 0.6, c[0], c[1], c[2])) { this.caught.add(q); this.event('drop', c); } }
     for (const q of cores) if (!this.found.has(q) && (this.x - q.x) ** 2 + (this.s - q.s) ** 2 + (this.y + 0.6 - q.y) ** 2 < 2.2) { this.found.add(q); this.event('core', q); this.finish('core' + cores.indexOf(q)); }
     for (const q of strays) if (!this.saved.has(q) && (this.x - q.x) ** 2 + (this.s - q.s) ** 2 + (this.y + 0.7 - q.y) ** 2 < 2.4) { this.saved.add(q); this.event('stray', q); this.finish('stray' + q.i); this.say(q.name + ' found. ' + this.saved.size + ' of ' + strays.length + ' cranelets', 2.6); }
     const r = rooms.find(r => abs(this.x - r.x) < r.w / 2 && abs(this.s - r.s) < r.d / 2 && this.y > r.y0 - 0.5 && this.y < r.y1) || null; if (r !== this.room) { this.room = r; if (r && !this.seen.has(r)) { this.seen.add(r); this.event('enter', r); } }
@@ -371,10 +610,11 @@ export class Fold {
     if (this.mode === 'lost') { for (const f of this.foes) f.t += dt; if (this.modeAge > (this.full ? 0.95 : 0.6)) { this.spawn(this.full); this.event('return', this.full); } return; }
     if (this.mode === 'pour') { if (this.modeAge > POUR) this.poured(); return; }
     if (this.mode === 'gift') { // Up into the falling blades, the cuffs lock, then both fists come down.
-      const t = this.modeAge, d = altar, g = smooth(t / 0.9), rise = smooth((t - 1.0) / 1.6), dive = clamp((t - 4.3) / 0.5); this.x = mix(this.g0.x, d.x, g); this.s = mix(this.g0.s, d.s, g); this.y = d.y + (2.3 + 0.35 * smooth((t - 3.9) / 0.4)) * rise * (1 - dive * dive) + 0.05 * sin(t * 3) * rise * (1 - dive); this.yaw = this.g0.yaw + ang(PI, this.g0.yaw) * g + TAU * smooth((t - 3.55) / 0.75); this.vy = 0; this.ground = t < 1 || t >= 4.8 ? d : null; this.air = max(0, t - 1); this.foldT = t > 4.75 ? max(0, 1 - (t - 4.75) / 0.6) : 0;
+      const t = this.modeAge, d = altar, g = smooth(t / 0.9), rise = smooth((t - 1.0) / 1.6), dive = clamp((t - 4.3) / 0.5); this.x = mix(this.g0.x, d.x, g); this.s = mix(this.g0.s, d.s, g); this.y = d.y + (2.3 + 0.35 * smooth((t - 3.9) / 0.4)) * rise * (1 - dive * dive) + 0.05 * sin(t * 3) * rise * (1 - dive); this.yaw = this.g0.yaw + ang(PI, this.g0.yaw) * g + TAU * smooth((t - 3.94) / 1.22); this.vy = 0; this.ground = t < 1 || t >= 4.8 ? d : null; this.air = max(0, t - 1); this.foldT = t > 4.75 ? max(0, 1 - (t - 4.75) / 0.6) : 0;
       for (const [k, at] of [['stir', 0.9], ['lift', 1.0], ['bloom', 2.6], ['clasp', 3.3], ['born', 3.6], ['slam', 4.8]]) if (t >= at && t - dt < at) { this.event(k); if (k === 'slam') { this.presses[first.id].want = 1; this.event('panel', first); } } if (t >= GIFT) this.finishGift(); return; }
     if (this.won) { if (!this.reunited && this.modeAge > 1.6 && this.saved.size === strays.length) { this.reunited = true; this.event('reunion'); } this.yaw += ang(0, this.yaw) * min(1, dt * 4); this.vx = this.vs = this.vy = 0; this.ground = court; this.y = court.y; return; }
     this.runTime += dt; for (const k of ['cool', 'stun', 'jumpQ', 'coyote', 'inv', 'spinT', 'spinC', 'liftT', 'guardT']) this[k] = max(0, this[k] - dt);
+    this.paperStep(dt);
     if (this.mode === 'ride') { this.rideStep(); return; }
     if (this.coil) { this.roll3(dt); this.gather(); return; } { const c = this.mouth(); if (c) { this.coil = { c, m: 0, v: 9 }; this.event('coil', c); this.rolled.add(c.id); this.feats(); return; } if (this.ground?.kind === 'coil' && this.mode === 'run') { const c = this.ground.coil; let b = 0, bd = 1e9; for (let i = 0; i < c.line.length; i++) { const q = c.line[i], e = hypot(q[0] - this.x, q[1] - this.s, (q[2] - this.y) * 0.6); if (e < bd) { bd = e; b = i; } } if (this.form !== 3) { this.form = 3; this.event('morph', 3); } this.jumping = this.floated = false; this.coil = { c, m: min(c.at[b], c.len - 0.5), v: 9 }; this.event('coil', c); return; } }
     if (this.form === 4 && (this.floatT -= dt) <= 0) { this.form = 0; this.floatT = 0; this.event('morph', 0); }
@@ -383,6 +623,12 @@ export class Fold {
     if (this.jumpQ && this.coyote && !this.stun && !held && !this.pinned) { if (this.form === 1) this.shape(1); this.vy = [9.65, 9.65, 13, 8.4, 9.65][this.form]; this.ground = null; this.coyote = this.jumpQ = this.air = 0; this.jumping = true; this.event('jump'); }
     const mag = hypot(input.x, input.s), sp = [7, 6.2, 5.7, 9, 6][this.form] / max(1, mag) * (this.guardT > 0 && this.ground ? 0.5 : 1), acc = (this.stun ? 0 : this.ground ? this.form === 3 ? 30 : 71 : 35) * dt; let mx = input.x * sp, ms = input.s * sp;
     if (this.liftT > 0) { ms = this.launchV + input.s * 0.4; mx = this.liftX + input.x * 0.8; } else if (held) { const h = this.target; mx = clamp((h.x - this.x) * 8, -5, 5); ms = clamp((h.s - this.s) * 8, -5, 5); } else if (this.ground && ms > 0) { const h = panels.find(q => q.pad === this.ground && this.presses[q.id].v < 0.88); if (h && this.s < h.s && abs(this.x - h.x) < 3.4) ms = min(ms, max(0, (h.s - 0.6 - this.s) * 7)); else if (this.ground.kind === 'fan' && this.owned && !this.ground.area) ms = min(ms, max(0, (this.ground.s + 1.2 - this.s) * 7)); }
+    if (this.glide) {
+      const g = this.glide, speed = (g.burst ? 11.7 : 9.1) / max(1, mag);
+      mx = input.x * speed; ms = input.s * speed;
+      const bank = (this.vs * mx - this.vx * ms) * 0.026;
+      g.bank += (clamp(bank, -0.82, 0.82) - g.bank) * (-Math.expm1(-dt * 9));
+    } else if (this.dive) { mx *= 0.25; ms *= 0.25; }
     this.vx = near(this.vx, mx, acc); this.vs = near(this.vs, ms, acc); const speed = hypot(this.vx, this.vs);
     if ((speed > 0.15 || held) && !this.stun) { this.yaw += ang(held ? PI : atan2(this.vx, -this.vs), this.yaw) * -Math.expm1(-dt * 20); this.roll += dt * speed / 0.46; if (this.ground) this.phase += speed * dt * TAU / (1.12 + 1.55 * min(1, speed / 7)); }
     const from = this.s, fromX = this.x; this.x += this.vx * dt; this.s += this.vs * dt; if (this.boss) { this.x = clamp(this.x, -6.95, 6.95); this.s = clamp(this.s, END - 5.95, END + 2.2); }
@@ -390,7 +636,9 @@ export class Fold {
     if (!this.unlocked && this.s > lock.s - 0.75 && from < lock.s + 1 && abs(this.x - lock.x) < 24 && this.y > lock.y - 7) { this.s = lock.s - 0.75; this.vs = min(0, this.vs); if (this.t - (this.knockT ?? -9) > 2) { this.knockT = this.t; this.event('locked'); } }
     for (const h of panels) if (h.kind === 'lower' && this.presses[h.id].v < 0.8 && abs(this.x - h.x) < 9 && this.y > h.y - 1.5 && this.y < h.y + h.len && from < h.s && this.s > h.s - 0.45) { this.s = h.s - 0.45; this.vs = min(0, this.vs); }
     const was = this.ground, prev = this.y; this.updraft = null; for (const w of winds) if ((this.x - w.x) ** 2 + (this.s - w.s) ** 2 < w.r * w.r && this.y > w.y0 && this.y < w.y1 + 1) this.updraft = w;
-    if (this.updraft) { const w = this.updraft; this.vy = near(this.vy, clamp((w.y1 - this.y) * 3.2, -3, 8.5), 62 * dt); this.jumping = false; this.vx += (w.x - this.x) * 1.4 * dt; } else { this.vy -= 26 * dt; if (this.form === 4) this.vy = max(this.vy, -1.5); } this.y += this.vy * dt; if (this.room && this.vy > 0 && this.y + 1.25 > this.room.y1) { this.y = this.room.y1 - 1.25; this.vy = 0; }
+    if (this.updraft && !this.dive) { const w = this.updraft; this.vy = near(this.vy, clamp((w.y1 - this.y) * 3.2, -3, 8.5), 62 * dt); this.jumping = false; this.vx += (w.x - this.x) * 1.4 * dt; } else { this.vy -= 26 * dt; if (this.form === 4) this.vy = max(this.vy, -1.5);
+      if (this.glide) this.vy = max(this.vy, this.glide.burst ? -1.65 : -2);
+    } this.y += this.vy * dt; if (this.room && this.vy > 0 && this.y + 1.25 > this.room.y1) { this.y = this.room.y1 - 1.25; this.vy = 0; }
     const d = this.surface(this.x, this.s, 0.2), rides = was && d && (abs(d.y - prev) < 0.24 || d.ref === was);
     if (d && (rides && this.vy <= 0 || this.vy <= 0 && prev >= d.y - LIP && this.y <= d.y + 0.0001)) this.arrive(d.ref, d.y, -this.vy); else { this.ground = null; this.air += dt; }
     if (!this.owned && this.ground === altar && hypot(this.x - altar.x, this.s - altar.s) < 2) { this.owned = true; this.checkpoint = this.safe = altar; this.hp = 3; this.g0 = { x: this.x, s: this.s, yaw: this.yaw }; this.vx = this.vs = this.jumpQ = this.form = 0; this.enter('gift'); this.event('gift'); return; }
@@ -403,9 +651,24 @@ export class Fold {
     if (this.won || this.mode === 'gift') return ''; const g = this.ground;
     if (this.boss && this.atk) return { wing: 'Melt under her wing', wave: 'Jump the crease', darts: 'Keep moving' }[this.atk.kind]; if (this.boss && this.rest > 0 && this.moves?.length) return 'Watch her wings';
     if (this.boss) { if (this.mode === 'ride') return this.latched ? '' : 'Fold now to catch the ribbon'; const w = this.wind; if (w?.charge) return 'Fold to spring up'; if (w && !w.spent && !w.up) return 'Fold before her gust'; if (w) return 'Hold on'; return 'Stand in the ring by the ' + this.target.label + ' post'; }
-    if (this.coil) return ''; const pg = plugs.find(q => !q.broken && hypot(q.x - this.x, q.s - this.s) < 4.6 && abs(q.y - this.y) < 2), pq = this.owned && g && popSeam(this), cm = coils.find(c => hypot(c.pts[0][0] - this.x, c.pts[0][1] - this.s) < 4 && abs(c.pts[0][2] - this.y) < 2.4 && !(c.pop !== undefined && this.pops[c.pop] < 0.6)); if (pg) return { knot: 'Melt through the slit', crate: 'Roll through the crates as a ball', rock: 'Strike the cracked rock' }[pg.kind]; if (pq) return 'Fold the blank page open'; if (cm) return 'Roll into the coil as a ball';
+    if (this.coil) return '';
+    if (this.dive) return '';
+    if (this.glide) {
+      if (this.glide.diveQ > 0) return 'Steer over a page to dive';
+      if (this.glide.charged) return this.stampPage() ? 'Strike to stamp the page!' : 'Charged! Glide over the next page';
+      return 'Steer through gold loops. Strike to dive';
+    }
+    if (this.crane) return this.crane.target.kind === 'popup' ? 'Your crane can open the tab' : '';
+    if (this.owned && this.guardT > 0 && this.ground) return 'Strike now to send a paper crane';
+    if (this.owned && !g && !this.sailed && this.air > 0.08 && !this.liftT) return 'Fold in the air to glide';
+    const pg = plugs.find(q => !q.broken && hypot(q.x - this.x, q.s - this.s) < 4.6 && abs(q.y - this.y) < 2), pq = this.owned && g && popSeam(this), cm = coils.find(c => hypot(c.pts[0][0] - this.x, c.pts[0][1] - this.s) < 4 && abs(c.pts[0][2] - this.y) < 2.4 && !(c.pop !== undefined && this.pops[c.pop] < 0.6)); if (pg) return { knot: 'Melt through the slit', crate: 'Roll through the crates as a ball', rock: 'Strike the cracked rock' }[pg.kind]; if (pq) return 'Fold the blank page open'; if (cm) return 'Roll into the coil as a ball';
     const k = gates.find(q => abs(q.x - this.x) < q.w && !q.broken && q.s > this.s - 0.4 && q.s < this.s + 7.5 && abs(q.y - this.y) < 2.2); if (k) return { slot: 'Melt through the low gap', ledge: 'Turn into a spring and jump', crate: 'Roll through the crates as a ball' }[k.kind];
-    if (this.owned) { if (g && seam(this)) return 'Fold at the mint seam'; if (g?.kind === 'fan') return 'Fold to launch'; return !this.unlocked ? 'Light the brass pins: ' + this.lights.size + ' of 3' : 'The court is open. Climb to Pleat'; }
+    if (this.owned) { if (g && seam(this)) return 'Fold at the mint seam'; if (g?.lantern && !this.lights.has(2)) return 'Light the brass pin on this roof';
+      if (g?.kind === 'fan') return 'Fold to launch';
+      if (g === decks[24] && this.s > g.s - 1.6) return 'Jump and Fold through the gold loop';
+      if (g === decks[28]) return 'Glide left for the hidden core';
+      if (g && this.craneAim()) return 'Fold then Strike to send a crane';
+      return !this.unlocked ? 'Light the brass pins: ' + this.lights.size + ' of 3' : 'The court is open. Climb to Pleat'; }
     if (g?.area) return areas.find(a => a.id === g.area).name;
     if (this.s < 5) return 'Jump across the sheets'; const n = decks.find(d => d.kind === 'trampoline' && d.s > this.s - 1 && d.s < this.s + 9), w = winds.find(w => !w.area && w.s > this.s && w.s < this.s + 11), b = this.foes.find(f => f.kind === 'swift' && !f.dead && f.s > this.s - 1 && f.s < this.s + 8); return n ? 'Bounce on the red sheet' : w ? 'Jump into the rising air' : b ? 'Melt under the paper bird' : altar.s - this.s < 14 ? 'The bridge is folded shut. Reach for the fans' : 'Follow the silver drops';
   }

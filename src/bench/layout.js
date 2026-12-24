@@ -20,7 +20,8 @@ export const DECKS = [
   // the vice, the box of shavings, blocks, a ruler for a bridge
   { id: 'vice', kind: 'vice', x: -38, s: -5, w: 8, d: 6, y: 6, h: 6 }, { id: 'vs1', kind: 'block', x: -31.5, s: -6, w: 3.4, d: 3.4, y: 2, h: 2 }, { id: 'vs2', kind: 'block', x: -34, s: 1, w: 3, d: 3, y: 4, h: 4 },
   { id: 'dr1', kind: 'block', x: 34, s: -6, w: 4.4, d: 3.4, y: 1.8, h: 1.8 }, { id: 'dr2', kind: 'block', x: 39, s: -4, w: 4, d: 4, y: 3.8, h: 3.8 }, { id: 'lampfoot', kind: 'lampfoot', x: 41, s: 3, r: 3.2, y: 1.2, h: 1.2 },
-  { id: 'rul', kind: 'ruler', x: 0, s: 80.5, w: 15, d: 2.2, y: 14.2, h: 0.3 }, { id: 'rl1', kind: 'block', x: -6.8, s: 80.5, w: 2, d: 2.6, y: 13.9, h: 1.9 }, { id: 'rl2', kind: 'block', x: 6.8, s: 80.5, w: 2, d: 2.6, y: 13.9, h: 1.9 },
+  // Keep both end drops inside the playable gap between the two 7-unit display plinths.
+  { id: 'rul', kind: 'ruler', x: 0, s: 80.5, w: 9.2, d: 2.2, y: 14.2, h: 0.3 }, { id: 'rl1', kind: 'block', x: -3.65, s: 80.5, w: 2, d: 2.6, y: 13.9, h: 1.9 }, { id: 'rl2', kind: 'block', x: 3.65, s: 80.5, w: 2, d: 2.6, y: 13.9, h: 1.9 },
   // the open drawer under the front edge: whoever falls off the middle of the bench lands in it
   { id: 'drawer', kind: 'drawer', x: 0, s: -21, w: 30, d: 13, y: -8, h: 0.6 }, { id: 'dw1', kind: 'spool', x: -11, s: -19, r: 1.8, y: -6, h: 2 }, { id: 'dw2', kind: 'spool', x: -7, s: -17.5, r: 1.6, y: -4, h: 4 }, { id: 'dw3', kind: 'spool', x: -3, s: -16.8, r: 1.6, y: -2, h: 6 }
 ];

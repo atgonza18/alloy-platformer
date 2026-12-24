@@ -1,7 +1,9 @@
 // The Foldworks: folded islands over a sea of clouds. Everything is flat sheets, so it is built here from points.
-import { Group, Mesh, InstancedMesh, Object3D, PlaneGeometry, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, ShaderMaterial, MeshBasicMaterial, Color, Vector2, Vector3, DirectionalLight, HemisphereLight, PointLight, IcosahedronGeometry, DynamicDrawUsage, DoubleSide, AdditiveBlending } from '../lib.js';
+import { Frustum, Matrix4, Sphere, Group, Mesh, InstancedMesh, Object3D, PlaneGeometry, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, ShaderMaterial, MeshBasicMaterial, Color, Vector2, Vector3, DirectionalLight, HemisphereLight, PointLight, IcosahedronGeometry, DynamicDrawUsage, DoubleSide, AdditiveBlending } from '../lib.js';
 import { foilMaterial, soft, facet, plate, tint, join, TONES, SUN, HAZE } from './paint.js';
 import * as TR from './trail.js';
+import { blocks, SHEET_HEIGHT } from './prints.js';
+import { landmarks } from './lanterns.js';
 const { decks, panels, gates, winds, panelPose, END } = TR, spine = TR.spine || decks, rooms = TR.rooms || [], walls = TR.walls || [], plugs = TR.plugs || [], popups = TR.popups || [], coils = TR.coils || [];
 const isles = TR.isles || [], anvils = TR.anvils || [], marks = TR.marks || [], lock = TR.lock || null, areas = TR.areas || [];
 const { sin, cos, PI, max, min, abs, hypot } = Math, TAU = PI * 2, CX = 46, CZ = 44;
@@ -27,11 +29,43 @@ export function growWorld(scene, paint, touch) {
     const a = d.w / 2, b = d.d / 2, g = [tint(plate(d.w, d.d, 0.22, 0.12), (rooms.find(r => r.id === d.room) || {}).kind === 'rock' ? T.jade : T.red)], e = 0.75, u = 0.42; if (d.room === 'shed' || d.room === 'alley') for (const [x0, z0, x1, z1] of [[-a, b, a, b], [a, b, a, -b], [a, -b, -a, -b], [-a, -b, -a, b]]) { const N = 6, nx = (z1 - z0) ? Math.sign(x0) : 0, nz = (x1 - x0) ? Math.sign(z0) : 0; for (let i = 0; i < N; i++) { const f = k => { const q = k / N, c = abs(q * 2 - 1) ** 3; return [[x0 + (x1 - x0) * q, -0.02, z0 + (z1 - z0) * q], [x0 + (x1 - x0) * q + nx * e + (nz ? (q * 2 - 1) * Math.sign(x1 - x0) * e * c : 0), -0.35 + u * c + (k % 2 ? 0.1 : 0), z0 + (z1 - z0) * q + nz * e + (nx ? (q * 2 - 1) * Math.sign(z1 - z0) * e * c : 0)]]; }, [p, q] = f(i), [r, v] = f(i + 1); g.push(tint(facet([p, q, v, r], [[0, 1, 2], [0, 2, 3]]), i % 2 ? T.red : { ...T.red, tone: [0.55, 0.05, 0.03] }, i % 2 ? 1.05 : 0.9)); g.push(tint(facet([q, [q[0], q[1] - 0.09, q[2]], [v[0], v[1] - 0.09, v[2]], v], [[0, 1, 2], [0, 2, 3]]), T.gold)); } }
     else { g.push(tint(plate(d.w + 0.2, d.d + 0.2, 0.5, 0.3).translate(0, -0.18, 0), T.rock)); } return join(g); }
   const leafDeck = d => { const a = d.w / 2, b = d.d / 2, t = T[d.tint] || T.ivory, tip = [0, -1.1, 0], P = [[-a * 0.9, -0.16, -b * 0.9], [a * 0.9, -0.16, -b * 0.9], [a * 0.9, -0.16, b * 0.9], [-a * 0.9, -0.16, b * 0.9], tip]; return join([tint(plate(d.w, d.d, 0.16, min(0.7, d.w * 0.16)), t), tint(plate(d.w + 0.16, d.d + 0.16, 0.08, min(0.75, d.w * 0.17)).translate(0, -0.05, 0), T.gold), tint(facet(P, [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]]), T.copper)]); };
+  // The printed cover sits flush with its collision sheet. Gold at the
+  // chamfers keeps every destination readable over sky and deep clouds.
+  function cover(d,which) {
+    const a=d.w*.489,b=d.d*.489,h=d.kind==='court' ? .026 : .021;
+    const k=min(.94,d.w*.15,d.d*.15);
+    const outline=[[-a+k,-b],[a-k,-b],[a,-b+k],[a,b-k],[a-k,b],[-a+k,b],[-a,b-k],[-a,-b+k]];
+    const G=tint(facet(outline.map(([x,z])=>[x,h,z]),[[7,6,5,4,3,2,1,0]]),{...T.ivory,gild:3});
+    const {position,under}=G.attributes,[ox,oy,S]=blocks[which],r=S-10;
+    for(let j=0;j<under.count;j++){
+      const u=.5+position.getX(j)/(a*2),v=.5+position.getZ(j)/(b*2);
+      under.setXYZ(j,(ox+5+u*r)/1024,1-(oy+5+v*r)/SHEET_HEIGHT,which==='court' ? .95 : 1);
+    }
+    return G;
+  }
+  function screenPrint(g,w,y0,h,side=1,brightness=1) {
+    const stamp=tint(g,{...T.ivory,gild:3}), {position,under}=stamp.attributes;
+    const [px,py,width,height]=blocks.screen;
+    for(let i=0;i<under.count;i++){
+      const u=position.getX(i)*side/w+.5,v=1-min(1,max(0,(position.getY(i)-y0)/h));
+      under.setXYZ(i,(px+5+u*(width-10))/1024,1-(py+5+v*(height-10))/SHEET_HEIGHT,brightness);
+    }
+    return stamp;
+  }
   function deck(d) { if (d.kind === 'roof') return roof(d);
     const top = T[d.tint] || T.ivory, c = min(0.95, d.w * 0.16), g = [tint(plate(d.w, d.d, 0.34, c), top)];
+    // The fore edge of a bound book. Feed vertical coordinates to the
+    // shader in the spare underside colours, avoiding extra strips of geometry.
+    const {position,normal,finish,under}=g[0].attributes;
+    for(let j=0;j<position.count;j++)if(abs(normal.getY(j))<.05){
+      finish.setZ(j,1.86);
+      under.setXYZ(j,abs(position.getX(j))*2/d.w,-position.getY(j)/.34,abs(position.getZ(j))*2/d.d);
+    }
     // a second colour folded over two corners, with a gold lip
-    const a = d.w / 2, b = d.d / 2, other = d.tint === 'jade' ? T.ivory : d.tint === 'copper' ? T.red : T.jade, k = min(a, b) * 0.62; for (const [sx, sz] of R() < 0.5 ? [[1, 1], [-1, -1]] : [[1, -1], [-1, 1]]) { const P = [[sx * (a - c), 0.036, sz * b], [sx * a, 0.036, sz * (b - c)], [sx * a, 0.036, sz * (b - c - k)], [sx * (a - c - k), 0.036, sz * b]]; g.push(tint(facet(P, sx * sz > 0 ? [[0, 1, 2, 3]] : [[3, 2, 1, 0]]), other)); }
-    { const r = [[-0.80, -0.98], [0, -0.80], [0.80, -0.98], [0.86, 0], [0.80, 0.98], [0, 0.80], [-0.80, 0.98], [-0.86, 0]].map(q => [q[0] * a * 0.82, 0.018, q[1] * b * 0.82]); for (let i = 0; i < 8; i++) g.push(tint(facet([[0, 0.018, 0], r[i], r[(i + 1) % 8]], [[0, 2, 1]]), { ...top, gild: 0.10 }, i % 2 ? 0.93 : 1.05)); }
+    const a = d.w / 2, b = d.d / 2, other = d.tint === 'jade' ? T.ivory : d.tint === 'copper' ? T.red : T.jade, k = min(a, b) * 0.62; for (const [sx, sz] of R() < 0.5 ? [[1, 1], [-1, -1]] : [[1, -1], [-1, 1]]) { const P = [[sx * (a - c), 0.036, sz * b], [sx * a, 0.036, sz * (b - c)], [sx * a, 0.036, sz * (b - c - k)], [sx * (a - c - k), 0.036, sz * b]]; if(d.kind!=='start' && d.kind!=='court' && d.kind!=='gift')g.push(tint(facet(P, sx * sz > 0 ? [[0, 1, 2, 3]] : [[3, 2, 1, 0]]), other)); }
+    const print=d.kind==='start'||d.kind==='gift'?'dawn':d.kind==='court'?'court':blocks[d.tint] ? d.tint : null;
+    if(print && d.kind!=='fan' && d.kind!=='trampoline') g.push(cover(d,print));
+    else { const r = [[-0.80, -0.98], [0, -0.80], [0.80, -0.98], [0.86, 0], [0.80, 0.98], [0, 0.80], [-0.80, 0.98], [-0.86, 0]].map(q => [q[0] * a * 0.82, 0.018, q[1] * b * 0.82]); for (let i = 0; i < 8; i++) g.push(tint(facet([[0, 0.018, 0], r[i], r[(i + 1) % 8]], [[0, 2, 1]]), { ...top, gild: 0.10 }, i % 2 ? 0.93 : 1.05)); }
     const deep = d.mv ? 1.3 : min(6.5, 2.2 + d.w * 0.42); g.push(d.mv ? tint(facet([[-a * 0.9, -0.34, -b * 0.9], [a * 0.9, -0.34, -b * 0.9], [a * 0.9, -0.34, b * 0.9], [-a * 0.9, -0.34, b * 0.9], [0, -deep, 0]], [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]]), T.copper) : rock(d.w, d.d, deep, 0.33)); return join(g);
   }
   // The great coil: a rolled sheet seen end-on, its last turn sweeping down to the clouds.
@@ -64,16 +98,40 @@ export function growWorld(scene, paint, touch) {
     return join(g);
   }
   function wheel() { const g = []; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, p = (r, q, z) => [r * cos(a + q), r * sin(a + q), z], c = i % 2 ? T.ivory : T.red; g.push(tint(facet([[0, 0, 0.05], p(1.0, 0.05, 0.05), p(2.05, 0.38, 0.34), p(1.05, 0.95, 0.30)], [[0, 1, 2], [0, 2, 3]]), { ...c, back: i % 2 ? T.red.tone : T.copper.tone })); g.push(tint(facet([[0, 0, 0.32], p(1.05, 0.95, 0.30), p(0.62, 0.35, 0.42)], [[0, 2, 1]]), i % 2 ? T.red : T.ivory)); } g.push(tint(facet([[0.2, 0, 0.4], [0, 0.2, 0.4], [-0.2, 0, 0.4], [0, -0.2, 0.4], [0, 0, 0.62]], [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]]), T.gold)); return join(g); }
-  function tuft(t, m, tall) { const g = []; for (let i = 0; i < m; i++) { const a = i * 2.4 + R(), r = 0.34 * Math.sqrt(R()), x = r * cos(a), z = r * sin(a), h = tall * rr(0.55, 1.2), w = 0.022 + h * 0.045, b = h * rr(0.12, 0.45), lx = cos(a) * b, lz = sin(a) * b, nx = -sin(a) * w, nz = cos(a) * w, P = [[x - nx, 0, z - nz], [x + lx * 0.12, 0, z + lz * 0.12 + 0.02], [x + nx, 0, z + nz], [x + lx * 0.35 - nx * 1.1, h * 0.5, z + lz * 0.35 - nz * 1.1], [x + lx * 0.45, h * 0.5, z + lz * 0.45], [x + lx * 0.35 + nx * 1.1, h * 0.5, z + lz * 0.35 + nz * 1.1], [x + lx, h, z + lz]]; const q = rr(0.7, 1.25); g.push(tint(facet(P, [[0, 1, 4, 3], [3, 4, 6]]), t, q * 1.15), tint(facet(P, [[1, 2, 5, 4], [4, 5, 6]]), t, q * 0.75)); } return join(g); }
+  function tuft(t, m, tall, blossom=false) { const g = []; for (let i = 0; i < m; i++) { const a = i * 2.4 + R(), r = 0.34 * Math.sqrt(R()), x = r * cos(a), z = r * sin(a), h = tall * rr(0.55, 1.2), w = 0.022 + h * 0.045, b = h * rr(0.12, 0.45), lx = cos(a) * b, lz = sin(a) * b, nx = -sin(a) * w, nz = cos(a) * w, P = [[x - nx, 0, z - nz], [x + lx * 0.12, 0, z + lz * 0.12 + 0.02], [x + nx, 0, z + nz], [x + lx * 0.35 - nx * 1.1, h * 0.5, z + lz * 0.35 - nz * 1.1], [x + lx * 0.45, h * 0.5, z + lz * 0.45], [x + lx * 0.35 + nx * 1.1, h * 0.5, z + lz * 0.35 + nz * 1.1], [x + lx, h, z + lz]]; const q = rr(0.7, 1.25); if(blossom && i%2)continue; g.push(tint(facet(P, [[0, 1, 4, 3], [3, 4, 6]]), t, q * 1.15), tint(facet(P, [[1, 2, 5, 4], [4, 5, 6]]), t, q * 0.75)); }
+    if(blossom){
+      // Six folded plum petals, with the same triangle budget as five blades.
+      const petal={...T.ivory,tone:[.98,.25,.19]}, hub=[0,.325,0], stamens=[];
+      g.push(tint(facet([[-.032,0,0],[.032,0,0],[.018,.36,0],[-.018,.36,0]],[[0,1,2,3]]),T.grass));
+      for(let j=0;j<6;j++){
+        const a=j*TAU/6;
+        const p=(u,r,y)=>[sin(a+u)*r,.325+y-.31*cos(a+u)*r,cos(a+u)*r];
+        stamens.push(p(0,.073,.062));
+        g.push(tint(facet([hub,p(-.51,.199,.131),p(0,.276,.116),p(.51,.199,.131)],[[0,1,2],[0,2,3]]),petal,j%2?.84:1.12));
+      }
+      g.push(tint(facet([[0,.441,0],...stamens],stamens.map((_,j)=>[0,j+1,1+(j+1)%6])),T.gold));
+    }
+    return join(g);
+  }
   const isle = j => { const w = 9, d = 7, t = [T.jade, { ...T.ivory, tone: [0.66, 0.50, 0.30] }, T.jade][j], g = [tint(plate(w, d, 0.3, 2.0), t), rock(w, d, 8, 0.28)]; g.push(tint(facet([[-2.6, 0.02, -2.2], [1.4, 0.02, -2.9], [3.1, 0.02, 0.6], [-0.4, 0.02, 2.7]], [[3, 2, 1, 0]]), { ...t, gild: 0.1 }, 1.18)); return join(g); };
-  const geo = { treeA: tree(0), treeB: tree(1), treeC: tree(2), treeF: tree(3), grass: tuft(T.grass, 16, 0.46), straw: tuft({ ...T.grass, tone: [0.70, 0.42, 0.07] }, 13, 0.44), blades: tuft({ ...T.red, metal: 0.02, back: [1.1, 0.3, 0.06] }, 10, 0.52), agave: tuft({ ...T.grass, tone: [0.16, 0.36, 0.16] }, 10, 1.3), isleA: isle(0), isleB: isle(1), isleC: isle(2), crag: rock(6, 6, 9, 0) };
+  const geo = { treeA: tree(0), treeB: tree(1), treeC: tree(2), treeF: tree(3), grass: tuft(T.grass, 16, 0.46), straw: tuft({ ...T.grass, tone: [0.70, 0.42, 0.07] }, 13, 0.44), blades: tuft({ ...T.red, metal: 0.02, back: [1.1, 0.3, 0.06] }, 10, 0.52, true), agave: tuft({ ...T.grass, tone: [0.16, 0.36, 0.16] }, 10, 1.3), isleA: isle(0), isleB: isle(1), isleC: isle(2), crag: rock(6, 6, 9, 0) };
 
   // --- Trail
+  // Isolate the large checkpoint rolls. They can pass between the flight
+  // camera and Kiln without punching holes in adjacent scenery.
+  const archMat=foilMaterial(paint,{vertexColors:true,side:DoubleSide,arch:true});
   const movers = [], wheels = []; for (const d of decks) {
     if (d.pop !== undefined) continue; const z = -d.s, g = deck(d); if (!d.mv && d.kind !== 'roof') { const h = min(6.5, 2.2 + d.w * 0.42); blockers.push({ x0: d.x - d.w * 0.38, x1: d.x + d.w * 0.38, y0: d.y - h * 0.6, y1: d.y - 0.5, z0: z - d.d * 0.38, z1: z + d.d * 0.38 }); } if (d.mv) { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); movers.push({ d, m }); continue; } lay(g.translate(d.x, d.y, z), z);
     if (d.kind === 'roof' && (rooms.find(r => r.id === d.room) || {}).kind !== 'rock') continue; const a = d.w / 2, b = d.d / 2; for (const e of [-1, 1]) for (let j = 0; j < (d.kind === 'court' ? 12 : touch ? 3 : 6); j++) { const k = R(), q = rr(-0.8, 0.8) * b; put(k < 0.45 ? 'grass' : k < 0.7 ? 'straw' : 'blades', d.x + e * (a - rr(0.12, 0.5)), d.y, z + q, rr(0.7, 1.25), R() * 6); }
-    if (d.kind === 'gate') { const r = max(3.6, hypot(d.w / 2 + 0.45, 2.3)); lay(coil(r, 4.6).translate(d.x, d.y + 2.3, z), z); for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; if (sin(a) > -0.75) for (const e of [-1.2, 1.2]) ball(d.x + cos(a) * (r + 1.4), d.y + 2.3 + sin(a) * (r + 1.4), z + e, 1.6); } }
-    if (d.kind === 'start' || d.kind === 'court') for (const e of [-1, 1]) if (d.kind === 'court') { put('treeA', d.x + e * (a + 4.5), d.y - 1, z - 1 + e, 1.25, e); put('isleA', d.x + e * (a + 4.5), d.y - 1, z - 1, [1, 1, 1], e); }
+    if (d.kind === 'gate') { const r = max(3.6, hypot(d.w / 2 + 0.45, 2.3)); const m=new Mesh(coil(r,4.6).translate(0,2.3,0),archMat);
+      m.castShadow=m.receiveShadow=true;m.name='Foldworks / checkpoint scroll';
+      scene.add(m);movers.push({d,m});
+      for(const e of [-1,1]){
+        const x=d.x+e*(r+.56);
+        lay(tint(plate(.87,1.12,.15,.13).translate(x,d.y+.33,z+2.38),T.gold),z,x);
+        lay(tint(plate(.65,.76,.27,.11,.57).translate(x,d.y+.194,z+2.38),T.red),z,x);
+      } for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; if (sin(a) > -0.75) for (const e of [-1.2, 1.2]) ball(d.x + cos(a) * (r + 1.4), d.y + 2.3 + sin(a) * (r + 1.4), z + e, 1.6); } }
+    if (d.kind === 'start' || d.kind === 'court') for (const e of [-1, 1]) if (d.kind === 'court') { put('treeA', d.x + e * (a + 5.21), d.y - 1, z - 1 + e, .78, e); put('isleA', d.x + e * (a + 4.5), d.y - 1, z - 1, [1, 1, 1], e); }
   }
   // Islands with trees and pinwheels shoulder in on both sides
   const level = s => { let y = 0, w = 1e9; for (const d of spine) if (abs(d.s - s) < w) { w = abs(d.s - s); y = d.y; } return y; }, clear = (x, y, z, r, up = 7) => !decks.some(d => abs(d.x - x) < d.w / 2 + r && abs(d.s + z) < d.d / 2 + r && y > d.y - 13 && y - 9 * r / 5 < d.y + (d.area ? 5 : 3) && y + up > d.y - 6) && !coils.some(c => c.line.some((q, i) => !(i % 4) && abs(q[0] - x) < r + 2 && abs(q[1] + z) < r + 2 && q[2] > y - 9 && q[2] < y + up + 2)) && !winds.some(w => hypot(w.x - x, w.s + z) < w.r + r), pole = (x, y, z, h, k) => { lay(at(tint(facet([[-0.13, 0, -0.13], [0.13, 0, -0.13], [0.13, 0, 0.13], [-0.13, 0, 0.13], [-0.08, h, -0.08], [0.08, h, -0.08], [0.08, h, 0.08], [-0.08, h, 0.08]], [[3, 2, 6, 7], [2, 1, 5, 6], [1, 0, 4, 5], [0, 3, 7, 4]]), T.bark), x, y, z), z); wheels.push({ x, y: y + h, z: z + 0.2, k, v: rr(0.5, 1.4) * (R() < 0.5 ? 1 : -1), a: R() * 6, ry: -x * 0.03 }); };
@@ -94,6 +152,16 @@ export function growWorld(scene, paint, touch) {
   // --- Moving sheets
   const sheets = panels.map(p => {
     const w = p.w, L = p.len, g = [], cols = 4, rows = max(2, Math.round(L / 2.2)), P = (i, j, t) => [-w / 2 + w * i / cols, -t, -L * j / rows]; for (let j = 0; j < rows; j++) { const a = 0.10 * (j % 2), b = 0.10 * ((j + 1) % 2); for (const [x0, x1] of [[-w / 2, 0], [0, w / 2]]) { const m = j / rows * -L, q = (j + 1) / rows * -L; g.push(tint(facet([[x0, -a * 0, m], [x1, 0, m], [x1, 0, q], [x0, 0, q]], [[0, 1, 2], [0, 2, 3]]), T.copper, (j + (x0 < 0)) % 2 ? 1.06 : 0.9)); g.push(tint(facet([[x0, -0.12 - a, m], [x1, -0.12 - a, m], [x1, -0.12 - b, q], [x0, -0.12 - b, q]], [[3, 2, 1, 0]]), T.red, 0.9)); } }
+    // Screen-printed bridge leaves with a copper hinge and pleated edging.
+    g.push(cover({kind:'hinge',w:w*.985,d:L*.992},p.kind==='rise'?'jade':'copper').translate(0,0,-L/2));
+    for(const dx of [-1,1]) {
+      const x=dx*w*.483;
+      g.push(tint(plate(.15,L,.09,.046).translate(x,.034,-L/2),T.gold));
+      for(let a=1;a<=3;a++){
+        const z=-L*.31-a*.53;
+        g.push(tint(facet([[0,.04,z-.46],[dx*.94,.04,z],[dx*.76,.04,z+.08],[0,.04,z-.21]],dx<0?[[0,1,2,3]]:[[3,2,1,0]]),{...T.ivory,tone:[1,.82,.27],back:[1,.72,.22],gild:2.25}));
+      }
+    }
     for (const e of [-1, 1]) { const x = e * w / 2, Q = [[x, 0, 0], [x, 0, -L], [x, -0.18, -L], [x, -0.18, 0]]; g.push(tint(facet(Q, e > 0 ? [[0, 3, 2, 1]] : [[0, 1, 2, 3]]), T.gold)); } // the folded red keel under it, as in the painting
     g.push(tint(facet([[-w / 2, -0.15, -0.2], [w / 2, -0.15, -0.2], [w / 2, -0.15, -L], [-w / 2, -0.15, -L], [w * 0.12, -1.25, -L * 0.72]], [[1, 0, 4], [2, 1, 4], [3, 2, 4], [0, 3, 4]]), T.red)); const m = new Mesh(join(g), mat), h = new Group(); m.castShadow = m.receiveShadow = true; h.position.set(p.x, p.y, -p.s); h.add(m); scene.add(h); return { p, h, m };
   });
@@ -135,17 +203,91 @@ export function growWorld(scene, paint, touch) {
   const crates = crates0, jadeGlow = foilMaterial(paint, { tone: [0.1, 0.9, 0.6], metal: 0.1, rough: 0.3, gild: 0, glow: 0.55, glowColor: [0.25, 1.5, 0.95] });
   for (const q of gates || []) {
     const z = -q.s, w = q.w || 5, y = q.y || 0;
-    if (q.kind === 'slot') { const g = [], N = 8, gap = q.clear ? q.clear + 0.12 : 0.78, th = (q.thick || 1.4) / 2, hh = (q.high || 4.2) - gap - 0.7; for (let i = 0; i < N; i++) { const x0 = -w / 2 + w * i / N, x1 = x0 + w / N, z0 = (i % 2 ? 0.8 : -0.8) * th, z1 = -z0; g.push(tint(facet([[x0, gap, z0], [x1, gap, z1], [x1, gap + hh + (i + 1) % 2 * 0.5, z1 * 0.8], [x0, gap + hh + i % 2 * 0.5, z0 * 0.8]], [[0, 1, 2], [0, 2, 3]]), T.red, i % 2 ? 1.05 : 0.88)); } g.push(tint(plate(w + 0.5, th * 2, 0.3, 0.2).translate(0, gap + hh + 0.5, 0), T.gold)); for (const e of [-1, 1]) g.push(tint(plate(0.7, th * 2 + 0.2, gap + hh + 0.4, 0.2).translate(e * (w / 2 + 0.3), gap + hh + 0.4, 0), T.ivory)); lay(join(g).translate(q.x, y, z), z); const lip = new Mesh(plate(w, th * 1.8, 0.09, 0.1), jadeGlow); lip.position.set(q.x, y + gap + 0.04, z); scene.add(lip); movers.push({ d: { x: q.x, s: q.s, y: y + gap + 0.04 }, m: lip }); }
+    if (q.kind === 'slot') { const g = [], N = 8, gap = q.clear ? q.clear + 0.12 : 0.78, th = (q.thick || 1.4) / 2, hh = (q.high || 4.2) - gap - 0.7; for (let i = 0; i < N; i++) { const x0 = -w / 2 + w * i / N, x1 = x0 + w / N, z0 = (i % 2 ? 0.8 : -0.8) * th, z1 = -z0; const panel=facet([[x0,gap,z0],[x1,gap,z1],[x1,gap+hh+(i+1)%2*.5,z1*.8],[x0,gap+hh+i%2*.5,z0*.8]],[[0,1,2,3]]);
+      g.push(screenPrint(panel,w,gap,hh+.25,q.s>100?-1:1,i%2?1.12:.82)); } g.push(tint(plate(w + 0.5, th * 2, 0.3, 0.2).translate(0, gap + hh + 0.5, 0), T.gold)); for(const e of [-1,1]) {
+        const X=e*(w/2+.3),H=gap+hh+.41;
+        g.push(tint(plate(.69,th*2+.2,H,.16).translate(X,H,0),T.jade),
+          tint(plate(.78,th*2+.31,.22,.12).translate(X,H,0),T.gold),
+          tint(plate(.81,th*2+.29,.36,.13).translate(X,.36,0),T.copper),
+          tint(plate(.74,th*2+.26,.107,.11).translate(X,.46,0),T.gold),
+          tint(plate(.074,th*2+.24,H-.47,.011).translate(X,H-.04,0),T.gold));
+      } lay(join(g).translate(q.x, y, z), z); const lip = new Mesh(plate(w, th * 1.8, 0.09, 0.1), jadeGlow); lip.position.set(q.x, y + gap + 0.04, z); scene.add(lip); movers.push({ d: { x: q.x, s: q.s, y: y + gap + 0.04 }, m: lip }); }
     else if (q.kind === 'ledge') { const h = q.h || 3, g = []; for (let k = 0; k < 3; k++) g.push(tint(plate(w * (1 - 0.0 * k), 1.0 - k * 0.22, h / 3 - 0.02, 0.18).translate(0, h * (k + 1) / 3 - 0.02, 0.5 - k * 0.22 - 0.5), k % 2 ? T.ivory : T.jade)); const S = 26; for (let i = 0; i < S; i++) { const f = u => { const a = u / S * TAU * 2.6, r = 0.18 + 0.62 * u / S; return [r * cos(a), h * 0.5 + r * sin(a)]; }, a = f(i), b = f(i + 1), l = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * 0.07, ny = (b[0] - a[0]) / l * 0.07; g.push(tint(facet([[a[0] - nx, a[1] - ny, 0.56], [b[0] - nx, b[1] - ny, 0.56], [b[0] + nx, b[1] + ny, 0.56], [a[0] + nx, a[1] + ny, 0.56]], [[0, 1, 2, 3]]), T.gold)); } lay(join(g).translate(q.x, y, z - 0.42), z); }
     else crates.push(q);
   }
-  const box = (() => { const g = [], c = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]].map(p => p.map(v => v * 0.5)); [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6], [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]].forEach((f, i) => { const m = [0, 1, 2].map(k => f.reduce((s, j) => s + c[j][k], 0) / 4 * 0.86); for (let j = 0; j < 4; j++) g.push(tint(facet([c[f[j]], c[f[(j + 1) % 4]], m], [[0, 1, 2]]), (i + j) % 2 ? T.ivory : { ...T.red, metal: 0.05, rough: 0.6 }, j % 2 ? 1 : 0.86)); }); return join(g); })();
+  const box = (() => { const g = [], c = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]].map(p => p.map(v => v * 0.5)); [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6], [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]].forEach((f, i) => { const m = [0, 1, 2].map(k => f.reduce((s, j) => s + c[j][k], 0) / 4 * 0.86); for (let j = 0; j < 4; j++) g.push(tint(facet([c[f[j]], c[f[(j + 1) % 4]], m], [[0, 1, 2]]), (i + j) % 2 ? T.ivory : { ...T.red, metal: 0.05, rough: 0.6 }, j % 2 ? 1 : 0.86)); });
+    // Gilded folded corners visibly split into parcels when rolled through.
+    for(const face of [-1,1]){
+      for(const sx of [-1,1])for(const sy of [-1,1]){
+        const corner=[.496*sx,.496*sy,.504*face];
+        const a=[.302*sx,.496*sy,.504*face],b=[.496*sx,.302*sy,.504*face];
+        g.push(tint(facet([corner,a,b],[[0,1,2]]),T.gold));
+      }
+      const q=Array.from({length:8},(_,k)=>[.104*cos(k*PI/4),.104*sin(k*PI/4),face*.468]);
+      g.push(tint(facet(q,[[0,1,2,3,4,5,6,7]]),T.gold));
+    }
+    return join(g); })();
   const boxes = crates.length ? new InstancedMesh(box, mat, crates.length * 12) : null; if (boxes) { boxes.instanceMatrix.setUsage(DynamicDrawUsage); boxes.castShadow = boxes.receiveShadow = true; boxes.frustumCulled = false; scene.add(boxes); }
 
+  landmarks({put,geo,away,level,wheels,spine,END});
   // Chunks
   const cell = (g, c) => { const [i, j] = c.split(',').map(Number); g.userData = { c, x: (i + 0.5) * CX - 230, z: -((j + 0.5) * CZ - 80) }; scene.add(g); slices.push(g); };
   for (const [c, list] of still) { const g = new Group(), m = new Mesh(join(list), mat); m.castShadow = m.receiveShadow = true; g.add(m); cell(g, c); }
-  for (const k in inst) for (const c in inst[k]) { const a = inst[k][c], m = new InstancedMesh(geo[k], /grass|straw|blades|agave/.test(k) ? leafMat : mat, a.length); a.forEach((q, i) => m.setMatrixAt(i, q)); m.computeBoundingSphere(); m.receiveShadow = true; m.castShadow = !/crag|grass|straw/.test(k); let g = slices.find(q => q.userData.c === c); if (!g) { g = new Group(); cell(g, c); } g.add(m); if (/grass|straw|blades|agave/.test(k)) (g.userData.plants ||= []).push(m); }
+  // One draw per kind, across the whole book. Each transform has its own
+  // bound, so a single leaf on screen no longer submits the whole hillside.
+  const batches=[], frustum=new Frustum(), projectionView=new Matrix4(), bounds=new Sphere();
+  for (const [key, cells] of Object.entries(inst)) {
+    const entries=Object.values(cells).flat(), grass=/grass|straw|blades|agave/.test(key), g=geo[key];
+    if(!g.boundingSphere)g.computeBoundingSphere();
+    const mesh=new InstancedMesh(g,grass?leafMat:mat,entries.length);
+    mesh.name='Foldworks / '+key; mesh.frustumCulled=false; mesh.receiveShadow=true;
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.castShadow=!grass && key!=='crag';
+    const items=entries.map(matrix=>{
+      const sphere=g.boundingSphere.clone().applyMatrix4(matrix), {x,y,z}=sphere.center;
+      const far=abs(x)>78 || z>70 || z<-END-90;
+      const range=grass?(touch?32:49):far?(touch?211:252):(touch?107:143);
+      return {matrix, x,y,z,r:sphere.radius+(grass?1.3:.6), r2:(range+sphere.radius)**2};
+    });
+    // Put close casters first. A camera-visible hill 150 metres away
+    // mustn't draw again in a 42-metre directional shadow map.
+    const batch={mesh,items,grass,selected:new Array(entries.length),last:new Array(entries.length),casts:mesh.castShadow,visible:0,casters:0};
+    if(mesh.castShadow){
+      mesh.onBeforeShadow=()=>{mesh.count=batch.casters;};
+      mesh.onAfterShadow=()=>{mesh.count=batch.visible;};
+    }
+    mesh.count=0; scene.add(mesh); batches.push(batch);
+  }
+  function updateBatches(cam) {
+    frustum.setFromProjectionMatrix(projectionView.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    const X=cam.position.x,Z=cam.position.z;
+    for(const batch of batches){
+      const {mesh,items,grass,selected}=batch;
+      let front=0,back=items.length,dirty=false;
+      for(const it of items){
+        const dx=it.x-X,dz=it.z-Z, d2=dx*dx+dz*dz;
+        if(d2>it.r2)continue;
+        // Include close off-camera casters so their shadows remain in view.
+        if(grass || d2>31*31){
+          bounds.center.set(it.x,it.y,it.z); bounds.radius=it.r;
+          if(!frustum.intersectsSphere(bounds))continue;
+        }
+        if(!grass && d2<(it.r+37)**2)selected[front++]=it;
+        else selected[--back]=it;
+      }
+      const count=front+items.length-back;
+      for(let i=0;i<count;i++){
+        const it=selected[i<front?i:back+i-front];
+        if (it!==batch.last[i]) {
+          batch.last[i]=it;
+          mesh.setMatrixAt(i,it.matrix);dirty=true;
+        }
+      }
+      batch.visible=mesh.count=count;batch.casters=front;
+      mesh.visible=count>0;
+      mesh.castShadow=batch.casts&&front>0;
+      if(dirty)mesh.instanceMatrix.needsUpdate=true;
+    }
+  }
   const wm = new InstancedMesh(wheel(), mat, wheels.length); wm.instanceMatrix.setUsage(DynamicDrawUsage); wm.castShadow = true; wm.frustumCulled = false; scene.add(wm);
 
   // --- Light
@@ -153,7 +295,7 @@ export function growWorld(scene, paint, touch) {
   const fill = new HemisphereLight(0x8fb6ff, 0xff8a5a, 0.5); scene.add(fill); scene.userData.fill = fill;
   // --- Sky, cloud banks, beams, scraps of paper
   // The painting wraps right round him: ahead as painted, behind mirrored, with only one planet.
-  const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { ...paint.u, uMap: { value: paint.sky }, uSeaMap: { value: paint.sea }, uStep: { value: touch ? 1 / 10 : 1 / 20 }, uFit: { value: new Vector2(1, 1) }, uDrift: { value: new Vector2() }, uRoll: { value: 0 } }, vertexShader: 'varying vec3 ray; void main(){ ray = transpose(mat3(viewMatrix)) * vec3(position.x / projectionMatrix[0][0], position.y / projectionMatrix[1][1], -1.); gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: `uniform sampler2D uMap, uSeaMap; uniform float uTime, uHush, uDawn, uSea, uStep; varying vec3 ray;
+  const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ depthWrite: false, depthTest: true, uniforms: { ...paint.u, uMap: { value: paint.sky }, uSeaMap: { value: paint.sea }, uStep: { value: touch ? 1 / 8 : 1 / 13 }, uFit: { value: new Vector2(1, 1) }, uDrift: { value: new Vector2() }, uRoll: { value: 0 } }, vertexShader: 'varying vec3 ray; void main(){ ray = transpose(mat3(viewMatrix)) * vec3(position.x / projectionMatrix[0][0], position.y / projectionMatrix[1][1], -1.); gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: `uniform sampler2D uMap, uSeaMap; uniform vec3 uLightShift; uniform float uTime, uHush, uDawn, uSea, uStep; varying vec3 ray;
     vec3 pic(vec2 p){ return textureLod(uMap, vec2(clamp(p.x, .001, .999), clamp(p.y, .004, .996)), 0.).rgb; }
     // The cloud sea: billows with a sunny and a blue side, marched as a height field so they slide past each other as he moves
     vec3 bank(vec2 p, float l){ vec3 a = textureLod(uSeaMap, p / 105. + vec2(uTime * .0011, 0.), l).rgb, b = textureLod(uSeaMap, p.yx / 360. + vec2(.3, uTime * .0005), l - 1.6).rgb; return vec3(a.r * .62 + b.r * .62, (a.gb - .5) * 1.25 + (b.bg - .5) * .85); }
@@ -166,25 +308,85 @@ export function growWorld(scene, paint, touch) {
       vec3 top = pic(vec2(.62, .985)); k = mix(k, top * vec3(.62, .72, .88), smoothstep(.88, 1.10, v));
       float l = dot(k, vec3(.3, .5, .2)); k = max(vec3(0.), mix(vec3(l), k, 1.10)); k = pow(k, vec3(1.12)) * mix(vec3(1.12, .98, .96), vec3(.62, .80, 1.10), smoothstep(-.02, .30, el));
       if (r.y < -.045) { float fog; vec3 c = sea(r, fog); k = mix(k, c, smoothstep(-.045, -.10, r.y) * (1. - fog * .85)); } l = dot(k, vec3(.3, .5, .2)); k = mix(k, k * vec3(1.15, 1.02, .85) + vec3(.06, .03, 0.), uDawn);
-      gl_FragColor = vec4(mix(k, l * vec3(.05, .08, .24) + k * vec3(.05, .09, .20), uHush * .9), 1.); }` })); sky.renderOrder = -100; sky.frustumCulled = false; scene.add(sky);
+      float band=smoothstep(.6,.0,abs(r.y));
+      vec3 paperBlue=mix(k,vec3(l*.57,l*.94,l*1.19),.52)+vec3(.008,.066,.078)*band;
+      vec3 dusk=k*vec3(1.15,.77,.78)+vec3(.29,.082,.041)*band;
+      vec3 night=k*vec3(.22,.32,.51)+vec3(.134,.065,.156)*band+vec3(.018,.021,.04);
+      k=mix(k,paperBlue,uLightShift.x);
+      k=mix(k,dusk,uLightShift.y);
+      k=mix(k,night,uLightShift.z);
+      gl_FragColor = vec4(mix(k, l * vec3(.05, .08, .24) + k * vec3(.05, .09, .20), uHush * .9), 1.); }` })); sky.renderOrder = 1024; // Draw at far depth only in pixels left empty by the opaque stage.
+  sky.frustumCulled = false; scene.add(sky);
   const CN = touch ? 60 : 96, cg = new PlaneGeometry(1, 1), cv = new Float32Array(CN), clouds = new InstancedMesh(cg, new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...paint.u, uMap: { value: paint.cloud } }, vertexShader: 'attribute float pick; varying vec2 q; varying vec3 vP; varying float fade; void main(){ q = vec2(uv.x, uv.y * .5 + .5 * pick); vec3 c = instanceMatrix[3].xyz; vec2 s = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)); vec3 r = normalize(cross(vec3(0., 1., 0.), cameraPosition - c)); vP = c + r * position.x * s.x + vec3(0., position.y * s.y, 0.); float d = distance(c, cameraPosition); fade = smoothstep(26., 58., d) * smoothstep(230., 160., d); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', fragmentShader: `uniform sampler2D uMap; varying vec2 q; varying vec3 vP; varying float fade; ${HAZE} void main(){ vec4 c = texture2D(uMap, q); vec3 k = mix(vec3(dot(c.rgb, vec3(.33))), c.rgb, .95) * vec3(1.0, .74, .70); k = mix(k * vec3(.36, .36, .80), k * vec3(1.15, .95, .72), smoothstep(.45, .85, dot(k, vec3(.33)))); float d = distance(vP, cameraPosition); gl_FragColor = vec4(haze(k, vP + vec3(0., 9., 0.), d * .6), c.a * fade * .88); }` }), CN); { const L = []; for (let j = 0; j < CN; j++) L.push({ x: (R() < 0.5 ? -1 : 1) * rr(34, 150), z: 90 - (END + 210) * j / CN, d: rr(26, 44) }); L.sort((a, b) => a.z - b.z); L.forEach((c, j) => { const w = rr(26, 52); o.rotation.set(0, 0, 0); o.position.set(c.x, level(max(0, min(-c.z, END))) - 30 + (abs(c.x) > 80 ? 9 : 0) - c.d * 0.1, c.z); o.scale.set(w * (R() < 0.5 ? -1 : 1), w * 0.62, 1); o.updateMatrix(); clouds.setMatrixAt(j, o.matrix); cv[j] = R() < 0.5 ? 0 : 1; }); cg.setAttribute('pick', new InstancedBufferAttribute(cv, 1)); } clouds.frustumCulled = false; clouds.renderOrder = 1; scene.add(clouds);
-  const beams = new Group(); for (let j = 0; j < (touch ? 5 : 8); j++) { const m = new Mesh(new PlaneGeometry(rr(4, 8), 70), new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, uniforms: { ...paint.u, uK: { value: R() * 9 } }, vertexShader: 'varying vec2 q; varying float f; void main(){ q = uv; vec3 c = (modelMatrix * vec4(0., 0., 0., 1.)).xyz, r = normalize(cross(vec3(0., 1., 0.), cameraPosition - c)); vec3 p = c + r * (position.x - position.y * .62) + vec3(0., position.y * .8, 0.); f = smoothstep(8., 20., distance(c.xz, cameraPosition.xz)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }', fragmentShader: 'uniform float uTime, uK, uHush; varying vec2 q; varying float f; void main(){ float e = f * sin(q.x * 3.1416), a = e * e * smoothstep(0., .4, q.y) * smoothstep(1., .7, q.y) * (.6 + .4 * sin(q.x * 9. + uTime * .25 + uK)); gl_FragColor = vec4(vec3(1., .74, .46) * a * .045 * (1. - uHush), a); }' })); { const a = j * 1.7; m.position.set(sin(a) * (22 + j * 5), 8, -cos(a) * (22 + j * 5)); } m.frustumCulled = false; m.renderOrder = 4; beams.add(m); } scene.add(beams);
+  // Every shaft is additive, so ordering them individually is unnecessary.
+  const beamCount=touch?5:8, ray=new PlaneGeometry(1,70), phase=new Float32Array(beamCount);
+  const beams=new InstancedMesh(ray,new ShaderMaterial({
+    transparent:true,depthWrite:false,blending:AdditiveBlending,side:DoubleSide,uniforms:{...paint.u},
+    vertexShader:`attribute float phase;varying vec2 q;varying float f,k;
+      void main(){
+        q=uv; k=phase;
+        vec3 c=(modelMatrix*instanceMatrix[3]).xyz;
+        vec3 r=normalize(cross(vec3(0.,1.,0.),cameraPosition-c));
+        vec3 p=c+r*(position.x*instanceMatrix[0].x-position.y*.62)+vec3(0.,position.y*.8,0.);
+        f=smoothstep(8.,20.,distance(c.xz,cameraPosition.xz));
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`uniform float uTime,uHush; varying vec2 q; varying float f,k;
+      void main(){
+        float e=f*sin(q.x*3.1416);
+        float a=e*e*smoothstep(0.,.4,q.y)*smoothstep(1.,.7,q.y)*(.6+.4*sin(q.x*9.+uTime*.25+k));
+        gl_FragColor=vec4(vec3(1.,.74,.46)*a*.045*(1.-uHush),a);
+      }`
+  }),beamCount);
+  for(let j=0;j<beamCount;j++){
+    const a=j*1.7;o.position.set(sin(a)*(22+j*5),8,-cos(a)*(22+j*5));o.rotation.set(0,0,0);
+    o.scale.set(rr(4,8),1,1);phase[j]=R()*9;o.updateMatrix();beams.setMatrixAt(j,o.matrix);
+  }
+  ray.setAttribute('phase',new InstancedBufferAttribute(phase,1));
+  beams.frustumCulled=false;beams.renderOrder=4;scene.add(beams);
   const SN = touch ? 90 : 150, sg = new BufferGeometry(), sp = [], sr = []; for (let j = 0; j < SN; j++) { const q = [R(), R(), R(), R()]; for (const v of [[-0.09, -0.05, 0], [0.09, -0.05, 0], [0, 0.10, 0]]) { sp.push(...v); sr.push(...q); } } sg.setAttribute('position', new Float32BufferAttribute(sp, 3)); sg.setAttribute('r', new Float32BufferAttribute(sr, 4));
-  const scraps = new Mesh(sg, new ShaderMaterial({ side: DoubleSide, uniforms: { ...paint.u, uEye: { value: new Vector3() }, uLift: { value: 0 } }, vertexShader: 'attribute vec4 r; uniform vec3 uEye; uniform float uTime, uLift; varying float k, l; void main(){ vec3 b = vec3(34., 16., 34.), p = r.xyz * b + vec3(uTime * (.6 + r.w), sin(uTime * .5 + r.x * 40.) * .6 + uLift * (1. + r.w), cos(uTime * .4 + r.y * 40.)), o = uEye - vec3(17., 8., 17.); p = mod(p - o, b) + o; float a = uTime * (1. + 2. * r.w) + r.x * 60., c = cos(a), s = sin(a); vec3 v = position; v.yz = mat2(c, -s, s, c) * v.yz; v.xy = mat2(cos(a * .7), -sin(a * .7), sin(a * .7), cos(a * .7)) * v.xy; k = r.w; l = .6 + .5 * abs(c); gl_Position = projectionMatrix * viewMatrix * vec4(p + v * (.6 + r.y), 1.); }', fragmentShader: 'uniform float uHush; varying float k, l; void main(){ vec3 c = k < .4 ? vec3(.75, .05, .05) : k < .7 ? vec3(.95, .82, .6) : k < .85 ? vec3(.05, .42, .27) : vec3(1.2, .55, .2); gl_FragColor = vec4(c * l * (1. - .8 * uHush), 1.); }' })); scraps.frustumCulled = false; scene.add(scraps);
+  const scraps = new Mesh(sg, new ShaderMaterial({ side: DoubleSide, uniforms: { ...paint.u, uEye: { value: new Vector3() }, uLift: { value: 0 } }, vertexShader: 'attribute vec4 r; uniform vec3 uEye; uniform float uTime, uLift; varying float k, l; void main(){ vec3 b = vec3(34., 16., 34.), p = r.xyz * b + vec3(uTime * (.6 + r.w), sin(uTime * .5 + r.x * 40.) * .6 + uLift * (1. + r.w), cos(uTime * .4 + r.y * 40.)), o = uEye - vec3(17., 8., 17.); p = mod(p - o, b) + o; float a = uTime * (1. + 2. * r.w) + r.x * 60., c = cos(a), s = sin(a); vec3 v = position; v.yz = mat2(c, -s, s, c) * v.yz; v.xy = mat2(cos(a * .7), -sin(a * .7), sin(a * .7), cos(a * .7)) * v.xy; k = r.w; l = .6 + .5 * abs(c); gl_Position = projectionMatrix * viewMatrix * vec4(p + v * (.42 + r.y*.74)*smoothstep(2.4,6.8,distance(p,uEye)), 1.); }', fragmentShader: 'uniform float uHush; varying float k, l; void main(){ vec3 c = k < .4 ? vec3(.75, .05, .05) : k < .7 ? vec3(.95, .82, .6) : k < .85 ? vec3(.05, .42, .27) : vec3(1.2, .55, .2); gl_FragColor = vec4(c * l * (1. - .8 * uHush), 1.); }' })); scraps.frustumCulled = false; scene.add(scraps);
 
 
-  let slow = 0;
+  // Visible pinwheels only, always placed at the phase of the current frame.
   let seaY = -48; const bottom = Array.from({ length: Math.ceil((END + 120) / 20) }, (_, j) => { let y = 1e9; for (const d of decks) if (abs(d.s - j * 20) < 75) y = min(y, d.y); return (y > 1e8 ? END ? level(j * 20) : 0 : y) - 36; }); const news = novelties(scene, paint, mat, touch, blockers, { ball });
   return { sky, scraps, mat, slices, sun, fill, blockers, panels: sheets, wheels, frame(p, cam, scale, ahead = 95) {
-    const X = cam.position.x, Z = cam.position.z, s = -Z, t = p.t, far = touch ? 100 : 135, near = (x, q, r = 0) => hypot(x - X, q - s) < ahead + r; for (const g of slices) { const u = g.userData; g.visible = hypot(max(0, abs(u.x - X) - CX / 2), max(0, abs(u.z - Z) - CZ / 2)) < (abs(u.x) > 80 || u.z > 70 || u.z < -END - 90 ? 250 : far); if (g.visible && u.plants) { const v = hypot(max(0, abs(u.x - X) - CX / 2), max(0, abs(u.z - Z) - CZ / 2)) < (touch ? 28 : 48); for (const m of u.plants) m.visible = v; } } for (const { d, m } of movers) m.position.set(d.x, d.y, -d.s), m.visible = near(d.x, d.s);
-    for (const { p: q, h } of sheets) { h.visible = near(q.x, q.s, 10); if (h.visible) h.rotation.x = panelPose(p, q).angle; }
+    const X=cam.position.x,Z=cam.position.z,s=-Z,t=p.t,far=touch?100:135;
+    const near=(x,q,r=0)=>(x-X)**2+(q-s)**2<(ahead+r)**2;
+    const progress=p.s??s, shift=paint.u.uLightShift.value;
+    const fade=(start,end)=>{const u=min(1,max(0,(progress-start)/(end-start)));return u*u*(3-2*u);};
+    const orange=fade(268,335),night=fade(409,459);
+    shift.set(fade(82,161)*(1-orange),orange*(1-night),night);
+    updateBatches(cam);
+    for(const g of slices){
+      const u=g.userData;
+      g.visible=hypot(max(0,abs(u.x-X)-CX/2),max(0,abs(u.z-Z)-CZ/2))<(abs(u.x)>80 || u.z>70 || u.z<-END-90?250:far);
+    }
+    for(const {d,m} of movers){m.position.set(d.x,d.y,-d.s);m.visible=near(d.x,d.s);}
+    for (const { p: q, h } of sheets) {
+      // The clasp camera passes behind the closed page. Stow the foreground
+      // prop outside the frame, then restore it before the slam unfolds it.
+      const behind = p.mode==='gift' && q.pad===TR.altar && cam.position.z+q.s<1;
+      h.visible = !behind && near(q.x,q.s,10);
+      if (h.visible) h.rotation.x=panelPose(p,q).angle;
+    }
     for (const q of pops) { const k = p.pops?.[q.q.id] ?? 0; q.g.visible = hypot(q.q.x - X, q.q.s - s) < (k > 0 ? 85 : 50); if (!q.g.visible) continue; const live = k > 0 && k < 1 || k !== q.k || q.q.kind === 'garden' || q.q.kind === 'lighthouse'; q.line.visible = k < 0.98; q.line.scale.x = 0.55 + 0.45 * sin(t * 2.4) ** 2; q.line.scale.z = 1 + 0.7 * sin(t * 2.4) ** 2; if (!live) continue; q.k = k; for (const m of q.parts) m.set(k, t); const n = q.leaves.length; q.leaves.forEach(({ d, m, stem, i }) => { const u0 = max(0, min(1, k * (1 + 0.09 * n) - 0.09 * i)), u = u0 * u0 * (3 - 2 * u0), o1 = 1 + 0.12 * sin(u0 * PI); m.visible = u > 0.01; const fx = q.q.cx ?? d.x, fs = q.q.cs ?? d.s, a = q.q.kind === 'lighthouse' && d.kind !== 'fan'; m.position.set(a ? fx + (d.x - fx) * u : d.x, q.q.y + (d.y - q.q.y) * u, -(a ? fs + (d.s - fs) * u : d.s)); m.rotation.set((1 - u) * 1.5, 0, 0); m.scale.set(u * o1, max(0.02, u), u * o1); if (stem) { stem.visible = u > 0.02; stem.position.copy(m.position); stem.position.y -= 0.2; stem.scale.y = max(0.01, u); } }); }
     for (const { q, m } of slabs) m.visible = !q.broken && !p.broken?.has?.(q) && near(q.x, q.s);
     { const r = p.room && typeof p.room === 'object' ? p.room : room[p.room]; roomLight.intensity += ((r ? 26 : 0) - roomLight.intensity) * 0.08; if (r) roomLight.position.set(r.x, r.y1 - 1.2, -r.s); }
     { const y = bottom[max(0, min(bottom.length - 1, Math.round(s / 20)))]; seaY = abs(y - seaY) > 30 ? y : seaY + (y - seaY) * 0.012; paint.u.uSea.value = seaY; } news.frame(p, cam, near);
-    slow++; wheels.forEach((w, i) => { const off = hypot(w.x - X, w.z - Z) > 80; if (off && slow > 1 && (slow + i) % 24) return; o.position.set(w.x, w.y, w.z); o.rotation.set(0, w.ry, w.a + t * w.v, 'YXZ'); o.scale.setScalar(w.k); o.updateMatrix(); wm.setMatrixAt(i, o.matrix); }); wm.instanceMatrix.needsUpdate = true;
-    if (boxes) { let k = 0; for (const q of crates) { const b = q.broken ? t - (q.at ??= t) : -1; if (!q.broken) q.at = undefined; const w = q.w || 3.6, m = (q.high || 4.2) / 3, cw = w / 3; for (let i = 0; i < 12; i++) { const col = i % 3 - 1, row = (i / 3 | 0) % 3, back = i > 8, h = i * 2.399; if (b < 0) { o.position.set(q.x + col * cw, (q.y || 0) + (back ? 0.5 : row + 0.5) * m, -q.s - (back ? 0.35 : 0)); o.rotation.set(0, 0.09 * sin(h * 3), 0); o.scale.set(...(near(q.x, q.s) ? [cw * 0.97, m * 0.97, min(1.8, m)] : [0, 0, 0])); } else { o.position.set(q.x + col * m + sin(h) * b * 5, (q.y || 0) + row * m + 0.5 + b * (5 + 3 * cos(h * 2)) - 9 * b * b, -q.s - b * (6 + 5 * abs(sin(h)))); o.rotation.set(b * 9 + h, b * 7, b * 5 * sin(h)); const f = max(0, 1 - b / 1.3); o.scale.set(m * 0.92 * f, m * 0.92 * f * max(0.04, 1 - b * 5), m * 0.92 * f); } o.updateMatrix(); boxes.setMatrixAt(k++, o.matrix); } } boxes.instanceMatrix.needsUpdate = true; }
-    beams.position.set(cam.position.x * 0.5, cam.position.y - 3, cam.position.z); scraps.material.uniforms.uEye.value.copy(cam.position); sun.target.position.set((p.x ?? X) * 0.8 + X * 0.2, (p.y ?? cam.position.y - 3) + 1, -(p.s ?? s + 6) * 0.8 + Z * 0.2 - 2); sun.position.copy(SUN).multiplyScalar(52).add(sun.target.position); sun.intensity = 5.0 * (1 - 0.86 * paint.u.uHush.value); fill.intensity = 0.5 * (1 - 0.75 * paint.u.uHush.value); if (paint.renderer) paint.renderer.shadowMap.needsUpdate = true;
+    let spinning=0;
+    for(const w of wheels){
+      if((w.x-X)**2+(w.z-Z)**2>(touch?175:228)**2)continue;
+      bounds.center.set(w.x,w.y,w.z);bounds.radius=2.7*w.k;
+      if(!frustum.intersectsSphere(bounds))continue;
+      o.position.set(w.x,w.y,w.z);o.rotation.set(0,w.ry,w.a+t*w.v,'YXZ');o.scale.setScalar(w.k);
+      o.updateMatrix();wm.setMatrixAt(spinning++,o.matrix);
+    }
+    wm.count=spinning;wm.visible=spinning>0;if(spinning)wm.instanceMatrix.needsUpdate=true;
+    if (boxes) { let k = 0; for (const q of crates) { const b = q.broken ? t - (q.at ??= t) : -1; if (!q.broken) q.at = undefined; if(b>=1.3 || !near(q.x,q.s,6))continue; const w = q.w || 3.6, m = (q.high || 4.2) / 3, cw = w / 3; for (let i = 0; i < 12; i++) { const col = i % 3 - 1, row = (i / 3 | 0) % 3, back = i > 8, h = i * 2.399; if (b < 0) { o.position.set(q.x + col * cw, (q.y || 0) + (back ? 0.5 : row + 0.5) * m, -q.s - (back ? 0.35 : 0)); o.rotation.set(0, 0.09 * sin(h * 3), 0); o.scale.set(cw*.97,m*.97,min(1.8,m)); } else { o.position.set(q.x + col * m + sin(h) * b * 5, (q.y || 0) + row * m + 0.5 + b * (5 + 3 * cos(h * 2)) - 9 * b * b, -q.s - b * (6 + 5 * abs(sin(h)))); o.rotation.set(b * 9 + h, b * 7, b * 5 * sin(h)); const f = max(0, 1 - b / 1.3); o.scale.set(m * 0.92 * f, m * 0.92 * f * max(0.04, 1 - b * 5), m * 0.92 * f); } o.updateMatrix(); boxes.setMatrixAt(k++, o.matrix); } } boxes.count=k; boxes.visible=k>0; if(k)boxes.instanceMatrix.needsUpdate=true; }
+    beams.position.set(cam.position.x * 0.5, cam.position.y - 3, cam.position.z); scraps.material.uniforms.uEye.value.copy(cam.position); sun.target.position.set((p.x ?? X) * 0.8 + X * 0.2, (p.y ?? cam.position.y - 3) + 1, -(p.s ?? s + 6) * 0.8 + Z * 0.2 - 2); sun.position.copy(SUN).multiplyScalar(52).add(sun.target.position); sun.intensity = (4.66-.18*shift.x-.46*shift.y-.87*shift.z) * (1 - 0.86 * paint.u.uHush.value);
+    sun.color.setRGB(1-.10*shift.x-.061*shift.z,.677+.149*shift.x-.061*shift.y+.043*shift.z,.382+.229*shift.x-.071*shift.y+.217*shift.z);
+    fill.intensity = (.72+.10*shift.x+.12*shift.z) * (1 - .75 * paint.u.uHush.value); if (paint.renderer) paint.renderer.shadowMap.needsUpdate = true;
   } };
 }
 
@@ -207,7 +409,10 @@ function novelties(scene, paint, mat, touch, blockers, { ball }) {
   return { pins, bells, door, frame(p, cam, near) {
     for (const q of pins) { const lit = !!p.lights?.has?.(q.q.n); q.k += ((lit ? 1 : 0) - q.k) * 0.03; q.fm.uniforms.uLit.value = q.k; q.sh.material.uniforms.uC.value.setRGB(1.8, 0.14 + 0.85 * q.k, 0.05 + 0.27 * q.k); q.sh.material.uniforms.uA.value = 0.9 - 0.6 * q.k; q.pin.rotation.y = p.t * (lit ? 0.4 : 0.12); q.pin.visible = near(q.q.x, q.q.s, 20); }
     for (const b of bells) { b.g.visible = near(b.a.x, b.a.s); if (b.f) b.f.material = p.rung?.has?.(b.a.id) ? mint : dull; }
-    if (door) { const n = p.lights?.size || 0, open = p.unlocked ?? p.open ?? n >= 3; door.k += ((open ? 1 : 0) - door.k) * 0.04; for (const { o, e } of door.L) o.rotation.y = e * door.k * 1.75; door.S.forEach(({ ringM, c }, i) => { c.material = p.lights?.has?.(i + 1) ? warm : dull; ringM.position.y = c.position.y = c.position.y; const v = door.k < 0.12; c.visible = ringM.visible = v; }); door.g.visible = near(lock.x, lock.s, 60); }
+    if (door) { const n = p.lights?.size || 0, open = p.unlocked ?? p.open ?? n >= 3; door.k += ((open ? 1 : 0) - door.k) * 0.04; for (const { o, e } of door.L) o.rotation.y = e * door.k * 1.75; door.S.forEach(({ ringM, c }, i) => { c.material = p.lights?.has?.(i + 1) ? warm : dull; ringM.position.y = c.position.y = c.position.y; const v = door.k < 0.12; c.visible = ringM.visible = v; }); // The open lintel would cross the arena in a tall viewport. Keep the
+      // door visible when looking back, but let the camera pass it from behind.
+      const past = open && p.s > lock.s+1 && -cam.position.z < lock.s+1.3;
+      door.g.visible = !(p.boss || p.won || past) && near(lock.x, lock.s, 60); }
   } };
 }
 

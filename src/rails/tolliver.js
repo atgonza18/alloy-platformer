@@ -22,6 +22,7 @@ import { Group, Object3D, Mesh, InstancedMesh, BufferGeometry, BufferAttribute, 
 import * as PAINT from './paint.js';
 import { bend, BEND } from './bend.js';
 import { FIGHT } from './foes.js';
+import { pressure } from './pressure.js';
 const { sin, cos, PI, min, max, abs, hypot, sqrt, atan2, floor, exp, sign, round } = Math, TAU = PI * 2, clamp = (x, a = 0, b = 1) => max(a, min(b, x)), mix = (a, b, k) => a + (b - a) * k, ease = x => (x = clamp(x), x * x * (3 - 2 * x)), bump = (x, c, w) => exp(-(((x - c) / w) ** 2)), hash = n => { const s = sin(n * 127.1 + 11.7) * 43758.5453; return s - floor(s); };
 
 export const TOL = { // measured from FIGHT in foes.js: z = -(distance behind the tip of his cowcatcher), y 0 = height of the court = top of his rail
@@ -119,16 +120,26 @@ vec2 facet(vec3 q, vec3 n){ vec3 a = abs(n); return a.y > a.x && a.y > a.z ? q.x
 // Eyes that act: uLid = top 0..1 shut, tilt (+ cross, - worried), bottom 0..1 (a smile), arch. uLook = where. lp = the ball, looking along +z
 const EYE = `uniform vec4 uLid; uniform vec4 uLook; uniform vec3 uIris, uSkin; uniform float uPupil, uWet;
 vec3 eye(vec3 q0, float side, vec3 V, vec3 N){ vec3 p = normalize(q0); float ax = p.x * side; vec2 q = p.xy - (side > 0. ? uLook.xy : uLook.zw) * .42; if (p.z < 0.) q = normalize(q + 1e-4) * 2.; float r = length(q), a = atan(q.y, q.x), nv = max(0., dot(N, V)), e = fwidth(r) + .004; vec3 c = vec3(.90, .86, .80) * (.70 + .30 * p.y) * (1. - .5 * smoothstep(.55, 1., length(p.xy))); c += vec3(.35, .05, .03) * smoothstep(.6, 1.1, length(p.xy)) * .25;
- float fib = texture2D(uGrain, vec2(a * .8, r * .12)).r * .7 + texture2D(uGrain, vec2(a * 2.6 + 3., r * .2)).r * .5; const float lim = .52; vec3 ir = uIris * (.25 + 1.5 * fib) * mix(1.9, .45, smoothstep(-.45, .5, q.y / lim)); ir += uIris * 1.1 * smoothstep(.14, .0, abs(r - uPupil - .07)); c = mix(c, ir, smoothstep(lim + e, lim - e, r)); c = mix(c, uIris * .06, smoothstep(.085, 0., abs(r - lim)) * .85); c = mix(c, vec3(.006, .004, .006), smoothstep(uPupil + e, uPupil - e, r)); return c; }
-vec4 lids(vec3 q0, float side, vec3 V, vec3 N, vec3 c, vec3 sky, vec3 K, float lk){ vec3 p = normalize(q0); float ax = p.x * side, nv = max(0., dot(N, V)); vec2 g = p.xy - vec2(.24, .34), g2 = p.xy - vec2(-.28, -.30); c += K * (smoothstep(.17, .13, length(g * vec2(1., .85))) * 1.5 + smoothstep(.075, .05, length(g2)) * .7) * (.35 + .65 * lk) + sky * (.03 + .5 * pow(1. - nv, 4.)); c += K * pow(max(0., dot(N, normalize(V + uSun))), 400.) * 2.; c += vec3(.5, .75, 1.) * uWet * smoothstep(.10, .0, abs(p.y + .62 - .3 * p.x * p.x)) * .9;
+ float fib = texture2D(uGrain, vec2(a * .8, r * .12)).r * .7 + texture2D(uGrain, vec2(a * 2.6 + 3., r * .2)).r * .5; const float lim = .555; vec3 ir = uIris * (.25 + 1.5 * fib) * mix(1.9, .45, smoothstep(-.45, .5, q.y / lim)); ir += uIris * 1.1 * smoothstep(.14, .0, abs(r - uPupil - .07)); c = mix(c, ir, smoothstep(lim + e, lim - e, r)); c = mix(c, uIris * .06, smoothstep(.085, 0., abs(r - lim)) * .85); c = mix(c, vec3(.006, .004, .006), smoothstep(uPupil + e, uPupil - e, r)); return c; }
+vec4 lids(vec3 q0, float side, vec3 V, vec3 N, vec3 c, vec3 sky, vec3 K, float lk){ vec3 p = normalize(q0); float ax = p.x * side, nv = max(0., dot(N, V)); vec2 focus = (side > 0. ? uLook.xy : uLook.zw) * .12;
+ vec2 g = p.xy - vec2(.23, .34) - focus, g2 = p.xy - vec2(-.28, -.30) - focus*.6;
+ float glass = pow(1.-nv, 2.3);
+ c += mix(vec3(.065,.19,.30), vec3(.52,.30,.18), smoothstep(.1,.68,p.y)) * glass;
+ c += vec3(.28,.57,.91)*smoothstep(.15,.63,p.y)*.26; c += K * (smoothstep(.17, .13, length(g * vec2(1., .85))) * 1.5 + smoothstep(.075, .05, length(g2)) * .7) * (.35 + .65 * lk) + sky * (.03 + .5 * pow(1. - nv, 4.)); c += K * pow(max(0., dot(N, normalize(V + uSun))), 400.) * 2.; c += vec3(.5, .75, 1.) * uWet * smoothstep(.10, .0, abs(p.y + .62 - .3 * p.x * p.x)) * .9;
  float top = mix(1.12, -1.02, uLid.x) + uLid.y * ax * .75 + uLid.w * (1. - p.x * p.x) * .3, bot = mix(-1.12, .62, uLid.z) - (uLid.z > .02 ? .55 * p.x * p.x : 0.), d = min(top - p.y, p.y - bot), w = fwidth(p.y) * 1.2 + .004; vec3 lid = uSkin * (.35 + .9 * max(0., dot(N, uSun)) * lk + .5 * max(0., N.y + .4)) * (.8 + .5 * texture2D(uGrain, p.xy * vec2(1.4, .25)).r); lid *= .45 + .55 * smoothstep(.0, .10, -d); lid += uSkin * smoothstep(.06, .015, abs(d + .045)) * .6; c *= .40 + .60 * smoothstep(0., .30, top - p.y); return vec4(mix(lid * 1.6, c, smoothstep(-w, w, d)), 1.); }`;
 const eyeOwn = o => ({ uLid: { value: new Vector4() }, uLook: { value: new Vector4() }, uIris: { value: new Color(...(o.iris || [0.42, 0.135, 0.022])) }, uSkin: { value: new Color(...(o.lid || [0.20, 0.050, 0.020])) }, uPupil: { value: o.pupil ?? 0.25 }, uWet: { value: 0 } });
 const STUFF = `varying vec4 vFin; varying vec3 vQQ; uniform float uFlash, uGlow, uHot; ${NOISE} ${EYE} float kd; vec4 e4;
 void stuff9(){ kd = floor(vFin.z + .02); float fr = fract(vFin.z + .02) - .02; vec2 q = facet(vLP, vLN); vec4 g1 = texture2D(uGrain, q * .19), g2 = texture2D(uGrain, q * .83 + .2); vec2 gr = (g2.gb - .5) * .05 + (g1.gb - .5) * .10; metal = vFin.x; rough = vFin.y; ao = vFin.w;
- if (kd == 1.) { float age = smoothstep(.45, .78, g1.a * .7 + g2.r * .4 + (.6 - ao) * .5); alb *= .90 + .24 * g1.r; alb = mix(alb, alb * vec3(.55, .36, .24), age * .45); rough += age * .22 + (g2.r - .45) * .16; }
- else if (kd == 10.) { float h = g1.a * .6 + g2.r * .5, ring = texture2D(uGrain, vec2(q.x * .9, q.y * .06)).r; alb *= .55 + .9 * g1.r * ring * 1.6; alb = mix(alb, vec3(.95, .42, .17), smoothstep(.52, .78, h) * .55); alb = mix(alb, alb * vec3(.30, .20, .17), smoothstep(.95, .45, ao)); rough += (g2.r - .5) * .25 + .06; gr *= 1.8; }
+ if (kd == 1.) { float age = smoothstep(.45, .78, g1.a * .7 + g2.r * .4 + (.6 - ao) * .5); alb *= .90 + .24 * g1.r; alb = mix(alb, alb * vec3(.55, .36, .24), age * .45); rough += age * .22 + (g2.r - .45) * .16;
+   float tarnish = smoothstep(.59,.88,g1.r*.45 + g2.a*.5 + (.75-ao)*.45);
+   alb = mix(alb,vec3(.033,.142,.126),tarnish*.62);
+   rough = clamp(rough - .055 + tarnish*.17,.125,.78); }
+ else if (kd == 10.) { float h = g1.a * .6 + g2.r * .5, ring = texture2D(uGrain, vec2(q.x * .9, q.y * .06)).r; alb *= .55 + .9 * g1.r * ring * 1.6; alb = mix(alb, vec3(.95, .42, .17), smoothstep(.52, .78, h) * .55); alb = mix(alb, alb * vec3(.30, .20, .17), smoothstep(.95, .45, ao)); float spun = texture2D(uGrain,vec2(q.x*.13,q.y*3.1)).r;
+   alb *= .88+.32*spun;
+   rough = clamp(rough + (g2.r - .5)*.17 + (spun - .5)*.15 + (.8-ao)*.08, .17,.51);
+   gr *= 1.2; }
  else if (kd == 2.) { coat = 1.; alb *= .82 + .36 * g1.a; float wear = smoothstep(.62, .80, g2.a * .5 + g1.r * .6); alb = mix(alb, alb * .35 + vec3(.05, .03, .025), wear * .5); gr *= .22; rough += (g2.r - .5) * .12 + wear * .25; }
- else if (kd == 3.) { float s = texture2D(uGrain, vec2(q.x * .55, q.y * .06)).r, t = texture2D(uGrain, q * 1.7).r; alb *= .72 + .36 * s + .16 * t; float cr = smoothstep(.035, .0, abs(texture2D(uGrain, q * vec2(.45, .16) + 4.).a - .5)); alb = mix(alb, vec3(.34, .17, .07), cr * .55 + smoothstep(.75, .35, ao) * .5); coat = .55; gr = (texture2D(uGrain, q * vec2(.9, .2)).gb - .5) * .10; nap = .5; napC = vec3(.9, .55, .28); }
+ else if (kd == 3.) { float s = texture2D(uGrain, vec2(q.x * .55, q.y * .06)).r, t = texture2D(uGrain, q * 1.7).r; alb *= .72 + .36 * s + .16 * t; float cr = smoothstep(.035, .0, abs(texture2D(uGrain, q * vec2(.45, .16) + 4.).a - .5)); alb = mix(alb, vec3(.43, .254, .139), cr * .30 + smoothstep(.75, .35, ao) * .4); coat = .55; gr = (texture2D(uGrain, q * vec2(.9, .2)).gb - .5) * .10; nap = .5; napC = vec3(.9, .55, .28); }
  else if (kd == 4.) { white = 1.; gr = (g1.gb - .5) * .3 + (g2.gb - .5) * .2; ao = .55 + .45 * ao; }
  else if (kd == 5.) { glow = alb * uGlow * (.85 + .3 * g2.r); alb *= .1; }
  else if (kd == 6.) { alb *= .7 + .6 * g1.r; }
@@ -136,15 +147,29 @@ void stuff9(){ kd = floor(vFin.z + .02); float fr = fract(vFin.z + .02) - .02; v
  else if (kd == 8.) { float an = atan(vLP.x, vLP.z); vec2 w = vec2(an * 3.2, vLP.y * 13.); w.x += mod(floor(w.y), 2.) * .5; float f = length((fract(w) - vec2(.5, .95)) * vec2(1., .8)), far = smoothstep(.8, .2, fwidth(w.y)); alb *= mix(1., .72 + .40 * smoothstep(.75, .15, f), far * .8) * (.80 + .4 * texture2D(uGrain, vec2(an * .4, vLP.y * .5)).r); nap = 1.; napC = alb * 1.5 + .06; gr *= 0.; }
  else if (kd == 11.) { float w = texture2D(uGrain, vec2(q.x * .8, q.y * .07)).r; alb *= .5 + w; coat = .2; }
  else if (kd == 12.) { vec2 u = vLP.xy; float r = length(vQQ.xy), a = atan(vQQ.y, vQQ.x); glow = alb * uGlow * (.42 + 1.2 * exp(-r * r * 5.) + .25 * smoothstep(.3, 1., sin(a * 12.)) * (1. - r)) * (.8 + .2 * sin(r * 34.)); alb *= .12; coat = 1.; rough = .06; gr *= 0.; }
+ else if (kd == 14.) {
+   float grain = texture2D(uGrain, vLP.xz * vec2(1.73,.16)).r;
+   alb *= .73 + grain*.69;
+   gr = vec2((grain-.5)*.28,0.);
+   nap=.65; napC=vec3(.35,.08,.024);
+ }
+ else if (kd == 13.) {
+   float heat = clamp((uGlow-.97)*.84,0.,1.);
+   glow = mix(vec3(.018,.028,.042),vec3(3.25,.51,.095),heat) * (.67+g2.r*.47);
+   rough=.18; coat=.85; gr*=.2;
+ }
  if (uHot > .01 && kd == 1. && fr > .44) { glow += vec3(3.4, .75, .10) * uHot * (.6 + .6 * g2.r); }
  Nb = normalize(Nb - unface(gr, Ng)); if (fr > .02 && fr < .44) { float up = smoothstep(.50, .80, Ng.y + (texture2D(uGrain, vLP.xz * .21).r - .5) * .9 + (fr - .3) * 1.5) * smoothstep(.3, .7, ao); if (up > .003) { white = max(white, up); Nb = normalize(mix(Nb, Ng, up * .7)); coat *= 1. - up; metal *= 1. - up; } }
  e4 = vec4(0.); if (kd == 9.) { float side = alb.r > 0. ? 1. : -1.; alb = eye(vQQ, side, normalize(cameraPosition - vWP), Ng); Nb = Ng; ao = 1.; metal = 0.; e4 = vec4(1., side, 0., 0.); } }`;
 const STUFF_END = `if (e4.x > .5) { vec3 c9 = alb * (K * (.30 + .45 * nl) * (.45 + .55 * lk) + S * .8 + E); outgoingLight = lids(vQQ, e4.y, V, Nb, c9, S, K, lk).rgb; } else outgoingLight += alb * ao * vec3(.62, .36, .20) * uNight * realm(vWP).z * .7 + alb * (1. - metal) * K * lk * .10 * pow(1. - NV, 2.); outgoingLight = mix(outgoingLight, vec3(3., 2.6, 2.), uFlash);`;
 const FURHEAD = `varying vec4 vF; varying vec4 vTan; uniform vec3 uRoot, uMid, uTipC, uAlt; uniform float uFlash; float st_;`;
 // a lock: strands from a stretched grain, gaps between them that widen to the tip; dark at the root, fox-red in the light, burning at the rim
-const FURBODY = `{ float u = vF.x, h = vF.y, sd = fract(vF.z), col = floor(vF.z) / 15.; float far = smoothstep(75., 25., dist); vec4 s = texture2D(uGrain, vec2(u * .085 + sd * 7.31, h * .045 + sd * 3.1)); vec4 s2 = texture2D(uGrain, vec2(u * .23 + sd * 5.7, h * .06 + sd)); st_ = clamp((s.r * .55 + s2.r * .45 - .5) * 1.9 + .5, 0., 1.); float cut = smoothstep(.22, 1.02, h) * .78 + u * u * mix(.05, .40, h); if (st_ < cut && h > .15) discard;
- vec3 T = normalize(vTan.xyz), B = normalize(cross(T, Ng)); Nb = normalize(Ng + B * (u * .75 + (st_ - .5) * 1.9 * far) + T * .18); float w = texture2D(uGrain, vLP.xz * .021 + vLP.y * .017).a; float lt = clamp(col * .8 + (st_ - .5) * 1.5 * far + (w - .5) * .9 + .12, 0., 1.); vec3 c = mix(uRoot, uMid, smoothstep(.0, .55, h + lt * .25 - .10)); c = mix(c, uTipC, smoothstep(.30, 1.05, h * .72 + lt * .55)); c = mix(c, uAlt * (.6 + .8 * st_), vTan.w); alb = c; ao = vF.w * mix(.30, 1., smoothstep(-.05, .55, h)) * mix(1., .72 + .56 * st_, far); nap = 1.; napC = uTipC * .9; rough = .6; }`;
-const FUREND = `{ outgoingLight += alb * ao * vec3(.50, .33, .22) * uNight * realm(vWP).z; vec3 T = normalize(vTan.xyz), H = normalize(V + uSun); float th = dot(T, H), sp = pow(max(0., 1. - th * th), 22.) * (.4 + .6 * st_); vec3 rim = K * uTipC; outgoingLight += K * lk * (uTipC * .42 + .03) * sp * ao * step(0., nl + .3); outgoingLight += rim * lk * pow(1. - NV, 3.) * (.35 + 1.1 * max(0., dot(-V, uSun) * .6 + .5)) * ao * .75; outgoingLight += rim * vF.y * vF.y * max(0., dot(Ng, uSun) * .5 + .25) * lk * .16; outgoingLight += house(vWP, Ng, 1.) * uTipC * .16 * pow(1. - NV, 2.) * ao; outgoingLight = mix(outgoingLight, vec3(3., 2.6, 2.), uFlash); }`;
+const FURBODY = `{ float u = vF.x, h = vF.y, sd = fract(vF.z), col = floor(vF.z) / 15.; float far = smoothstep(75., 25., dist); vec4 s = texture2D(uGrain, vec2(u * .085 + sd * 7.31, h * .045 + sd * 3.1)); vec4 s2 = texture2D(uGrain, vec2(u * .23 + sd * 5.7, h * .06 + sd)); st_ = clamp((s.r * .55 + s2.r * .45 - .5) * 1.9 + .5, 0., 1.); float seat9 = smoothstep(9.8,13.5,-vLP.z) * smoothstep(5.8,6.56,vLP.y);
+ float cut = smoothstep(.22, 1.02, h) * .78 + u * u * mix(.05, .40, h) - seat9*.095; if (st_ < cut && h > .15) discard;
+ vec3 T = normalize(vTan.xyz), B = normalize(cross(T, Ng)); Nb = normalize(Ng + B * (u * .75 + (st_ - .5) * 1.9 * far) + T * .18); float w = texture2D(uGrain, vLP.xz * .021 + vLP.y * .017).a; float lt = clamp(col * .8 + (st_ - .5) * 1.5 * far + (w - .5) * .9 + .12, 0., 1.); vec3 c = mix(uRoot, uMid, smoothstep(.0, .55, h + lt * .25 - .10)); c = mix(c, uTipC, smoothstep(.30, 1.05, h * .72 + lt * .55)); c = mix(c, uAlt * (.6 + .8 * st_), vTan.w); alb = c*mix(1.,.77,seat9); ao = vF.w * mix(.30, 1., smoothstep(-.05, .55, h)) * mix(1., .72 + .56 * st_, far); nap = 1.; napC = uTipC * (.9-.38*seat9); rough = .6; }`;
+const FUREND = `{ outgoingLight += alb * ao * vec3(.50, .33, .22) * uNight * realm(vWP).z; vec3 T = normalize(vTan.xyz), H = normalize(V + uSun); float th = dot(T, H), sp = pow(max(0., 1. - th * th), 22.) * (.4 + .6 * st_); vec3 rim = K * uTipC; outgoingLight += K * lk * (uTipC * .42 + .03) * sp * ao * step(0., nl + .3); outgoingLight += rim * lk * pow(1. - NV, 3.) * (.35 + 1.1 * max(0., dot(-V, uSun) * .6 + .5)) * ao * .75; float velvet = pow(1. - NV, 1.8);
+  outgoingLight += vec3(.092,.136,.198) * velvet * ao * (.42+.58*max(0.,Ng.y)) * (.34+.66*st_);
+  outgoingLight += rim * vF.y * vF.y * max(0., dot(Ng, uSun) * .5 + .25) * lk * .16; outgoingLight += house(vWP, Ng, 1.) * uTipC * .16 * pow(1. - NV, 2.) * ao; outgoingLight = mix(outgoingLight, vec3(3., 2.6, 2.), uFlash); }`;
 const depthMaterial = (N, own) => { const m = new ShaderMaterial({ uniforms: own, side: DoubleSide, vertexShader: `${RIDE(N)} void main(){ vec3 p = position, n = vec3(0.); ride(p, n); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`, fragmentShader: '#include <packing>\nvoid main(){ gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }' }); return m; };
 // the lanterns along the trains reach higher up a mammoth than up a carriage
 const surf = (paint, o, x) => { const m = PAINT.surface(paint, o, x), f = m.onBeforeCompile; m.onBeforeCompile = function (s, r) { f.call(this, s, r); s.fragmentShader = s.fragmentShader.replace('p.y < 3.) { float w = ', 'p.y < 14.) { float w = smoothstep(13., 1., p.y) * '); }; return m; };
@@ -217,11 +242,31 @@ function tolliverRig(touch) {
   for (const [x, z] of [[-5.7, -26.9], [5.7, -26.9], [-5.7, -35.7], [5.7, -35.7]]) { R.put(body, at(turn([[0.16, 0], [0.09, 0.1], [0.07, 0.8], [0.22, 0.84], [0.22, 0.9]], 10), x, 5.8, z), B); R.put(body, at(ball([0.20, 0.25, 0.20], 12), x, 6.92, z), z < -30 ? hue(X.glow, [4.2, 0.35, 0.12]) : X.glow); R.put(body, at(turn([[0.27, 0], [0.22, 0.08], [0.10, 0.22], [0, 0.30]], 10), x, 7.1, z), B); R.put(body, at(hoop(0.22, 0.03, 12, 5), x, 6.92, z), B); }
   { const n = [4.9, 5.85, -35.0]; for (let i = 0; i < 4; i++) R.put(body, at(hoop(0.42 + 0.05 * i, 0.10, 16, 6), n[0], n[1] + 0.05 + i * 0.09, n[2], 0.06 * sin(i * 2), 0, 0.06 * cos(i * 3)), hue(X.wood, [0.33, 0.20, 0.09])); R.put(body, at(ball([0.36, 0.30, 0.40], 14), n[0], n[1] + 0.42, n[2]), down([0.86, 0.88, 0.95])); R.put(body, at(ball([0.24, 0.23, 0.24], 12), n[0], n[1] + 0.68, n[2] + 0.24), down([0.92, 0.92, 0.97])); R.put(body, at(turn([[0.25, 0], [0.24, 0.06], [0.19, 0.18], [0.03, 0.36]], 12), n[0], n[1] + 0.80, n[2] + 0.18, -0.2, 0, 0.15), wool([0.75, 0.05, 0.05])); R.put(body, at(ball(0.07, 8), n[0] - 0.05, n[1] + 1.17, n[2] + 0.10), wool([0.9, 0.9, 0.9])); R.put(body, at(turn([[0.05, 0], [0, 0.13]], 7), n[0], n[1] + 0.66, n[2] + 0.46, PI / 2, 0, 0), hue(X.leather, [0.9, 0.42, 0.05])); }
 
+  // Relief cast as part of the existing body batch. The two flywheels
+  // drive one pressure piston, with a mechanical hourglass on its cap.
+  const enamel = hue(X.pine, [.009,.084,.102]);
+  const piston = R.piston = R.add(body, 0, 5.8, -31.5);
+  const seat = (o, profile, material, n = Q(34,20)) => R.put(o, at(turn(profile,n),0,5.8,-31.5),material);
+  seat(body, [[1.64,0],[1.64,.055],[1.58,.115],[1.23,.115],[1.2,.07],[1.2,0]], X.brass);
+  seat(body, [[1.535,.11],[1.515,.132],[1.32,.132],[1.305,.11]], enamel);
+  seat(piston, [[1.2,-.39],[1.2,.085],[1.16,.14],[.98,.14],[.955,.17],[0,.17]], X.cherry);
+  R.put(piston, at(hoop(1.016,.04,Q(30,20),5),0,5.946,-31.5), X.gold);
+  for (let i=0; i<12; i++) {
+    const a=i/12*TAU;
+    rivet(body, 1.411*cos(a),5.934,-31.5+1.411*sin(a), .078, i%3===0 ? X.glow : X.gold);
+  }
+  for (const d of [-1,1]) {
+    R.put(piston, rod([-.51,6,-31.5+d*.55],[.51,6,-31.5+d*.55],.076,.076,6),X.gold);
+    R.put(piston, rod([-.42,6,-31.5+d*.53],[.42,6,-31.5-d*.53],.068,.068,6),X.cream);
+    R.put(body, at(hoop(1.28,.052,Q(30,20),5),d*4.4,5.855,-31.5),B);
+    for(const z of [-.28,.28])
+      R.put(body, rod([d*1.54,5.846,-31.5+z],[d*3.18,5.846,-31.5+z],.058,.058,6),X.copper);
+  }
   // --- skull, cheeks, muzzle, ruff, cape: the dark skin under the fur
   const skull = [], sk = (o, r, c, n, e = 2) => { const g = grid(n, n * 0.6 | 0, (u, v) => { const a = u * TAU, b = v * PI, s = sup(sin(b), e); return [c[0] + sup(cos(a), e) * s * r[0], c[1] + sup(cos(b), e) * (b < PI / 2 ? r[1] : r[3] ?? r[1]), c[2] + sup(sin(a), e) * s * r[2]]; }, { wrap: true }); const q = { o, r, c, e, in: (p, m = 0.98) => { const y = p.y - c[1]; return abs((p.x - c[0]) / r[0]) ** e + abs(y / (y > 0 ? r[1] : r[3] ?? r[1])) ** e + abs((p.z - c[2]) / r[2]) ** e < m; }, g }; skull.push(q); return q; };
   const S0 = sk(head, [3.35, 2.75, 3.1, 2.9], SK, Q(26, 18), 2.5), S1 = sk(head, [1.75, 1.75, 1.6], [2.0, 5.55, -4.9], Q(20, 14)), S2 = sk(head, [1.75, 1.75, 1.6], [-2.0, 5.55, -4.9], Q(20, 14)), S3 = sk(head, [2.0, 1.3, 1.5], [0, 5.0, -4.2], Q(20, 14)), RUFF = sk(neck, [3.95, 3.15, 2.7, 3.4], [0, 5.75, -9.6], Q(22, 16), 2.2);
   for (const q of skull) R.put(q.o, q.g.clone(), X.skin);
-  const cape = grid(Q(30, 20), Q(16, 11), (u, v) => { const z = mix(-9.0, -26.35, v), lo = capeHalf(z), ang = PI * 0.5 + (u - 0.5) * PI * 1.0, cx = cos(ang), e = 4.6; let x = sup(cx, e) * 3.42, y = 4.4 + sup(max(0, sin(ang)), e) * 2.42; y = max(lo, y); const end = ease((-24.9 - z) / 1.45); return [x * (1 - 0.06 * end), y - 0.12 * end, z]; }); R.put(body, cape.clone(), X.skin);
+  const cape = grid(Q(30, 20), Q(16, 11), (u, v) => { const z = mix(-9.0, -26.35, v), lo = capeHalf(z), ang = PI * 0.5 + (u - 0.5) * PI * 1.0, cx = cos(ang), e = 4.6; let x = sup(cx, e) * 3.42, y = 4.4 + sup(max(0, sin(ang)), e) * 2.42; y = max(lo, y); const end = ease((-24.9 - z) / 1.45); return [x * (1 - 0.06 * end), y - 0.12 * end, z]; }); R.put(body, cape.clone(), tone([.146,.03,.011],0,.83,14));
   // ears: thick leaves, each on three bones
   const EL = 5.55, top = u => 2.55 * sqrt(max(0, 1 - ((u - 0.52) / 0.58) ** 2)), bot = u => -4.1 * sqrt(max(0, 1 - ((u - 0.36) / 0.65) ** 2)), end = u => sqrt(max(0, 1 - max(0, (u - 0.80) / 0.20) ** 2)), earP = (s, u, v, off = 0) => { const x = 2.65 + EL * u, y = 8.2 + 0.35 * u + (v > 0 ? top(u) * v : -bot(u) * v) * (0.12 + 0.88 * end(u)) - 0.5 * u * u, z = -7.0 - 1.15 * u - 0.45 * (1 - v * v) * sin(PI * min(1, u * 1.1)) + 0.25 * v * v * u + 0.12 * sin(v * 5 + u * 4) * u; return [s * x, y, z + off]; };
   const earB = [-1, 1].map((s, i) => { const b = ear[i]; return x => { const u = clamp((abs(x) - 2.65) / EL), q = clamp((u - 0.12) / 0.62) * 2; return b[0].bi + min(1.99, q); }; }), EG = [-1, 1].map(s => [0.10, -0.12].map(off => grid(Q(16, 11), Q(16, 11), (u, v) => earP(s, u, v * 2 - 1, off), { keep: true, flip: false }))); EG.forEach(([a, b], i) => { for (const [g, w] of [[a, 1], [b, -1]]) { const N = g.attributes.normal.array; let z = 0; for (let k = 2; k < N.length; k += 3) z += N[k]; if (z * w < 0) { for (let k = 0; k < N.length; k++) N[k] = -N[k]; const I = g.index.array; for (let k = 0; k < I.length; k += 3) { const q = I[k]; I[k] = I[k + 1]; I[k + 1] = q; } } } const f = earB[i]; R.put(ear[i][0], a.clone(), hue(X.skin, [0.085, 0.020, 0.013]), null, x => f(x)); R.put(ear[i][0], b.clone(), X.skin, null, x => f(x)); });
@@ -230,11 +275,29 @@ function tolliverRig(touch) {
   R.put(head, at(turn([[1.62, -0.7], [1.66, -0.25], [1.54, -0.18], [1.52, 0.05], [1.44, 0.12], [1.42, 0.35]], Q(36, 22)), 0, 6.95, -4.35, PI / 2 - 0.05, 0, 0), X.copper);
   // tusks: swept ivory with a brass ferrule and snow in the crook
   for (const s of [-1, 1]) { const P = [[1.55, 5.35, -4.5], [2.05, 4.72, -3.1], [3.1, 4.05, -1.7], [4.6, 3.95, -0.75], [5.85, 4.85, -0.55], [6.35, 6.15, -1.1], [6.05, 7.45, -1.95]].map(p => [p[0] * s, p[1], p[2]]), r = u => (0.60 + 0.36 * bump(u, 0.36, 0.30)) * (1 - 0.93 * clamp((u - 0.42) / 0.58) ** 1.35); R.put(head, bar(P, u => r(u), { n: Q(20, 12), seg: Q(40, 22) }), X.ivory); const cv = new CatmullRomCurve3(P.map(p => V3(...p)), false, 'centripetal'), a = cv.getPoint(0.17), d = cv.getTangent(0.17), g = turn([[0.70, -0.20], [0.95, -0.17], [0.99, 0], [0.96, 0.17], [0.80, 0.20]], Q(24, 14)); g.applyMatrix4(MA.compose(a, QA.setFromUnitVectors(GX.set(0, 1, 0), d), GY.set(1, 1, 1))); R.put(head, at(g, 0, 0, 0), B);
+    // The enamel service bands turn with the tusk, rather than projecting
+    // flat decals through it. Gold lips pick up the light on both sides.
+    for (const [u,thick] of [[.305,1],[.716,.64]]) {
+      const radial=r(u), half=.22*thick, n=Q(22,14), point=cv.getPoint(u), along=cv.getTangent(u);
+      function fit(g, finish) {
+        g.applyMatrix4(MA.compose(point, QA.setFromUnitVectors(GX.set(0,1,0),along), GY.set(1,1,1)));
+        R.put(head, g, finish);
+      }
+      fit(turn([[radial-.085,-half],[radial+.048,-half],[radial+.065,0],[radial+.048,half],[radial-.085,half]],n),enamel);
+      for (const edge of [-1,1]) fit(at(hoop(radial+.053,.051*thick,n,5),0,edge*half,0),X.gold);
+    }
     for (let i = 0; i < Q(9, 5); i++) { const u = 0.30 + i / Q(9, 5) * 0.30, q = cv.getPoint(u); R.put(head, at(ball([0.42 - 0.02 * i, 0.09 + 0.10 * hash(i), 0.26 + 0.12 * hash(i + 4)], Q(9, 6), Q(5, 4)), q.x, q.y + r(u) * 0.95, q.z, 0, 0, s * (0.1 + 0.10 * i)), X.snow); } }
   // the trunk: a dark hose and overlapping copper sleeves, each stiff, on fourteen bones
   { const z0 = TB[2], L = TOL.trunk.len, sk9 = z => tr[0].bi + clamp((z - z0) / TSTEP, 0, TN - 1.001), n = Q(22, 14); R.put(tr[0], at(turn(Array.from({ length: Q(22, 14) }, (_, i) => { const u = i / Q(21, 13); return [TR(u) * 0.90, u * L]; }), Q(16, 10)), TB[0], TB[1], z0, PI / 2, 0, 0), X.dark, null, (x, y, z) => sk9(z));
     const K = Q(21, 15); for (let k = 0; k < K; k++) { const u0 = k / K, u1 = (k + 1.22) / K, r = TR(u0), R1 = TR(min(1, u1)), h = (u1 - u0) * L, zc = z0 + (u0 + u1) * 0.5 * L, b = sk9(zc), odd = k % 5 === 2; R.put(tr[0], at(turn([[r * 0.93, 0], [r * 0.985, h * 0.10], [mix(r, R1, 0.5) * 1.0, h * 0.42], [R1 * 1.025, h * 0.74], [R1 * 1.10, h * 0.82], [R1 * 1.11, h * 0.95], [R1 * 1.02, h], [R1 * 0.90, h * 0.98]], n), TB[0], TB[1], z0 + u0 * L, PI / 2, 0, 0), odd ? hue(X.brass, [0.72, 0.36, 0.11]) : X.copper, null, () => b); if (k % 3 === 0 && !touch) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; R.put(tr[0], at(ball(0.055, 6, 4), cos(a) * R1 * 1.1, TB[1] + sin(a) * R1 * 1.1, z0 + u0 * L + h * 0.88), X.gold, null, () => b); } }
     const e = tr[TN - 1].bi, zt = z0 + L; R.put(tr[0], at(turn([[0.60, -0.1], [0.74, -0.02], [0.80, 0.10], [0.82, 0.26], [0.75, 0.34], [0.62, 0.34], [0.52, 0.22], [0.48, -0.10]], Q(30, 18)), TB[0], TB[1], zt, PI / 2, 0, 0), B, null, () => e); R.put(tr[0], at(turn([[0.50, 0.04], [0, 0.0]], 14), TB[0], TB[1], zt, PI / 2, 0, 0), X.dark, null, () => e); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; R.put(tr[0], at(ball(0.06, 6, 4), cos(a) * 0.81, TB[1] + sin(a) * 0.81, zt + 0.18), X.gold, null, () => e); } }
+  // The nozzle glows as pressure rises. A recessed annulus leaves a
+  // dark aperture, so the direction of the trunk stays easy to read.
+  {
+    const tip=tr[TN-1], z=TB[2]+TOL.trunk.len;
+    R.put(tip, at(hoop(.408,.055,Q(22,14),5),0,TB[1],z+.087,PI/2),tone([.052,.015,.004],.6,.25,13));
+    R.put(tip, at(hoop(.686,.024,Q(30,20),4),0,TB[1],z+.348,PI/2),enamel);
+  }
   // --- the cap
   { const [hy, hz] = [TOL.hat.y, TOL.hat.z], n = Q(44, 26), put = (g, t, y = 0, z = 0, sz = 1) => R.put(hat, at(g, 0, hy + y, hz + z, 0, 0, 0, [1, 1, sz]), t); put(turn([[2.45, -0.30], [2.70, -0.26], [2.82, -0.10], [2.82, 0.12], [2.70, 0.24], [2.55, 0.28]], n), X.gold); put(turn([[2.54, 0.22], [2.72, 0.60], [2.80, 1.05], [2.72, 1.55], [2.52, 1.95], [2.44, 2.02]], n), ch); put(turn([[2.40, 1.98], [2.56, 2.02], [2.62, 2.12], [2.62, 2.45], [2.54, 2.54], [2.36, 2.56]], n), X.iron); for (const y of [2.06, 2.50]) put(at(hoop(2.60, 0.06, n, 6), 0, y, 0), B); put(turn([[2.40, 2.52], [2.10, 2.72], [1.55, 2.86], [0.90, 2.92]], n), snowy(ch, 0.36)); put(turn([[1.02, 2.86], [1.02, 3.02], [0.76, 3.08], [0.72, 3.46], [0.74, 3.50], [0.98, 3.56], [1.02, 3.66], [1.02, 3.80], [0.92, 3.88], [0.70, 3.90], [0.60, 3.80], [0.58, 3.2]], Q(30, 18)), X.iron, 0, 0); put(at(hoop(1.0, 0.065, Q(30, 18), 6), 0, 3.60, 0), X.gold); put(at(hoop(1.0, 0.065, Q(30, 18), 6), 0, 3.84, 0), X.gold); put(at(hoop(0.76, 0.05, Q(24, 14), 5), 0, 3.12, 0), X.gold); put(turn([[0.6, 3.3], [0, 3.3]], 14), X.dark);
     for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, f = (r, y) => [cos(a) * r, hy + y, hz + sin(a) * r]; R.put(hat, bar([f(2.62, 0.26), f(2.80, 0.62), f(2.88, 1.05), f(2.80, 1.55), f(2.60, 1.98)], [0.12, 0.05], { n: 6, seg: Q(12, 7), up: [cos(a), 0, sin(a)] }), B); for (const [r, y] of [[2.86, 0.6], [2.94, 1.05], [2.86, 1.55]]) rivet(hat, cos(a) * r, hy + y, hz + sin(a) * r, 0.05, X.gold); } for (let i = 0; i < Q(26, 16); i++) { const a = i / Q(26, 16) * TAU; rivet(hat, cos(a) * 2.82, hy + 0.01, hz + sin(a) * 2.82, 0.065, X.gold); }
@@ -253,7 +316,7 @@ function tolliverRig(touch) {
     // beard under the tusks
     for (const k of [0, 1, 2]) fur.comb(S3.g, F(60), { ...o(S3), keep: p => p.y < 5.0 && p.z > -5.2, flow: (p, n, d) => d.set(p.x * 0.4, -1, 0.5), len: 1.9, wide: 0.42 * W, col: 0.62, lift: 0.18 });
     fur.comb(RUFF.g, F(1050), { ...o(RUFF), keep: p => !skull.slice(0, 4).some(o => o.in(p, 0.9)) && p.y > 2.6, flow: (p, n, d) => d.set(p.x * 0.30, p.y > 7 ? 0.35 : -0.75, -0.75), len: p => 1.7 + 0.8 * ease((6.5 - p.y) / 3), wide: 0.40 * W, lift: 0.36, col: 0.55, droop: 0.22 }); }
-  { const q = TOL.tickle, swirl = (p, d) => { const x = p.x - q[0], z = p.z - q[2], r = hypot(x, z); return r < 1.9 && p.y > 6 ? (d?.set(-z + x * 0.35, 0, x + z * 0.35), 1 - r / 1.9) : 0; }; fur.comb(cape, F(1500), { bone: body.bi, dark: dk, wide: p => (p.y > 6.2 ? 0.56 : 0.40) * W, mess: 0.45, lift: p => p.y > 6.2 ? 0.12 : 0.2, keep: p => !RUFF.in(p, 0.85), flow: (p, n, d) => { d.set(p.x * 0.10, 0, -1); if (n.y < 0.6) d.set(p.x * 0.05, -1, -0.45); swirl(p, d); }, len: p => p.y > 6.2 ? (swirl(p) ? 0.70 : 1.25) : 1.6, col: p => 0.50 + swirl(p) * 0.6, tint: 0, droop: p => p.y > 6.2 ? 0.02 : 0.15 });
+  { const q = TOL.tickle, swirl = (p, d) => { const x = p.x - q[0], z = p.z - q[2], r = hypot(x, z); return r < 1.9 && p.y > 6 ? (d?.set(-z + x * 0.35, 0, x + z * 0.35), 1 - r / 1.9) : 0; }; fur.comb(cape, F(1500), { bone: body.bi, dark: dk, wide: p => (p.y > 6.2 ? 0.68 : 0.40) * W, mess: 0.45, lift: p => p.y > 6.2 ? 0.082 : 0.2, keep: p => !RUFF.in(p, 0.85), flow: (p, n, d) => { d.set(p.x * 0.105 + .23 * sin(.83*p.z + p.x*.7), 0, -1); if (n.y < 0.6) d.set(p.x * 0.05, -1, -0.45); swirl(p, d); }, len: p => p.y > 6.2 ? (swirl(p) ? 0.70 : 1.25) : 1.6, col: p => 0.43 + swirl(p) * 0.55, tint: 0, droop: p => p.y > 6.2 ? 0.02 : 0.15 });
     // the fringe that hangs over the boiler and at the end of the saddle
     const p = V3(0, 0, 0), n = V3(0, 0, 0), d = V3(0, 0, 0); for (const s of [-1, 1]) for (let i = 0; i < F(230); i++) { const z = mix(-9.4, -26.2, fur.r()); p.set(s * (3.42 - 0.05 * fur.r()), capeHalf(z) + 0.45 * fur.r(), z); n.set(s, 0.15, 0); d.set(s * 0.15, -1, -0.30 + 0.3 * (fur.r() - 0.5)); fur.lock(p, n, d, mix(1.7, 0.9, ease((-13 - z) / 4)) * (0.7 + 0.6 * fur.r()), 0.44 * W, 0.16, 0.05, body.bi, 0.35 + 0.5 * fur.r(), 0.8); } for (let i = 0; i < F(110); i++) { p.set((fur.r() * 2 - 1) * 3.2, 6.6 - 0.2 * fur.r(), -26.2); n.set(0, 0.5, -1).normalize(); d.set(0, -0.7, -0.8); fur.lock(p, n, d, 0.8, 0.4 * W, 0.2, 0.1, body.bi, 0.55, 0.9); } }
   // ears: outwards from the hinge, dark and short inside, a long burning fringe
@@ -285,11 +348,11 @@ function vapour(paint, group, n) {
 const pulse = (t, at, len) => t < at || t > at + len ? 0 : sin(PI * (t - at) / len);
 // How each mood shows: brow lift, brow slant (+ worried, - cross), lid, lid slant, lower lid, pupil, ear droop, ear fold back, ear forward, head lift
 const MOODS = { fear: [0.26, 1.0, -0.06, -0.50, 0, -0.11, 0.10, 0.75, 0, 0.35], shame: [0.02, 1.15, 0.42, -0.55, 0.10, 0.04, 0.85, 0.25, 0, -0.75], tickle: [0.22, 0.35, 0.10, 0, 0.78, 0.03, -0.25, 0, 0.35, 0.3], brave: [-0.16, -0.85, 0.20, 0.55, 0.12, -0.02, -0.15, 0, 0.55, 0.15], relief: [0.10, 0.65, 0.40, -0.25, 0.35, 0.05, 0.25, 0, 0.10, -0.1], faint: [0.10, 0.9, 1.0, -0.3, 0, 0.05, 1.0, 0.1, 0, -0.6], cross: [-0.22, -1.1, 0.26, 0.75, 0, -0.04, -0.1, 0.15, 0.4, 0.05], joy: [0.24, 0.15, 0.0, 0, 0.52, 0.07, -0.3, 0, 0.45, 0.35], amaze: [0.34, 0.3, -0.12, 0, 0, -0.07, -0.2, 0, 0.5, 0.35] };
-const TRUNK = { rest: [0, 0.3, 3.6, 0, -4.3, 3.5, 0, -3.9, 6.6], up: [0, -0.9, 4.0, 0, -1.0, 7.6, 0, 5.4, 6.4], blow: [0, 0.8, 4.2, 0, 1.6, 6.6, 0, -1.6, 9.4], cover: [0, 0.2, 4.6, 3.4, 1.4, 5.8, 1.95, 1.0, 2.7], curl: [0, 0.2, 4.0, 0, -4.4, 5.2, 0, -1.6, 7.4], ah: [0, 1.0, 3.8, 0, 5.2, 6.4, 0, 4.8, 2.9], achoo: [0, 0.4, 4.0, 0, 0.2, 7.5, 0, -0.9, 11.2], limp: [0, 0.5, 4.0, 0, -2.2, 6.6, 0.9, -6.0, 5.6], hold: [0, 0.4, 4.2, 0, -2.0, 8.0, 0, -1.5, 9.5], ramp: [0, -1, 4, 0, -3, 8, 0, -5, 12] };
+const TRUNK = { salute: [-.35,.1,3.35,-2.3,-3,6.95,-3.8,.82,7.22], rest: [0, 0.3, 3.6, 0, -4.3, 3.5, 0, -3.9, 6.6], up: [0, -0.9, 4.0, 0, -1.0, 7.6, 0, 5.4, 6.4], blow: [0, 0.8, 4.2, 0, 1.6, 6.6, 0, -1.6, 9.4], cover: [0, 0.2, 4.6, 3.4, 1.4, 5.8, 1.95, 1.0, 2.7], curl: [0, 0.2, 4.0, 0, -4.4, 5.2, 0, -1.6, 7.4], ah: [0, 1.0, 3.8, 0, 5.2, 6.4, 0, 4.8, 2.9], achoo: [0, 0.4, 4.0, 0, 0.2, 7.5, 0, -0.9, 11.2], limp: [0, 0.5, 4.0, 0, -2.2, 6.6, 0.9, -6.0, 5.6], hold: [0, 0.4, 4.2, 0, -2.0, 8.0, 0, -1.5, 9.5], ramp: [0, -1, 4, 0, -3, 8, 0, -5, 12] };
 const HEART = Array.from({ length: 46 }, (_, i) => { const a = i / 46 * TAU, x = 16 * sin(a) ** 3, y = 13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a); return [x / 16, y / 16]; });
 
 export function tolliver(paint = {}, o9 = {}) {
-  const touch = !!(o9.touch ?? paint.touch), { R, fur } = tolliverRig(touch), c = flesh(paint, R, fur, { r: 27, c: [0, 6, -17], sway: 0.42 }), { root, body, neck, head, hat, ear, brow, tear, tr, tail, axle, rods, rods2, main, shoes, bell, valves, bw } = R, fx = vapour(paint, c.group, touch ? 100 : 190); c.fx = fx; c.group.name = 'tolliver'; for (const m of [fx.steam, fx.spark]) { m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; }
+  const touch = !!(o9.touch ?? paint.touch), { R, fur } = tolliverRig(touch), c = flesh(paint, R, fur, { r: 27, c: [0, 6, -17], sway: 0.42 }), { root, body, neck, head, hat, ear, brow, tear, tr, tail, axle, rods, rods2, main, shoes, bell, valves, bw } = R, fx = vapour(paint, c.group, touch ? 100 : 190), signals = pressure(c.group, FIGHT, touch); c.fx = fx; c.group.name = 'tolliver'; for (const m of [fx.steam, fx.spark]) { m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; }
   const W = () => new Vector3(); Object.assign(c, { mouth: W(), breath: W(), lamp: W(), beam: W(), brow: W(), hat: W(), eyes: [W(), W()], back: [-13, -16, -19, -22, -25].map(z => Object.assign(W(), { z0: z })), valves: valves.map(W), wheels: bw.map(W), shoes: Array.from({ length: 6 }, W), headM: new Matrix4(), spark: 0 });
   // the trunk's curve: root in the head, two handles and the tip, all with a little weight of their own
   const P = [0, 1, 2, 3].map(W), G = [0, 1, 2, 3].map(W), Vv = [0, 1, 2, 3].map(W), A = W(), B = W(), D = W(), Xx = W(), Y = W(), LA = W(), LB = W(), T = W(), pts = Array.from({ length: 25 }, W), GI = new Matrix4(); let ramp = 0, first = true, turnK = 0, sneezed = false, heartT = -1, steamQ = 0, sparkQ = 0, chim = 0; const mode = {};
@@ -304,7 +367,11 @@ export function tolliver(paint = {}, o9 = {}) {
     const m = new Array(10).fill(0); let sum = 0; for (const k in MOODS) { const w = g(k, 8); sum += w; MOODS[k].forEach((v, i) => m[i] += v * w); } if (sum > 1) for (let i = 0; i < 10; i++) m[i] /= sum;
     const fear = c.s.fear, shame = c.s.shame, faint = c.s.faint, tick = c.s.tickle, duck = g('duck', 5), slip = g('slip', 6), swayS = g('sway', 6, 0.6), pant = g('pant', 4, 0.5), alive = 1 - faint, buck = g('buck', 6), brake = g('brake', 14), turnH = g('turn', 6), nod = g('nod', 8), sn = e.sneeze ?? 0, wind = ease(sn / 0.62) * (sn < 0.72 ? 1 : 0), bang = sn >= 0.72 ? 1 - ease((sn - 0.72) / 0.28) : 0, breath = sin(t * (1.6 + 2.4 * fear + 1.2 * pant)), tr1 = fear * 0.018 * sin(t * 53) + (e.tremble ?? 0) * 0.03 * sin(t * 61), laugh = tick * sin(t * 15);
     if (e.turnA !== undefined) turnK = e.turnA; else turnK += (e.speed ?? 0) * dt / 1.9; const clack = 0.035 * sin(turnK * 2) + 0.02 * sin(turnK * 3.1), hv = e.heave ?? 0;
-    pose(root, 0, e.rise ?? 0, 0); pose(body, tr1, hv + 0.6 * clack + 0.035 * breath * alive + 0.05 * laugh - 0.18 * faint, 0, buck * 0.05 * sin(t * 5.2) - 0.03 * brake, 0, buck * 0.04 * sin(t * 4.1) + 0.012 * sin(t * 1.3) * swayS + 0.02 * laugh);
+    // Lock the riding surface to physical heave when Kiln is aboard.
+    // A full brake pitch at 16 metres from the pivot used to lift his feet.
+    const board = g('aboard', 5), stable = 1 - .93 * board;
+    pose(R.piston,0, .19*g('piston',18),0, 0, PI*.5*g('clutch',5),0);
+    pose(root, 0, e.rise ?? 0, 0); pose(body, tr1, hv + stable * (0.6 * clack + 0.035 * breath * alive + 0.05 * laugh - 0.18 * faint), 0, stable * (buck * 0.05 * sin(t * 5.2) - 0.03 * brake), 0, stable * (buck * 0.04 * sin(t * 4.1) + 0.012 * sin(t * 1.3) * swayS + 0.02 * laugh));
     pose(neck, 0, -2.6 * duck + 0.05 * breath * alive - 0.35 * faint, 0.1 * wind - 0.25 * bang, 0, 0.25 * turnH, 0);
     const lift = m[9]; pose(head, tr1 * 2, -(TOL.bow - 2.6) * duck + 0.45 * lift * (1 - duck) + 0.05 * sin(t * 1.6 + 0.6) * alive + 0.10 * laugh - 0.45 * faint, -0.35 * fear * (1 - duck) - 0.5 * wind + 0.7 * bang, -0.10 * lift + 0.18 * nod + 0.05 * sin(t * 1.9) * alive * (1 - duck) - 0.42 * wind + 0.30 * bang + 0.22 * faint + 0.10 * shame * (1 - duck), 0.32 * turnH + (0.05 * sin(t * 0.7) * alive - 0.18 * shame) * (1 - duck), 0.05 * sin(t * 0.9 + 1) * swayS * (1 - duck) + 0.16 * faint + 0.06 * laugh + (e.roll ?? 0) * 0.2, [1 + 0.10 * duck, 1 + 0.03 * wind - 0.04 * bang, 1 + 0.06 * duck]);
     const hs = c.to('hatS', bang * 1 + 0.4 * max(0, -breath) * fear, 10, dt); pose(hat, 1.35 * slip * (1 - duck), 0.05 + 0.30 * hs + 0.12 * abs(laugh) - 0.80 * slip * (1 - duck) - 1.0 * duck, 0.85 * slip * (1 - duck) - 3.7 * duck, 0.03 * sin(t * 2.2 + 1) + 0.24 * slip - 0.36 * duck - 0.18 * wind + 0.35 * bang, 0.10 * slip, -0.46 * slip * (1 - duck) + 0.02 * sin(t * 1.7) + (e.hatTilt ?? 0) * 0.6 * (1 - duck), 1 - 0.08 * duck);
@@ -346,8 +413,64 @@ export function tolliver(paint = {}, o9 = {}) {
     Object.assign(E, { fear: calm ? 0 : v('fear') * (st === 'bite' ? 0.2 : 1), shame: v('shame') * (1 - 0.6 * v('trunk')), faint: v('faint'), joy: max(v('smile'), v('lift')), tear: v('tear'), relief: calm ? 0.7 * (1 - v('smile')) : 0, amaze: st === 'bite' || st === 'see' ? 1 : p.gasp || 0, brave: st === 'reverse' ? 1 : st === 'slide' ? 0.5 : 0, tickle: st === 'climb' ? clamp(v('tick') * 1.6 + (v('giggle') && !b.hump ? 0.35 : 0)) : v('smile') * 0.25, duck: v('head'), slip: st === 'run' || st === 'meet' ? 1 : clamp(abs(v('hat')) * 2), hatTilt: v('hat'), flap: b.ear || 0, heave: v('heave'), tremble: v('tremble'), brake: max((p.shoes || 0) * 0.45, v('spark'), v('slide')), hot: max(v('spark'), v('slide') * 0.9), spark: v('spark'), sparkDir: -1, turnA: -v('turn'), speed: abs(run) / max(dt, 1e-3) * 1.9, sneeze: st === 'fly' && (b.t ?? wT) < 0.95 ? 0.72 + 0.28 * (b.t ?? wT) / 0.95 : 0.70 * v('sneeze'), lamp: 0.35 + 0.9 * v('glow'), steam: v('sneeze') > 0.05 || st === 'fly' ? 0 : v('blow'), buck: st === 'climb' ? 0.35 : 0, pant: st === 'edge' ? 0 : 0.8, look: G9 ? [G9.x, (G9.y ?? 0) + 1, -G9.s] : null, valve: p.valves?.map(q => q.open ? 1 : q.k || 0), wheel: p.wheels?.map(q => q.a || 0), chimney: st === 'edge' || st === 'faint' ? 0.2 : 1, wind: (p.speed ?? 20) * 0.45 });
     if (st === 'see' || st === 'edge') { E.turn = st === 'see' ? 1.1 * pulse(wT, 0.05, 1.0) - 0.4 * pulse(wT, 1.0, 0.8) : 0.12 * sin(wT * 2); if (st === 'see' && wT > 0.15 && wT < 1.0) { E.look = null; E.lx = 1; E.ly = -0.5; } }
     if (b.hump) E.hump = { z: -((b.hump.s ?? 0) - (b.s ?? 0)), k: max(b.hump.k || 0, 0.12 * (b.hump.tell || 0)), h: 0.80, w: 1.05 };
-    const K = p.pos || p, pl = FIGHT.plates?.[0], rp = v('ramp'); if (rp > 0.01 && pl) { const mx = (pl.x0 + pl.x1) / 2; E.trunk = { mode: 'ramp', k: ease(rp), a: [mx, pl.y1 + v('heave'), -pl.s1], b: [mx, pl.y + 0.02, -pl.s0] }; } else if (v('lift') > 0.02) E.trunk = { mode: 'hold', at: [K.x ?? 0, (K.y ?? 0) + 0.2, -(K.s ?? 0)] }; else if (E.sneeze > 0.15) E.trunk = null; else if (v('trunk') > 0.05 || hot > 0.05) { const f = (p.steam || []).find(q => q.kind === 'fan' && (q.on > 0.05 || q.tell > 0.05)); E.trunk = v('blow') > 0.05 || hot > 0.3 ? { mode: 'blow', aim: f ? atan2(f.hx, -f.hs) : v('aim') * 0.9 } : { mode: 'up', aim: v('aim') * 0.6 }; } else if (v('shame') > 0.6 && !calm) E.trunk = { mode: 'cover' }; else if (v('faint') > 0.4) E.trunk = { mode: 'limp' }; else if (calm) E.trunk = { mode: 'curl' };
-    if (v('heart') > 0.02 && heartT < 0) { heartT = 0; c.heart(); } if (v('heart') < 0.01) heartT = -1; return c.pose(t, E, dt);
+    const K = p.pos || p, pl = FIGHT.plates?.[0], rp = v('ramp'); if (rp > 0.01 && pl) { const mx = (pl.x0 + pl.x1) / 2; E.trunk = { mode: 'ramp', k: ease(rp), a: [mx, pl.y1 + v('heave'), -pl.s1], b: [mx, pl.y + 0.02, -pl.s0] }; } else if (v('lift') > .02) E.trunk = {mode:'salute'}; else if (E.sneeze > 0.15) E.trunk = null; else if (v('trunk') > 0.05 || hot > 0.05) { const f = (p.steam || []).find(q => q.kind === 'fan' && (q.on > 0.05 || q.tell > 0.05)); E.trunk = v('blow') > 0.05 || hot > 0.3 ? { mode: 'blow', aim: f ? atan2(f.hx, -f.hs) : v('aim') * 0.9 } : { mode: 'up', aim: v('aim') * 0.6 }; } else if (v('shame') > 0.6 && !calm) E.trunk = { mode: 'cover' }; else if (v('faint') > 0.4) E.trunk = { mode: 'limp' }; else if (calm) E.trunk = { mode: 'curl' };
+    const circuit = b.relay;
+    E.aboard = p.act >= 2 || p.won ? 1 : 0;
+    // Steam lifts Kiln from the rear. An eleven-metre trunk cannot reach
+    // twenty-six metres backwards through its own head to pick him up.
+    if (st === 'free') {
+      const rising = v('lift');
+      E.duck = .09;
+      E.look = null;
+      E.lx = .18 * sin(wT*1.35);
+      E.ly = .28 + .48*rising;
+      E.turn = -.07 * rising;
+      E.nod = -.17 * rising;
+      E.steam = .26 * rising;
+      E.flap = [.21+.32*rising,.18+.38*rising];
+      if (rising>.02 && dt>0 && (b.t??9)<5.58) {
+        const N=touch?1:2;
+        for(let i=0;i<N;i++){
+          const a=wT*10+i*PI;
+          fx.puff(K.x+.3*cos(a),K.y-.28,-K.s+.3*sin(a),1.75*cos(a),2.15,1.75*sin(a),.49,.49,{a:.43});
+        }
+      }
+    }
+    if (st === 'hug') {
+      E.duck = .18; E.shame = .58;
+      E.look = null; E.lx=.18*sin(t*2); E.ly=-.57;
+      E.trunk = {mode:'curl'};
+    }
+    E.piston = circuit?.piston ?? 0;
+    E.clutch = p.wheelK || 0;
+    if (circuit && p.boss && p.act===1) {
+      const {lock, target, warning, surge, missed} = circuit;
+      const q = target >= 0 && p.brakes?.[target];
+      if (q && (lock || surge>.31)) {
+        const side = target ? 1 : -1, recoil = lock ? 0 : surge**3;
+        E.trunk = { mode: 'aim', at: [q.x,q.y+.64,-q.s] };
+        E.turn = side * (.12 + .13*warning);
+        E.nod = lock ? -.23*warning : .62*recoil;
+        E.roll = side * (.27*warning + .21*recoil);
+        E.arch = target ? [.72*warning,-.23*warning] : [-.23*warning,.72*warning];
+        E.flap = [(.33-.10*side)*warning + .87*recoil,(.33+.10*side)*warning + .87*recoil];
+        E.lamp = 1.02 + 1.25 * warning;
+        E.hot = .3 + .7 * warning;
+        E.steam = .045*warning + .88*recoil;
+        E.look = [q.x,q.y+.85,-q.s];
+        if (!lock && !missed) E.joy = .74 * surge;
+      } else if (st==='tell') {
+        E.lamp += min(1, wT) * 1.15;
+        E.nod = -.25 * min(1, wT);
+        E.flap = [.24,-.06];
+      } else if(st==='meet') {
+        E.look = [p.x,p.y+.64,-p.s];
+        E.turn = .19*sin(wT*4);
+        E.arch = [.65*pulse(wT,.1,.85),.58*pulse(wT,.6,.85)];
+        E.flap = [.48*pulse(wT,.17,.78),.4*pulse(wT,.4,.89)];
+      }
+    }
+    if (v('heart') > 0.02 && heartT < 0) { heartT = 0; c.heart(); } if (v('heart') < 0.01) heartT = -1; c.pose(t, E, dt); signals(p,c); return c;
   };
   c.pose(0, {}, 1 / 60); return c;
 }
